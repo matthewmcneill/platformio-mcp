@@ -34,7 +34,7 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 47c9b4c50399754845fed9175f3bdecde746196442bebf0706afd8baec355b7d
-status: CHANGES_REQUESTED
+status: APPROVED
 approved_at: '2026-11-26T17:10:02.185918Z'
 github_pr: null
 work_orders:
@@ -69,6 +69,14 @@ work_orders:
   status: COMPLETED
   attempts: 1
   commit_sha: bf6367dead77e808c749f2d03584e08acdc563d2
+- id: WO-03.5
+  slug: wo5-audit-fixes
+  title: Audit Round 1 fixes for serial dispatch flags, activeSession cloning, spool
+    preflight, and workbench fallback
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-03 — Complete 22 Model + 6 App-Only Tools, Unified Serial Service & Serial Workbench App
@@ -150,6 +158,7 @@ Deliver `PR-03` (`feat/pr-03-agy-full-tools-serial`) stacked cleanly on `feat/pr
 | `WO-03.2` | `wo2-serial-diag-tools` | `architect` | `[NEW]` [serial-service.ts](src/agy/state/serial-service.ts) (single-owner `PolicySerialSessionService`, `service.run({ caller: { actor: "agent" } })`, redacted spool teeing), [serial.ts](src/agy/tools/serial.ts) (`pio_serial_monitor`, `pio_serial_write`), [advanced.ts](src/agy/tools/advanced.ts) (`PIO_AGY_ENABLE_ADVANCED_TOOLS` gate for `pio_debug` + `pio_run_target`); `[MODIFY]` [diagnostics.ts](src/agy/tools/diagnostics.ts) (`pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`, `pio_telemetry_profile`), [index.ts](src/agy/index.ts) (session cleanup on `dispose()`); `[NEW]` [pr03-serial-diag-tools.test.ts](tests/agy/pr03-serial-diag-tools.test.ts); `[MODIFY]` [server-core.test.ts](tests/agy/server-core.test.ts), [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts) (`27` tools) | `house-style-docs`, `mcp-app-development`, `embedded-systems` |
 | `WO-03.3` | `wo3-cockpit-full-controls` | `standard` | `[MODIFY]` [app-only.ts](src/agy/tools/app-only.ts) (`pio_app_manage_workspaces` with `{ recordCommand: false, emitActivity: false }`), [index.ts](src/agy/index.ts), [CockpitApp.tsx](apps/src/cockpit/CockpitApp.tsx), [types.ts](apps/src/cockpit/types.ts), [styles.css](apps/src/shared/styles.css) (Command Launcher, Hardware Rack serial/spool controls, Workspace Add/Remove, Config & Deps); `[MODIFY]` [cockpit.test.tsx](apps/src/__tests__/cockpit.test.tsx), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts) (`28` tools) | `house-style-docs`, `mcp-app-development` |
 | `WO-03.4` | `wo4-serial-workbench-app` | `architect` | `[NEW]` [serial.html](apps/serial.html), [SerialApp.tsx](apps/src/serial/SerialApp.tsx), [main.tsx](apps/src/serial/main.tsx), [types.ts](apps/src/serial/types.ts), [serial.test.tsx](apps/src/__tests__/serial.test.tsx); `[MODIFY]` [styles.css](apps/src/shared/styles.css), [build-apps.mjs](apps/scripts/build-apps.mjs), [vite.config.ts](apps/vite.config.ts), [server-core.test.ts](tests/agy/server-core.test.ts) (placeholder fallback isolation), [ui-bundles.test.ts](tests/agy/ui-bundles.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts) (`3` built bundles + `28` tools) | `house-style-docs`, `mcp-app-development`, `embedded-systems` |
+| `WO-03.5` | `wo5-audit-fixes` | `standard` | `[MODIFY]` [serial.ts](src/agy/tools/serial.ts) (`{ recordCommand: false, emitActivity: false }` for `status`/`read`; `structuredClone` for `activeSession`/`sessions`), [serial-service.ts](src/agy/state/serial-service.ts) (pre-validate spool dir + rollback `sessions.stop` on post-start failure), [workbench.ts](src/agy/tools/workbench.ts) (normalize empty `activeWorkspace` before `??`), [pr03-serial-diag-tools.test.ts](tests/agy/pr03-serial-diag-tools.test.ts), [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts) | `house-style-docs`, `mcp-app-development`, `embedded-systems` |
 
 ### Resource Impact Assessment
 - **Memory & Payload Budgets**: Every MCP tool `structuredContent` envelope stays strictly `< 512 KB` via `buildAgyToolResult`/`enforceStructuredContentCeiling`; serial session buffers are bounded (`SerialSessionBuffer` defaults + `EventTracker` 500-line/256 KiB ring buffers), and UI bundles stay `< 1.2 MB` (`cockpit.html`) and `< 950 KB` / `< 190 KB` gzip (`serial.html`, `diagnostics.html`).
