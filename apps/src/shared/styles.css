@@ -840,3 +840,343 @@ body {
     }
   }
 }
+
+/* ============================================================================
+ * Unified Inline Diagnostics Shell (`backtrace` + `size`)
+ * ============================================================================ */
+
+.agy-diag-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.agy-diag-title-group,
+.agy-diag-badges,
+.agy-diag-meta-row,
+.agy-diag-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.agy-diag-actions-bar {
+  margin-top: 8px;
+}
+
+.agy-diag-summary-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.agy-diag-causes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agy-diag-cause-item {
+  padding: 6px 8px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-text-danger);
+  background: var(--agy-bg-danger);
+  color: var(--agy-text-primary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-path-fallback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-color: var(--agy-text-warning);
+  background: var(--agy-bg-warning);
+}
+
+.agy-diag-fallback-code {
+  padding: 2px 6px;
+  border-radius: var(--agy-radius-sm);
+  background: var(--agy-bg-primary);
+  border: 1px solid var(--agy-border-primary);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-frame-list,
+.agy-diag-file-list,
+.agy-diag-symbol-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agy-diag-frame-row,
+.agy-diag-file-row,
+.agy-diag-symbol-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-secondary);
+  background: var(--agy-bg-primary);
+}
+
+.agy-diag-frame-row--resolved {
+  border-left: 3px solid var(--agy-text-success);
+}
+
+.agy-diag-frame-row--unresolved {
+  border-left: 3px solid var(--agy-text-warning);
+  opacity: 0.9;
+}
+
+.agy-diag-frame-main,
+.agy-diag-frame-sub,
+.agy-diag-file-main,
+.agy-diag-symbol-top,
+.agy-diag-symbol-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.agy-diag-addr {
+  font-size: 11.5px;
+  color: var(--agy-text-info);
+}
+
+.agy-diag-fn,
+.agy-diag-symbol-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-coredump-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-file-link {
+  text-align: left;
+  color: var(--agy-text-info);
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-file-muted {
+  font-size: 11.5px;
+  color: var(--agy-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-inlined-list {
+  list-style: none;
+  margin: 2px 0 0 12px;
+  padding: 0 0 0 8px;
+  border-left: 1px dashed var(--agy-border-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+}
+
+.agy-diag-inlined-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-diag-registers-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px;
+}
+
+.agy-diag-register-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-secondary);
+  background: var(--agy-bg-primary);
+  font-size: 11.5px;
+}
+
+.agy-diag-reg-name {
+  color: var(--agy-text-secondary);
+  font-weight: 600;
+}
+
+.agy-diag-reg-val {
+  color: var(--agy-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-coredump-log {
+  margin-top: 8px;
+  max-height: 280px;
+}
+
+.agy-diag-gauge-grid {
+  margin-top: 10px;
+  margin-bottom: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.agy-diag-gauge-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-secondary);
+  background: var(--agy-bg-primary);
+}
+
+.agy-diag-gauge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agy-diag-gauge-pct,
+.agy-diag-estimate-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-diag-gauge-track,
+.agy-diag-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--agy-bg-tertiary);
+  overflow: hidden;
+}
+
+.agy-diag-gauge-fill,
+.agy-diag-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--agy-text-info);
+}
+
+.agy-diag-gauge-fill--ok,
+.agy-diag-bar-fill--flash {
+  background: var(--agy-text-info);
+}
+
+.agy-diag-gauge-fill--warning,
+.agy-diag-bar-fill--both {
+  background: var(--agy-text-warning);
+}
+
+.agy-diag-gauge-fill--danger {
+  background: var(--agy-text-danger);
+}
+
+.agy-diag-bar-fill--ram {
+  background: var(--agy-text-success);
+}
+
+.agy-diag-bar-fill--other {
+  background: var(--agy-text-tertiary);
+}
+
+.agy-diag-section-bars {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.agy-diag-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.agy-diag-bar-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.agy-diag-bar-name {
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-diag-bar-size {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--agy-text-secondary);
+}
+
+.agy-diag-file-sub {
+  font-size: 11px;
+  color: var(--agy-text-secondary);
+}
+
+.agy-diag-symbol-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-diag-symbol-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agy-diag-pagination {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.agy-diag-pagination-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agy-diag-notes-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}

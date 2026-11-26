@@ -2,7 +2,7 @@
  * Antigravity MCP Server Entrypoint & Bootstrap
  * Initializes standalone Option-2 policy bypass mode, constructs the isolated
  * McpServer, wires UI resources, EventTracker, PrefsStore, stdio transport,
- * and graceful process shutdown cleanup.
+ * and graceful process shutdown cleanup across all 15 MVP tools (10 model + 5 app-only).
  *
  * Provides:
  * - AgyCliArgs: Parsed Antigravity server CLI flags.
@@ -12,7 +12,7 @@
  * - parseCliArgs: Parses `--plugin-data`, `--help`, and `--version`.
  * - pathsReferToSameFile: Symlink-safe filesystem path equality helper.
  * - registerMvpModelTools: Registers all 10 MVP model-facing MCP tools.
- * - createAgyServer: Builds and configures an isolated Antigravity McpServer.
+ * - createAgyServer: Builds and configures an isolated Antigravity McpServer (10 model + 5 app-only tools).
  * - main: CLI entrypoint connecting StdioServerTransport and shutdown hooks.
  */
 
@@ -148,7 +148,8 @@ export function pathsReferToSameFile(
 
 /**
  * Creates an isolated Antigravity McpServer with Option-2 policy bypass enabled,
- * UI preferences storage, started EventTracker, and consolidated UI resources.
+ * UI preferences storage, started EventTracker, consolidated UI resources,
+ * and all 15 MVP tools (10 model-facing + 5 app-only).
  *
  * @param options - Optional pluginDataDir and EventTracker overrides.
  * @returns Initialized AgyServerContext containing server, stores, and dispose handle.

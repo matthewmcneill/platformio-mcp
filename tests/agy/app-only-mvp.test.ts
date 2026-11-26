@@ -1,8 +1,9 @@
 /**
  * Antigravity MVP App-Only Tools Unit Tests
- * Strictly Node-only Vitest suite exercising all 4 app-only tools
+ * Strictly Node-only Vitest suite exercising all 5 app-only tools
  * (`pio_app_snapshot`, `pio_app_poll_delta`, `pio_app_read_log_tail`,
- * `pio_app_save_prefs`) registered by createAgyServer() over InMemoryTransport.
+ * `pio_app_save_prefs`, `pio_app_query_size_symbols`) registered by
+ * createAgyServer() over InMemoryTransport.
  */
 
 import fs from "node:fs";
@@ -58,6 +59,7 @@ import { hardwareLockManager } from "../../src/utils/lock-manager.js";
 
 const EXPECTED_ALL_TOOL_NAMES = [
   "pio_app_poll_delta",
+  "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
   "pio_app_save_prefs",
   "pio_app_snapshot",
@@ -75,12 +77,13 @@ const EXPECTED_ALL_TOOL_NAMES = [
 
 const EXPECTED_APP_ONLY_NAMES = [
   "pio_app_poll_delta",
+  "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
   "pio_app_save_prefs",
   "pio_app_snapshot",
 ];
 
-describe("Antigravity 4 MVP app-only tools", () => {
+describe("Antigravity 5 MVP app-only tools", () => {
   let tempRoot: string;
   let pluginDataDir: string;
   let dataDir: string;
@@ -164,7 +167,7 @@ describe("Antigravity 4 MVP app-only tools", () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it("exposes all 14 tools on raw tools/list with visibility:['app'] strictly on the 4 app-only tools", async () => {
+  it("exposes all 15 tools on raw tools/list with visibility:['app'] strictly on the 5 app-only tools", async () => {
     const listed = await client.listTools();
     expect(listed.tools.map((t) => t.name).sort()).toEqual(
       EXPECTED_ALL_TOOL_NAMES,
@@ -188,6 +191,7 @@ describe("Antigravity 4 MVP app-only tools", () => {
       "pio_app_snapshot",
       "pio_app_poll_delta",
       "pio_app_read_log_tail",
+      "pio_app_query_size_symbols",
     ]) {
       expect(byName.get(roAppTool)?.annotations).toMatchObject({
         readOnlyHint: true,

@@ -223,7 +223,7 @@ describe("Antigravity 10 MVP model-facing tools", () => {
         ?.visibility;
       return Array.isArray(vis) && vis.includes("app");
     });
-    expect(appOnlyTools).toHaveLength(4);
+    expect(appOnlyTools).toHaveLength(5);
 
     const names = modelTools.map((t) => t.name).sort();
     expect(names).toEqual(EXPECTED_TOOL_NAMES);

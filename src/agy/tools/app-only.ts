@@ -1,8 +1,8 @@
 /**
  * Antigravity App-Only UI Plumbing Tools
- * Registers the 4 MVP app-only MCP tools (`_meta.ui.visibility: ["app"]`) for
+ * Registers the 5 MVP app-only MCP tools (`_meta.ui.visibility: ["app"]`) for
  * single-flight workbench hydration, coalesced delta polling, bounded secret-redacted
- * log tail reading, and atomic UI preferences persistence.
+ * log tail reading, atomic UI preferences persistence, and interactive ELF size symbol querying.
  *
  * Provides:
  * - MAX_APP_LOG_TAIL_BYTES: Strict 128 KB ceiling for log tail reads.
@@ -11,7 +11,8 @@
  * - PioAppPollDeltaInputSchema: Zod raw input shape for pio_app_poll_delta.
  * - PioAppReadLogTailInputSchema: Zod raw input shape for pio_app_read_log_tail.
  * - PioAppSavePrefsInputSchema: Zod raw input shape for pio_app_save_prefs.
- * - registerMvpAppTools: Registers all 4 MVP app-only tools on McpServer.
+ * - PioAppQuerySizeSymbolsInputSchema: Zod raw input shape for pio_app_query_size_symbols.
+ * - registerMvpAppTools: Registers all 5 MVP app-only tools on McpServer.
  */
 
 import fs from "node:fs";
@@ -19,6 +20,8 @@ import path from "node:path";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import type { SizeSymbol } from "../../core/analysis/size-parser.js";
+import { firmwareSizeReport } from "../../tools/analysis.js";
 import { listDevices } from "../../tools/devices.js";
 import { getSpoolerStates } from "../../tools/monitor.js";
 import { getProjectContext } from "../../tools/projects.js";
@@ -38,6 +41,7 @@ import { dispatchAgyTool } from "../dispatch.js";
 import {
   buildAgyToolResult,
   enforceStructuredContentCeiling,
+  redactUnknownSecrets,
 } from "../result.js";
 import type { EventTracker, LogBufferSlice } from "../state/event-tracker.js";
 import type { PrefsStore, UiPrefs, UiTabRef } from "../state/prefs-store.js";
@@ -50,6 +54,9 @@ const MAX_APP_SNAPSHOT_BYTES = 256 * 1024;
 const MAX_APP_DELTA_BYTES = 128 * 1024;
 const MAX_APP_IDLE_DELTA_BYTES = 2 * 1024;
 const MAX_APP_PREFS_BYTES = 4 * 1024;
+const MAX_APP_SIZE_SYMBOLS_BYTES = 128 * 1024;
+const DEFAULT_SIZE_SYMBOLS_LIMIT = 50;
+const MAX_SIZE_SYMBOLS_LIMIT = 200;
 const MAX_SNAPSHOT_COMMANDS = 25;
 const MAX_SNAPSHOT_WORKSPACES = 50;
 const WORKSPACE_METADATA_DIR = ".pio-mcp-workspace";
@@ -111,6 +118,23 @@ export const PioAppSavePrefsInputSchema = {
   sourceFilter: z.string().optional(),
   openTabs: z.array(AppOpenTabInputSchema).max(50).optional(),
   serialFilters: z.record(z.string(), z.string()).optional(),
+};
+
+/**
+ * Zod raw input shape accepted by `pio_app_query_size_symbols`.
+ */
+export const PioAppQuerySizeSymbolsInputSchema = {
+  projectDir: z.string().min(1),
+  environment: z.string().min(1).max(50),
+  filter: z.string().max(4096).optional(),
+  query: z.string().max(4096).optional(),
+  section: z.string().max(64).optional(),
+  offset: z.number().int().min(0).optional(),
+  limit: z.number().int().min(1).max(MAX_SIZE_SYMBOLS_LIMIT).optional(),
+  expectedElfSha256: z
+    .string()
+    .regex(/^[a-fA-F0-9]{64}$/)
+    .optional(),
 };
 
 function compactCommandRecord(record: CommandRecord): Record<string, unknown> {
@@ -437,8 +461,47 @@ function validateNonRootWorkspace(workspacePath: string): string {
   return validated;
 }
 
+function normalizeSizeSectionFilter(rawSection?: string): string {
+  const normalized = (rawSection ?? "").trim().toLowerCase();
+  if (!normalized || normalized === "all") {
+    return "";
+  }
+  switch (normalized) {
+    case ".text":
+      return "code";
+    case ".rodata":
+      return "rodata";
+    case ".data":
+      return "data";
+    case ".bss":
+      return "bss";
+    default:
+      return normalized;
+  }
+}
+
+function matchesSizeSection(symbol: SizeSymbol, sectionFilter: string): boolean {
+  if (!sectionFilter) {
+    return true;
+  }
+  const kind = symbol.kind?.toLowerCase() ?? "";
+  const type = symbol.type?.toLowerCase() ?? "";
+  return kind === sectionFilter || type === sectionFilter;
+}
+
+function matchesSizeSearchText(symbol: SizeSymbol, searchText: string): boolean {
+  if (!searchText) {
+    return true;
+  }
+  const nameMatch = symbol.name.toLowerCase().includes(searchText);
+  const fileMatch = symbol.file
+    ? symbol.file.toLowerCase().includes(searchText)
+    : false;
+  return nameMatch || fileMatch;
+}
+
 /**
- * Registers the 4 MVP app-only UI plumbing tools (`_meta.ui.visibility: ["app"]`)
+ * Registers the 5 MVP app-only UI plumbing tools (`_meta.ui.visibility: ["app"]`)
  * on an Antigravity McpServer instance.
  *
  * @param server - High-level McpServer instance.
@@ -843,5 +906,94 @@ export function registerMvpAppTools(
         { recordCommand: false, emitActivity: false },
       );
     },
+  );
+
+  // 5. pio_app_query_size_symbols
+  registerAppTool(
+    server,
+    "pio_app_query_size_symbols",
+    {
+      title: "App Query ELF Size Symbols",
+      description:
+        "App-only interactive ELF symbol query supporting section filtering, case-insensitive substring matching, pagination, secret redaction, and a < 128 KB ceiling.",
+      inputSchema: PioAppQuerySizeSymbolsInputSchema,
+      annotations: {
+        title: "App Query ELF Size Symbols",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { visibility: ["app"] },
+      },
+    },
+    async (args) =>
+      dispatchAgyTool(
+        "pio_app_query_size_symbols",
+        args.projectDir,
+        async (ctx) => {
+          const projectDir = ctx.projectDir!;
+          const report = await firmwareSizeReport(
+            {
+              projectDir,
+              environment: args.environment,
+              top: 1000,
+              ...(args.expectedElfSha256
+                ? { expectedElfSha256: args.expectedElfSha256 }
+                : {}),
+            },
+            { actor: "agent" },
+          );
+
+          const sectionFilter = normalizeSizeSectionFilter(args.section);
+          const searchText = (args.filter ?? args.query ?? "")
+            .trim()
+            .toLowerCase();
+          const allSymbols = Array.isArray(report.topSymbols)
+            ? report.topSymbols
+            : [];
+          const matched = allSymbols.filter(
+            (symbol) =>
+              matchesSizeSection(symbol, sectionFilter) &&
+              matchesSizeSearchText(symbol, searchText),
+          );
+
+          const offset = args.offset ?? 0;
+          const limit = Math.min(
+            args.limit ?? DEFAULT_SIZE_SYMBOLS_LIMIT,
+            MAX_SIZE_SYMBOLS_LIMIT,
+          );
+          const pageSymbols = matched.slice(offset, offset + limit);
+          const elfSha256 =
+            typeof report.elf?.sha256 === "string" &&
+            report.elf.sha256.length > 0
+              ? report.elf.sha256
+              : undefined;
+
+          const redactedPayload = redactUnknownSecrets({
+            widget: "size",
+            projectDir,
+            environment: args.environment,
+            totalMatched: matched.length,
+            offset,
+            limit,
+            symbols: pageSymbols,
+            ...(elfSha256 ? { elfSha256 } : {}),
+          }) as Record<string, unknown>;
+
+          const boundedPayload = enforceStructuredContentCeiling(
+            redactedPayload,
+            MAX_APP_SIZE_SYMBOLS_BYTES,
+          );
+
+          return buildAgyToolResult({
+            widget: "size",
+            text: `Matched ${matched.length} symbol(s) for ${args.environment} (showing ${pageSymbols.length} from offset ${offset}).`,
+            structuredContent: boundedPayload,
+          });
+        },
+        { recordCommand: false, emitActivity: false },
+      ),
   );
 }

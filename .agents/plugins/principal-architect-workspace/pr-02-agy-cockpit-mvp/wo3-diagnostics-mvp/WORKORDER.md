@@ -4,7 +4,7 @@ wo_id: WO-02.3
 pr_id: PR-02
 title: Unified Inline Diagnostics MVP (backtrace and size) plus pio_app_query_size_symbols
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/app-only.ts
 - src/agy/index.ts
@@ -48,7 +48,32 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 3c6e65f41c6b497116d2ac6c3febcee8646fb192c1eedbe237fad35b6fe8e84e
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_4459ea39d7c1
+  commit_sha: 2e14a76bbfaa821c559953fdbb4266b09b0e812c
+  files_modified:
+  - apps/src/__tests__/diagnostics.test.tsx
+  - apps/src/diagnostics/BacktraceView.tsx
+  - apps/src/diagnostics/DiagnosticsApp.tsx
+  - apps/src/diagnostics/SizeView.tsx
+  - apps/src/diagnostics/main.tsx
+  - apps/src/diagnostics/types.ts
+  - apps/src/shared/styles.css
+  - src/agy/index.ts
+  - src/agy/tools/app-only.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/server-protocol.test.ts
+  - tests/agy/size-symbols.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  1.21s (transform 685ms, setup 0ms, import 1.38s,
+    tests 1.04s, environment 1.30s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-02.3 — Unified Inline Diagnostics MVP (`backtrace` + `size`) & `pio_app_query_size_symbols`

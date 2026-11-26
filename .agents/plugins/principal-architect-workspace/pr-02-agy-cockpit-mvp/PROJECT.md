@@ -55,9 +55,9 @@ work_orders:
   slug: wo3-diagnostics-mvp
   title: Unified Inline Diagnostics MVP (backtrace and size) plus pio_app_query_size_symbols
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 2e14a76bbfaa821c559953fdbb4266b09b0e812c
 - id: WO-02.4
   slug: wo4-resource-bundle-gate
   title: UI resource bundle budget constants and strictly Node-only CI bundle gate
