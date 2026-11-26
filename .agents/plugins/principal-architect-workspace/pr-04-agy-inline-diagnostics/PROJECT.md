@@ -32,10 +32,41 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 611eb3f3a050fb4f421437e184519dcfb59b282955d018231239a658e73af707
-status: PLANNED
-approved_at: null
+status: APPROVED
+approved_at: '2026-11-26T19:14:57.734579Z'
 github_pr: null
-work_orders: []
+work_orders:
+- id: WO-04.1
+  slug: wo1-partition-pinaudit-views
+  title: Inline Partition Map/Diff and ESP32 GPIO Pin Safety Matrix views
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-04.2
+  slug: wo2-telemetry-view
+  title: Power (PPK2/serial) and Heap/Stack Telemetry SVG views with interactive client
+    sliders
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-04.3
+  slug: wo3-pipeline-devices-views
+  title: Build/Flash/HIL/Test Pipeline stepper and Connected Devices/Port Diagnosis
+    views
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-04.4
+  slug: wo4-bind-inline-uris
+  title: Bind UI_URIS.diagnostics and widget discriminators across build, test, flash,
+    devices, and Node gates
+  complexity: mechanical
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-04 — Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline, devices)
@@ -98,5 +129,32 @@ Deliver **`PR-04` (`pr-04-agy-inline-diagnostics`)** on stacked branch `feat/pr-
   - `npx vitest run tests --exclude tests/mcp.test.ts --exclude tests/mcp-agent-smoke.test.ts --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts --exclude tests/codex-plugin-skills.test.ts`
 
 ## 3. Implementation Plan & Work Order Breakdown
+
+### Goal Description
+Deliver `PR-04` (`feat/pr-04-agy-inline-diagnostics`) stacked cleanly on `feat/pr-03-agy-full-tools-serial`, completing all **5 remaining inline diagnostic views** (`partition`, `pin-audit`, `telemetry`, `pipeline`, `devices`) inside the consolidated `ui://pio-agy/diagnostics/v1.html` bundle (`7` total views alongside `backtrace` and `size`), wiring `_meta.ui.resourceUri = UI_URIS.diagnostics` and `structuredContent.widget` discriminators onto `pio_build`, `pio_test`, `pio_flash`, and `pio_devices`, and keeping `apps/dist/diagnostics.html` strictly `< 950,000` bytes raw and `< 200 KiB` gzip.
+
+### User Review Required
+> [!IMPORTANT]
+> - **Scoped Diagnostic Styles Only**: All new diagnostic styles live in [diagnostics.css](apps/src/diagnostics/diagnostics.css) imported from [main.tsx](apps/src/diagnostics/main.tsx). `apps/src/shared/**` remains untouched (`0` edits outside `PR-04.allowed_modules`).
+> - **CSP & SVG Hygiene**: `apps/scripts/build-apps.mjs` scans all `.ts`/`.tsx`/`.css` files under `apps/src/` and fails on any `http(s)://` URL, `dangerouslySetInnerHTML`, or `eval(`/`new Function(`. Inline `<svg>` elements MUST omit `xmlns="http://www.w3.org/2000/svg"`.
+> - **Client-Side Telemetry Sliders & Passive PPK2**: Interactive sleep-threshold (mA) and battery-capacity (mAh) sliders in [TelemetryView.tsx](apps/src/diagnostics/TelemetryView.tsx) compute live projected battery runtime client-side with zero server round-trips, while `pio_telemetry_profile` (`ppk2`) remains strictly passive `ampere` mode.
+
+### Proposed Changes & Work Order Breakdown
+
+| WO ID | Slug | Complexity | Scope Summary | Required Skills |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-04.1` | `wo1-partition-pinaudit-views` | `standard` | `[NEW]` [diagnostics.css](apps/src/diagnostics/diagnostics.css), [PartitionView.tsx](apps/src/diagnostics/PartitionView.tsx), [PinAuditView.tsx](apps/src/diagnostics/PinAuditView.tsx); `[MODIFY]` [main.tsx](apps/src/diagnostics/main.tsx), [types.ts](apps/src/diagnostics/types.ts), [DiagnosticsApp.tsx](apps/src/diagnostics/DiagnosticsApp.tsx), [diagnostics.test.tsx](apps/src/__tests__/diagnostics.test.tsx): proportional flash partition SVG bar, expected-vs-device compare diffs, `PartitionIssue` file jumps & chat fix, ESP32 GPIO safety matrix & *"Swap to Safe GPIO"* | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
+| `WO-04.2` | `wo2-telemetry-view` | `architect` | `[NEW]` [TelemetryView.tsx](apps/src/diagnostics/TelemetryView.tsx); `[MODIFY]` [types.ts](apps/src/diagnostics/types.ts), [DiagnosticsApp.tsx](apps/src/diagnostics/DiagnosticsApp.tsx), [diagnostics.css](apps/src/diagnostics/diagnostics.css), [diagnostics.test.tsx](apps/src/__tests__/diagnostics.test.tsx): compact `<= 420px` host-themed SVG power waveform + client-side sleep-threshold/battery-capacity sliders (zero RPCs), plus `free_heap` / `largest_free_block` SVG sparklines, fragmentation & per-task stack bars (`bytes`/`words` unit clarity) | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
+| `WO-04.3` | `wo3-pipeline-devices-views` | `standard` | `[NEW]` [PipelineView.tsx](apps/src/diagnostics/PipelineView.tsx), [DevicesView.tsx](apps/src/diagnostics/DevicesView.tsx); `[MODIFY]` [types.ts](apps/src/diagnostics/types.ts), [DiagnosticsApp.tsx](apps/src/diagnostics/DiagnosticsApp.tsx), [diagnostics.css](apps/src/diagnostics/diagnostics.css), [diagnostics.test.tsx](apps/src/__tests__/diagnostics.test.tsx): 4-stage Build/Flash/HIL/Test stepper (`cacheHit`, RAM/Flash bars, clickable compiler errors, HIL assertions, unit test suites) and Connected Devices VID/PID cards, spooler/lock custody, macOS `/dev/cu.*` drift & `portDiagnosis`, `targetResolution`, capability-gated *"Bind Target to Chat"* / *"Investigate Port"* | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
+| `WO-04.4` | `wo4-bind-inline-uris` | `mechanical` | `[MODIFY]` [build.ts](src/agy/tools/build.ts) (`pio_build`, `pio_test` -> `UI_URIS.diagnostics`, `widget: "pipeline"`), [flash.ts](src/agy/tools/flash.ts) (`pio_flash` -> `UI_URIS.diagnostics`, `widget: "pipeline"`), [devices.ts](src/agy/tools/devices.ts) (`pio_devices` -> `UI_URIS.diagnostics`, `widget: "devices"`), [diagnostics.ts](src/agy/tools/diagnostics.ts) (consistency audit); `[MODIFY]` [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [pr03-project-build-tools.test.ts](tests/agy/pr03-project-build-tools.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts), [ui-bundles.test.ts](tests/agy/ui-bundles.test.ts) (strictly Node-only 10-tool URI/widget + bundle ceiling gate) | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
+
+### Resource Impact Assessment
+- **Memory & Bundle Budgets**: All 5 new views compile into the existing single-file `apps/dist/diagnostics.html` using pure React inline SVGs (zero third-party charting dependencies), keeping raw HTML `< 950,000` bytes and gzip `< 200 KiB`. Tool `structuredContent` envelopes stay strictly `< 512 KB` via `buildAgyToolResult`.
+- **Power & Hardware Custody**: Client-side telemetry sliders compute projected battery life locally with zero RPC traffic or hardware re-acquisition; PPK2 power telemetry stays strictly passive `ampere` mode; `pio_partition_table` stays offline (`readDevice: false`); `pio_devices` remains `readOnlyHint: true`.
+- **Security & CSP**: Strict `default-src 'none'` CSP; zero `dangerouslySetInnerHTML`, zero `eval(`/`new Function(`, zero external `http(s)://` URLs; all untrusted serial/build snippets render through `SafeAnsiLog` or React text nodes; host actions gate on `canSendMessage` / `canUpdateModelContext`.
+
+### Verification Plan
+1. Execute `WO-04.1` -> `WO-04.2` -> `WO-04.3` -> `WO-04.4` sequentially on stacked branches (`pr-04-agy-inline-diagnostics/wo1-partition-pinaudit-views` .. `wo4-bind-inline-uris`), running `npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts" && npm run agy:test` via `~/.local/bin/pa wo verify <WO-ID>` after each WO.
+2. Fast-forward `feat/pr-04-agy-inline-diagnostics`, execute full `charter.verification_floor` (including legacy Vitest suite and empty `src/core`..`web` diff check), and complete Cold-Firewall Audit (`Step 6A`) before `pa pr graduate PR-04` (`Step 6B`).
 
 ## 4. Outcome & Session Log
