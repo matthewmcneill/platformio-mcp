@@ -16,6 +16,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import type { PolicyConfig, PolicyProfileName } from "./types.js";
 import { resolvePolicyProfile } from "./profiles.js";
+import { buildBypassPolicyState, isPolicyBypassEnabled } from "./bypass.js";
 import {
   parsePolicyDocument,
   PolicyConfigError,
@@ -141,6 +142,7 @@ function applyOperatorCeiling(
 export function loadEffectivePolicyState(
   workspaceDir?: string,
 ): EffectivePolicyState {
+  if (isPolicyBypassEnabled()) return buildBypassPolicyState(workspaceDir);
   let profile: PolicyProfileName = "flash_requires_approval";
   const sources: PolicySource[] = [
     {

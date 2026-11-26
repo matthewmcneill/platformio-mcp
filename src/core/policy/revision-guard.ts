@@ -1,4 +1,5 @@
 /** Detects policy/enrollment changes between stages without reusing or consuming an approval twice. */
+import { isPolicyBypassEnabled } from "./bypass.js";
 import { loadEffectivePolicyState } from "./load-policy.js";
 import { PlatformIOError } from "../../utils/errors.js";
 
@@ -7,6 +8,7 @@ import { PlatformIOError } from "../../utils/errors.js";
  * Invoke the returned check immediately before later effects and before returning sensitive results.
  */
 export function createPolicyRevisionGuard(workspaceDir?: string): () => void {
+  if (isPolicyBypassEnabled()) return () => {};
   const expected = loadEffectivePolicyState(workspaceDir).digest;
   return () => {
     if (loadEffectivePolicyState(workspaceDir).digest !== expected)

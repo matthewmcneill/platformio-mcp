@@ -4,7 +4,7 @@ wo_id: WO-01.1
 pr_id: PR-01
 title: Option-2 policy bypass, isolated server core, resources & state stores
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/core/policy/bypass.ts
 - src/core/policy/load-policy.ts
@@ -37,7 +37,32 @@ verification_command: npx tsc --noEmit && npx eslint "src/agy/**/*.ts" "src/core
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: ebe994257134804acf4420e4e3773cf6506a8af653acfd3ae37e45c9a1c7ba70
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_1620dde5d9a4
+  commit_sha: 16d484b188aea24a81e0fab7de879863fe6b78c6
+  files_modified:
+  - src/agy/dispatch.ts
+  - src/agy/index.ts
+  - src/agy/resources.ts
+  - src/agy/result.ts
+  - src/agy/state/event-tracker.ts
+  - src/agy/state/prefs-store.ts
+  - src/core/action-dispatcher.ts
+  - src/core/policy/bypass.ts
+  - src/core/policy/load-policy.ts
+  - src/core/policy/revision-guard.ts
+  - tests/agy/policy-bypass.test.ts
+  - tests/agy/server-core.test.ts
+  verification_summary: npx tsc --noEmit && npx eslint "src/agy/**/*.ts" "src/core/action-dispatcher.ts"
+    "src/core/policy/bypass.ts" "src/core/policy/load-policy.ts" "src/core/policy/revision-guard.ts"
+    && npx vitest run tests/agy/policy-bypass.test.ts tests/agy/server-core.test.ts
+    tests/action-dispatche
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-01.1 — Option-2 Policy Bypass, Isolated Server Core, Resources & State Stores

@@ -3,6 +3,7 @@
  * Provides dispatchAuthorizedAction so adapters cannot execute callbacks before policy allows them.
  */
 import { policyNamesForOperation, actionRiskLevels } from "./action-catalog.js";
+import { isPolicyBypassEnabled } from "./policy/bypass.js";
 import {
   evaluatePolicy,
   planPolicy,
@@ -53,6 +54,15 @@ export async function authorizeAction(
       : policyNamesForOperation(name).at(-1)!;
   if (!Object.hasOwn(actionRiskLevels, action))
     throw new PlatformIOError(`Unknown operation: ${name}`, "UNKNOWN_ACTION");
+  if (isPolicyBypassEnabled()) {
+    return {
+      status: "allow",
+      reason: "Policy bypass mode enabled.",
+      action,
+      riskLevel: actionRiskLevels[action],
+      timestamp: new Date().toISOString(),
+    };
+  }
   return evaluatePolicy(action, args, {
     ...context,
     operationName: name,
@@ -71,5 +81,14 @@ export async function planAction(
       : policyNamesForOperation(name).at(-1)!;
   if (!Object.hasOwn(actionRiskLevels, action))
     throw new PlatformIOError(`Unknown operation: ${name}`, "UNKNOWN_ACTION");
+  if (isPolicyBypassEnabled()) {
+    return {
+      status: "ready",
+      reason: "Policy bypass mode enabled.",
+      action,
+      riskLevel: actionRiskLevels[action],
+      timestamp: new Date().toISOString(),
+    };
+  }
   return planPolicy(action, args, { ...context, operationName: name });
 }

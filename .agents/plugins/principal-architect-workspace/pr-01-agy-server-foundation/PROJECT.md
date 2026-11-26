@@ -41,9 +41,9 @@ work_orders:
   slug: wo1-policy-bypass-server-core
   title: Option-2 policy bypass, isolated server core, resources & state stores
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 16d484b188aea24a81e0fab7de879863fe6b78c6
 - id: WO-01.2
   slug: wo2-mvp-model-tools
   title: 10 MVP model-facing tools & registration in src/agy/index.ts
