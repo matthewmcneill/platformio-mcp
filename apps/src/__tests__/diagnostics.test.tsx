@@ -1,11 +1,10 @@
 /**
  * Unit & Integration Tests for Unified Inline PIO Firmware Diagnostics (`DiagnosticsApp`)
- * Exercises multi-view widget routing (`backtrace`, `size`, unknown placeholder),
- * `backtrace` & `coredump` mode rendering, host capability gates for `Attach Frame`
- * (`ui/update-model-context`) and `Investigate in Background` (`ui/message`),
- * `toggle-aux-pane` file jumps with copyable fallback, `SizeView` Flash/RAM gauges,
- * section bars, `topFiles` summary, live debounced `pio_app_query_size_symbols` search,
- * section filtering, and pagination, plus loading/cancelled/error lifecycles.
+ * Exercises multi-view widget routing (`backtrace`, `size`, `partition`, `pin-audit`,
+ * unknown placeholder), `backtrace` & `coredump` mode rendering, host capability gates,
+ * `toggle-aux-pane` file jumps with copyable fallback, `SizeView` gauges & live search,
+ * `PartitionView` offline SVG map/table/fit/issues and compare-mode device diffs, and
+ * `PinAuditView` GPIO safety matrix (`boardReport` & `esp32Profile` fallback) and swap actions.
  *
  * Provides:
  * - Vitest jsdom suite for `apps/src/diagnostics/**`.
@@ -789,10 +788,9 @@ describe("DiagnosticsApp", () => {
 
     act(() => {
       host.emitToolResult({
-        content: [{ type: "text", text: "Partition table" }],
+        content: [{ type: "text", text: "Future diagnostic" }],
         structuredContent: {
-          widget: "partition",
-          partitions: [],
+          widget: "future-widget",
         },
       });
     });
@@ -802,9 +800,513 @@ describe("DiagnosticsApp", () => {
       expect(placeholder).toBeInTheDocument();
       expect(
         within(placeholder).getByText(
-          "Diagnostic view 'partition' is not yet enabled in this bundle.",
+          "Diagnostic view 'future-widget' is not yet enabled in this bundle.",
         ),
       ).toBeInTheDocument();
     });
+  });
+
+  it("renders partition offline mode with SVG flash map, table, application_fit, issues, artifact jumps, and Ask Agent to Fix Partition", async () => {
+    let auxOutcome:
+      | { result?: Record<string, unknown> }
+      | undefined = { result: { isError: false } };
+
+    const host = createMockHostTransport({
+      onToggleAuxPane: () => auxOutcome ?? { result: { isError: false } },
+    });
+
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "3 partition(s) inspected" }],
+        structuredContent: {
+          widget: "partition",
+          mode: "offline",
+          ok: false,
+          summary: "3 partition(s) inspected from offline artifacts. 1 layout error(s), 1 warning(s).",
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "esp32s3",
+          board: "esp32-s3-devkitc-1",
+          mcu: "esp32s3",
+          table_offset: 0x8000,
+          table_end: 0x310000,
+          flash_size: 4194304,
+          firmware_size: 1050000,
+          table_source: "board_build.partitions",
+          error_count: 1,
+          warning_count: 1,
+          partitions: [
+            {
+              name: "nvs",
+              type: "data",
+              subtype: "nvs",
+              offset: 0x9000,
+              size: 0x5000,
+              flags: ["encrypted"],
+              offset_hex: "0x9000",
+              size_hex: "0x5000",
+              end_hex: "0xe000",
+            },
+            {
+              name: "app0",
+              type: "app",
+              subtype: "ota_0",
+              offset: 0x10000,
+              size: 0x100000,
+              flags: ["readonly"],
+              offset_hex: "0x10000",
+              size_hex: "0x100000",
+              end_hex: "0x110000",
+            },
+            {
+              name: "spiffs",
+              type: "data",
+              subtype: "spiffs",
+              offset: 0x110000,
+              size: 0x200000,
+              flags: [],
+              offset_hex: "0x110000",
+              size_hex: "0x200000",
+              end_hex: "0x310000",
+            },
+          ],
+          application_fit: [
+            {
+              name: "app0",
+              size: 1048576,
+              firmware_size: 1050000,
+              fits: false,
+              used_percent: 100.1,
+            },
+          ],
+          issues: [
+            {
+              severity: "error",
+              code: "app_too_big",
+              message: "Firmware exceeds app partition app0.",
+              fix: "Increase app0 size in partitions.csv or reduce firmware size.",
+            },
+            {
+              severity: "warning",
+              code: "single_ota_slot",
+              message: "Only one OTA application slot is available.",
+              fix: "Add an ota_1 slot for rollback safety.",
+            },
+          ],
+          artifacts: {
+            table: {
+              path: "/Users/dev/esp32-sensor/partitions.csv",
+              size: 420,
+              sha256: "a".repeat(64),
+            },
+            firmware: {
+              path: "/Users/dev/esp32-sensor/.pio/build/esp32s3/firmware.bin",
+              size: 1050000,
+              sha256: "b".repeat(64),
+            },
+            observed_table: null,
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("partition-view")).toBeInTheDocument();
+    });
+
+    // Proportional SVG map + axis ticks
+    const svg = screen.getByRole("img", { name: "Flash Partition Map" });
+    expect(svg).toBeInTheDocument();
+    expect(svg.querySelectorAll("rect.agy-diag-part-rect")).toHaveLength(3);
+    expect(svg.getAttribute("xmlns")).toBeNull();
+
+    // Table entries + flags
+    const tableSection = screen.getByLabelText("Partition Table Entries");
+    expect(within(tableSection).getAllByText("nvs").length).toBeGreaterThanOrEqual(2);
+    expect(within(tableSection).getByText("app0")).toBeInTheDocument();
+    expect(within(tableSection).getByText("encrypted")).toBeInTheDocument();
+    expect(within(tableSection).getByText("readonly")).toBeInTheDocument();
+    expect(within(tableSection).getByText("0x10000")).toBeInTheDocument();
+
+    // Application fit gauge
+    expect(
+      screen.getByRole("progressbar", { name: "app0 application fit" }),
+    ).toHaveAttribute("aria-valuenow", "100.1");
+    expect(screen.getByText("Exceeds (100.1%)")).toBeInTheDocument();
+
+    // Issues
+    expect(screen.getByText("app_too_big")).toBeInTheDocument();
+    expect(
+      screen.getByText("Firmware exceeds app partition app0."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Fix: Increase app0 size in partitions.csv or reduce firmware size.",
+      ),
+    ).toBeInTheDocument();
+
+    // Clickable artifact jump -> toggle-aux-pane
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "/Users/dev/esp32-sensor/partitions.csv",
+      }),
+    );
+    await waitFor(() => {
+      expect(host.auxPaneRequests).toEqual([
+        {
+          tabType: "fileView",
+          uri: "file:///Users/dev/esp32-sensor/partitions.csv",
+        },
+      ]);
+    });
+
+    // Copyable fallback when toggle-aux-pane returns isError: true
+    auxOutcome = { result: { isError: true } };
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "/Users/dev/esp32-sensor/.pio/build/esp32s3/firmware.bin",
+      }),
+    );
+    await waitFor(() => {
+      const fallback = screen.getByLabelText("Copyable File Location Fallback");
+      expect(
+        within(fallback).getByText(
+          "/Users/dev/esp32-sensor/.pio/build/esp32s3/firmware.bin",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    // Capability-gated Ask Agent to Fix Partition -> ui/message
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ask Agent to Fix Partition" }),
+    );
+    await waitFor(() => {
+      expect(host.messageRequests).toHaveLength(1);
+      expect(host.messageRequests[0]).toMatchObject({ role: "user" });
+      expect(
+        JSON.stringify(host.messageRequests[0]),
+      ).toContain("app_too_big");
+      expect(
+        screen.getByText("Sent partition fix request to chat"),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("renders partition compare mode diffs, erased-sector alert, and hides chat action on global surface", async () => {
+    const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
+    });
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Compare diff" }],
+        structuredContent: {
+          widget: "partition",
+          mode: "compare",
+          ok: false,
+          port: "/dev/cu.usbmodem14101",
+          partitions: [],
+          device: {
+            port: "/dev/cu.usbmodem14101",
+            erased: false,
+            sha256: "f".repeat(64),
+            offset: 0x8000,
+            partitions: [],
+            diff: [
+              {
+                name: "otadata",
+                kind: "missing_on_device",
+                expected: {
+                  name: "otadata",
+                  type: "data",
+                  subtype: "ota",
+                  offset: 0xe000,
+                  size: 0x2000,
+                  flags: [],
+                  offset_hex: "0xe000",
+                  size_hex: "0x2000",
+                  end_hex: "0x10000",
+                },
+              },
+              {
+                name: "app0",
+                kind: "changed",
+                fields: ["size", "flags"],
+                expected: {
+                  name: "app0",
+                  type: "app",
+                  subtype: "ota_0",
+                  offset: 0x10000,
+                  size: 0x140000,
+                  flags: ["encrypted"],
+                },
+                device: {
+                  name: "app0",
+                  type: "app",
+                  subtype: "ota_0",
+                  offset: 0x10000,
+                  size: 0x100000,
+                  flags: [],
+                },
+              },
+              {
+                name: "factory",
+                kind: "extra_on_device",
+                device: {
+                  name: "factory",
+                  type: "app",
+                  subtype: "factory",
+                  offset: 0x110000,
+                  size: 0x100000,
+                  flags: [],
+                },
+              },
+            ],
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText("Device Partition Comparison"),
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("/dev/cu.usbmodem14101")).toBeInTheDocument();
+    expect(screen.getByText(`SHA ${"f".repeat(12)}`)).toBeInTheDocument();
+    expect(screen.getByText("missing_on_device")).toBeInTheDocument();
+    expect(screen.getByText("changed")).toBeInTheDocument();
+    expect(screen.getByText("extra_on_device")).toBeInTheDocument();
+    expect(screen.getByText("Global Surface")).toBeInTheDocument();
+    expect(
+      screen.getByText("No partitions available to render on the flash map."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Ask Agent to Fix Partition" }),
+    ).toBeNull();
+
+    // Erased device alert
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Device erased" }],
+        structuredContent: {
+          widget: "partition",
+          mode: "compare",
+          ok: false,
+          partitions: [],
+          device: {
+            port: "/dev/cu.usbmodem14101",
+            erased: true,
+            partitions: [],
+            diff: [],
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Device partition sector is erased",
+      );
+    });
+
+    // In-sync state
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "In sync" }],
+        structuredContent: {
+          widget: "partition",
+          mode: "compare",
+          ok: true,
+          partitions: [],
+          device: {
+            port: "/dev/cu.usbmodem14101",
+            erased: false,
+            partitions: [],
+            diff: [],
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("In Sync")).toBeInTheDocument();
+    });
+  });
+
+  it("renders pin-audit view with boardReport matrix, relative file jump fallback, and Swap to Safe GPIO", async () => {
+    const host = createMockHostTransport({
+      onToggleAuxPane: () => ({ result: { isError: true } }),
+    });
+
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "2 finding(s)" }],
+        structuredContent: {
+          widget: "pin-audit",
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "esp32dev",
+          boardId: "esp32dev",
+          findingCount: 2,
+          findings: [
+            {
+              pin: 6,
+              severity: "high",
+              reason: "GPIO6 is connected to integrated SPI flash.",
+              recommendation: "Move SPI peripheral CS/SCK to GPIO25 or GPIO26.",
+              saferAlternatives: [25, 26],
+              file: "src/main.cpp",
+              line: 18,
+            },
+            {
+              pin: 12,
+              severity: "medium",
+              reason: "GPIO12 is a boot strapping pin selecting flash voltage.",
+              recommendation: "Avoid external pull-ups or use GPIO27.",
+              saferAlternatives: [27],
+            },
+          ],
+          boardReport: {
+            boardId: "esp32dev",
+            platform: "espressif32",
+            mcu: "ESP32",
+            frameworks: ["arduino"],
+            flashBytes: 4194304,
+            ramBytes: 327680,
+            dangerousPins: [0, 2, 4, 5, 12, 15],
+            inputOnlyPins: [34, 35, 36, 37, 38, 39],
+            flashSpiPins: [6, 7, 8, 9, 10, 11],
+            recommendedMonitorBaudRate: 115200,
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pin-audit-view")).toBeInTheDocument();
+    });
+
+    expect(screen.getAllByText("esp32dev").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("2 finding(s)")).toBeInTheDocument();
+    expect(screen.getByText("115200 baud")).toBeInTheDocument();
+
+    // Matrix categories
+    const matrix = screen.getByLabelText("ESP32 GPIO Safety Matrix");
+    expect(matrix.querySelector('[data-pin="6"]')).toHaveAttribute(
+      "data-pin-role",
+      "flagged",
+    );
+    expect(matrix.querySelector('[data-pin="7"]')).toHaveAttribute(
+      "data-pin-role",
+      "flash-spi",
+    );
+    expect(matrix.querySelector('[data-pin="0"]')).toHaveAttribute(
+      "data-pin-role",
+      "strapping",
+    );
+    expect(matrix.querySelector('[data-pin="34"]')).toHaveAttribute(
+      "data-pin-role",
+      "input-only",
+    );
+    expect(matrix.querySelector('[data-pin="25"]')).toHaveAttribute(
+      "data-pin-role",
+      "safe",
+    );
+
+    // Clickable relative finding file:line resolves against projectDir and falls back cleanly
+    fireEvent.click(
+      screen.getByRole("button", { name: "src/main.cpp:18" }),
+    );
+    await waitFor(() => {
+      expect(host.auxPaneRequests).toEqual([
+        {
+          tabType: "fileView",
+          uri: "file:///Users/dev/esp32-sensor/src/main.cpp",
+        },
+      ]);
+      const fallback = screen.getByLabelText("Copyable File Location Fallback");
+      expect(
+        within(fallback).getByText("/Users/dev/esp32-sensor/src/main.cpp:18"),
+      ).toBeInTheDocument();
+    });
+
+    // Capability-gated Swap to Safe GPIO -> ui/message
+    fireEvent.click(
+      screen.getByRole("button", { name: "Swap to Safe GPIO" }),
+    );
+    await waitFor(() => {
+      expect(host.messageRequests).toHaveLength(1);
+      expect(host.messageRequests[0]).toMatchObject({ role: "user" });
+      expect(JSON.stringify(host.messageRequests[0])).toContain("GPIO6");
+      expect(JSON.stringify(host.messageRequests[0])).toContain("GPIO25");
+      expect(
+        screen.getByText("Sent safe GPIO swap request to chat"),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("falls back to esp32Profile when boardReport is null and hides Swap to Safe GPIO on global surface", async () => {
+    const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
+    });
+
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "1 finding(s)" }],
+        structuredContent: {
+          widget: "pin-audit",
+          projectDir: "/Users/dev/esp32-sensor",
+          boardId: "esp32",
+          findingCount: 1,
+          findings: [
+            {
+              pin: 0,
+              severity: "medium",
+              reason: "GPIO0 controls bootloader mode.",
+              recommendation: "Prefer GPIO25.",
+              saferAlternatives: [25],
+            },
+          ],
+          boardReport: null,
+          esp32Profile: {
+            key: "esp32",
+            title: "ESP32 Family",
+            defaultMonitorBaudRate: 115200,
+            pinProfile: {
+              dangerousPins: [0, 2, 4, 5, 12, 15],
+              inputOnlyPins: [34, 35, 36, 37, 38, 39],
+              flashSpiPins: [6, 7, 8, 9, 10, 11],
+              saferAlternatives: [25, 26, 27],
+            },
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pin-audit-view")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Profile Fallback: esp32")).toBeInTheDocument();
+    expect(screen.getByText("Global Surface")).toBeInTheDocument();
+    const matrix = screen.getByLabelText("ESP32 GPIO Safety Matrix");
+    expect(matrix.querySelector('[data-pin="0"]')).toHaveAttribute(
+      "data-pin-role",
+      "flagged",
+    );
+    expect(matrix.querySelector('[data-pin="26"]')).toHaveAttribute(
+      "data-pin-role",
+      "safe",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Swap to Safe GPIO" }),
+    ).toBeNull();
   });
 });

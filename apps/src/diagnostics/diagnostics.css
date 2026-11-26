@@ -1,0 +1,212 @@
+/* Scoped Unified Inline Diagnostics Stylesheet (`partition`, `pin-audit`, etc.)
+ * Relies exclusively on host-themed CSS variables from `../shared/styles.css`
+ * with zero external font or CDN URLs.
+ */
+
+.agy-diag-part-summary {
+  margin-top: 6px;
+}
+
+.agy-diag-part-meta {
+  margin-top: 8px;
+}
+
+.agy-diag-part-map-wrap {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.agy-diag-part-svg {
+  display: block;
+  width: 100%;
+  max-height: 96px;
+  height: auto;
+}
+
+.agy-diag-part-track {
+  fill: var(--agy-bg-tertiary);
+  stroke: var(--agy-border-primary);
+  stroke-width: 1;
+}
+
+.agy-diag-part-rect {
+  stroke: var(--agy-bg-primary);
+  stroke-width: 1;
+}
+
+.agy-diag-part-rect--app {
+  fill: var(--agy-text-info);
+}
+
+.agy-diag-part-rect--nvs {
+  fill: var(--agy-text-success);
+}
+
+.agy-diag-part-rect--ota {
+  fill: var(--agy-text-warning);
+}
+
+.agy-diag-part-rect--fs {
+  fill: #39c5cf;
+}
+
+.agy-diag-part-rect--coredump {
+  fill: var(--agy-text-danger);
+}
+
+.agy-diag-part-rect--other {
+  fill: var(--agy-text-tertiary);
+}
+
+.agy-diag-part-svg-label {
+  fill: var(--agy-bg-primary);
+  font-family: var(--agy-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.agy-diag-svg-axis {
+  fill: var(--agy-text-secondary);
+  font-family: var(--agy-font-mono);
+  font-size: 10px;
+}
+
+.agy-diag-table-wrap {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.agy-diag-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.agy-diag-table th,
+.agy-diag-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--agy-border-secondary);
+  vertical-align: top;
+}
+
+.agy-diag-table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--agy-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.agy-diag-table-strong {
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-diag-issue-msg {
+  margin: 0;
+  font-size: 12px;
+  color: var(--agy-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-diff-line {
+  font-size: 11.5px;
+  color: var(--agy-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.agy-diag-pin-legend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.agy-diag-pin-legend-item {
+  padding: 2px 6px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.agy-diag-pin-matrix {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 5px;
+}
+
+.agy-diag-pin-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-secondary);
+  background: var(--agy-bg-primary);
+  text-align: center;
+}
+
+.agy-diag-pin-num {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-diag-pin-tag {
+  font-size: 9.5px;
+  color: var(--agy-text-secondary);
+  line-height: 1.1;
+}
+
+.agy-diag-pin-cell--flagged {
+  border-color: var(--agy-text-danger);
+  background: var(--agy-bg-danger);
+}
+
+.agy-diag-pin-cell--flagged .agy-diag-pin-tag {
+  color: var(--agy-text-danger);
+  font-weight: 600;
+}
+
+.agy-diag-pin-cell--flash-spi {
+  border-color: var(--agy-text-danger);
+  background: var(--agy-bg-tertiary);
+}
+
+.agy-diag-pin-cell--flash-spi .agy-diag-pin-tag {
+  color: var(--agy-text-danger);
+}
+
+.agy-diag-pin-cell--strapping {
+  border-color: var(--agy-text-warning);
+  background: var(--agy-bg-warning);
+}
+
+.agy-diag-pin-cell--strapping .agy-diag-pin-tag {
+  color: var(--agy-text-warning);
+}
+
+.agy-diag-pin-cell--input-only {
+  border-color: var(--agy-text-info);
+  background: var(--agy-bg-info);
+}
+
+.agy-diag-pin-cell--input-only .agy-diag-pin-tag {
+  color: var(--agy-text-info);
+}
+
+.agy-diag-pin-cell--safe {
+  border-color: var(--agy-text-success);
+  background: var(--agy-bg-success);
+}
+
+.agy-diag-pin-cell--safe .agy-diag-pin-tag {
+  color: var(--agy-text-success);
+  font-weight: 600;
+}

@@ -40,9 +40,9 @@ work_orders:
   slug: wo1-partition-pinaudit-views
   title: Inline Partition Map/Diff and ESP32 GPIO Pin Safety Matrix views
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 51684f67cece57ef9d98a4c92015a0f0288ad92f
 - id: WO-04.2
   slug: wo2-telemetry-view
   title: Power (PPK2/serial) and Heap/Stack Telemetry SVG views with interactive client

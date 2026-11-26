@@ -2,8 +2,8 @@
  * Unified Inline PIO Firmware Diagnostics Shell
  * Connects to the Antigravity MCP Apps host via `useAgyHostContext`, manages a
  * shared bounded `RpcQueue`, handles loading/cancellation/error lifecycles, and
- * routes `toolResult.structuredContent.widget` across `backtrace`, `size`, and
- * clean placeholder cards for deferred widgets.
+ * routes `toolResult.structuredContent.widget` across `backtrace`, `size`,
+ * `partition`, `pin-audit`, and clean placeholder cards for deferred widgets.
  *
  * Provides:
  * - DiagnosticsApp: Connected React 18 multi-view Diagnostics shell component.
@@ -14,10 +14,14 @@ import { useMemo, type JSX } from "react";
 import { RpcQueue } from "../shared/bridge";
 import { useAgyHostContext } from "../shared/theme";
 import { BacktraceView } from "./BacktraceView";
+import { PartitionView } from "./PartitionView";
+import { PinAuditView } from "./PinAuditView";
 import { SizeView } from "./SizeView";
 import {
   extractDiagnosticsErrorMessage,
   parseBacktraceWidget,
+  parsePartitionWidgetPayload,
+  parsePinAuditWidgetPayload,
   parseSizeReportPayload,
   type DiagnosticsAppProps,
 } from "./types";
@@ -198,6 +202,38 @@ export function DiagnosticsApp({
           payload={parsed}
           isGlobalSurface={isGlobalSurface}
           searchDebounceMs={searchDebounceMs}
+        />
+      </main>
+    );
+  }
+
+  if (widget === "partition") {
+    const parsed = parsePartitionWidgetPayload(toolResult.structuredContent);
+    return (
+      <main
+        className="agy-shell"
+        data-surface={isGlobalSurface ? "global" : "pane"}
+      >
+        <PartitionView
+          app={app}
+          payload={parsed}
+          isGlobalSurface={isGlobalSurface}
+        />
+      </main>
+    );
+  }
+
+  if (widget === "pin-audit") {
+    const parsed = parsePinAuditWidgetPayload(toolResult.structuredContent);
+    return (
+      <main
+        className="agy-shell"
+        data-surface={isGlobalSurface ? "global" : "pane"}
+      >
+        <PinAuditView
+          app={app}
+          payload={parsed}
+          isGlobalSurface={isGlobalSurface}
         />
       </main>
     );

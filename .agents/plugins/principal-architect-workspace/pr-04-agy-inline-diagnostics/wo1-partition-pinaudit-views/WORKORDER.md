@@ -4,7 +4,7 @@ wo_id: WO-04.1
 pr_id: PR-04
 title: Inline Partition Map/Diff and ESP32 GPIO Pin Safety Matrix views
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/diagnostics/PartitionView.tsx
 - apps/src/diagnostics/PinAuditView.tsx
@@ -35,7 +35,26 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 3ca51d8d3dcc72b5f086584569e9abb3894ca55721f5a7eaa5866aeec82ab601
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_9251eabc7a68
+  commit_sha: 51684f67cece57ef9d98a4c92015a0f0288ad92f
+  files_modified:
+  - apps/src/__tests__/diagnostics.test.tsx
+  - apps/src/diagnostics/DiagnosticsApp.tsx
+  - apps/src/diagnostics/PartitionView.tsx
+  - apps/src/diagnostics/PinAuditView.tsx
+  - apps/src/diagnostics/diagnostics.css
+  - apps/src/diagnostics/main.tsx
+  - apps/src/diagnostics/types.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  1.35s (transform 719ms, setup 0ms, import 1.50s,
+    tests 1.44s, environment 1.72s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-04.1 — Partition Map/Diff & GPIO Pin Safety Views (`partition`, `pin-audit`)

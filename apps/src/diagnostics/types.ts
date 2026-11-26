@@ -1,8 +1,9 @@
 /**
  * PIO Firmware Diagnostics Type Definitions & Payload Normalizers
  * Defines strongly typed client-side contracts for `pio_decode_backtrace` (both
- * `backtrace` and `coredump` modes), `pio_size_report`, and `pio_app_query_size_symbols`,
- * along with defensive structuredContent parsers and path formatting helpers.
+ * `backtrace` and `coredump` modes), `pio_size_report`, `pio_app_query_size_symbols`,
+ * `pio_partition_table`, `pio_partition_compare`, and `pio_pin_audit`, along with
+ * defensive structuredContent parsers and path formatting helpers.
  *
  * Provides:
  * - DiagnosticsAppProps: Props accepted by `<DiagnosticsApp />`.
@@ -19,12 +20,28 @@
  * - SizeFileEntry: Source-file aggregate symbol footprint.
  * - SizeReportPayload: Typed `widget === "size"` initial report payload.
  * - QuerySizeSymbolsPayload: Typed response from `pio_app_query_size_symbols`.
+ * - PartitionEntry: Normalized single flash partition table entry.
+ * - PartitionAppFitEntry: Firmware fit utilization against an app partition.
+ * - PartitionIssueEntry: Actionable partition layout or diff diagnostic issue.
+ * - PartitionArtifactRef: Inspected workspace artifact path, size, and SHA-256.
+ * - PartitionArtifacts: Collection of table, firmware, and observed table artifacts.
+ * - PartitionDiffEntry: Expected-vs-observed partition difference row.
+ * - PartitionDeviceInfo: Live device flash read outcome and diff rows.
+ * - PartitionReportPayload: Typed `widget === "partition"` normalized payload.
+ * - PinAuditFindingEntry: Normalized GPIO safety finding from `pio_pin_audit`.
+ * - PinAuditBoardReport: Normalized board intelligence summary from `agentGenerateBoardReport`.
+ * - PinAuditProfileData: Pin risk classification lists for a board family.
+ * - PinAuditBoardProfile: Fallback ESP32 board profile metadata.
+ * - PinAuditPayload: Typed `widget === "pin-audit"` normalized payload.
  * - isAbsoluteFilePath: Validates POSIX/Windows/UNC absolute file paths for `openWorkspaceFile`.
+ * - resolveWorkspacePath: Resolves relative workspace file paths against `projectDir`.
  * - formatFileLocation: Formats `file:line` labels safely.
  * - formatByteCount: Formats human-readable byte counts with exact KiB helper.
  * - parseBacktraceWidget: Normalizes unknown structuredContent into {@link ParsedBacktraceWidget}.
  * - parseSizeReportPayload: Normalizes unknown structuredContent into {@link SizeReportPayload}.
  * - parseQuerySizeSymbolsPayload: Normalizes `pio_app_query_size_symbols` responses.
+ * - parsePartitionWidgetPayload: Normalizes unknown structuredContent into {@link PartitionReportPayload}.
+ * - parsePinAuditWidgetPayload: Normalizes unknown structuredContent into {@link PinAuditPayload}.
  * - extractDiagnosticsErrorMessage: Extracts concise error text from failed CallToolResult.
  */
 
@@ -221,6 +238,174 @@ export interface QuerySizeSymbolsPayload {
   truncated?: boolean; // True when response approached the 128 KB ceiling
 }
 
+/**
+ * Single flash partition entry projected by `projectEspPartition`.
+ */
+export interface PartitionEntry {
+  name: string; // Partition label (e.g., nvs, otadata, app0)
+  type: string; // Normalized partition type (`app`, `data`, or hex)
+  subtype: string; // Normalized partition subtype (`factory`, `ota_0`, `nvs`, etc.)
+  offset: number; // Start offset in bytes
+  size: number; // Partition size in bytes
+  flags: string[]; // Active flag labels (`encrypted`, `readonly`)
+  offsetHex: string; // Hexadecimal start offset string
+  sizeHex: string; // Hexadecimal partition size string
+  endHex: string; // Hexadecimal end offset string
+}
+
+/**
+ * Firmware fit evaluation for a single application partition slot.
+ */
+export interface PartitionAppFitEntry {
+  name: string; // Application partition name
+  size: number; // Partition capacity in bytes
+  firmwareSize: number; // Firmware binary size in bytes
+  fits: boolean; // True when firmwareSize <= size
+  usedPercent: number; // Percentage of partition capacity consumed
+}
+
+/**
+ * Actionable partition layout or comparison issue emitted by `reportEspPartitions`.
+ */
+export interface PartitionIssueEntry {
+  severity: "error" | "warning" | "info"; // Issue severity level
+  code: string; // Machine-readable issue code
+  message: string; // Human-readable summary of the issue
+  fix: string; // Suggested remediation guidance
+}
+
+/**
+ * Metadata for an inspected partition artifact on disk.
+ */
+export interface PartitionArtifactRef {
+  path: string; // Canonical filesystem path to the artifact
+  size: number | null; // File size in bytes when reported
+  sha256: string | null; // Hex SHA-256 digest when reported
+}
+
+/**
+ * Collection of workspace artifacts inspected during partition analysis.
+ */
+export interface PartitionArtifacts {
+  table: PartitionArtifactRef | null; // Primary CSV or binary partition table artifact
+  firmware: PartitionArtifactRef | null; // Optional firmware binary inspected for fit
+  observedTable: PartitionArtifactRef | null; // Optional offline binary table compared against expected
+}
+
+/**
+ * Single expected-vs-observed partition difference row.
+ */
+export interface PartitionDiffEntry {
+  name: string; // Partition label
+  kind: "missing_on_device" | "changed" | "extra_on_device"; // Diff classification
+  fields: string[]; // Changed fields when kind === "changed"
+  expected: PartitionEntry | null; // Expected layout partition entry
+  device: PartitionEntry | null; // Observed device or binary partition entry
+}
+
+/**
+ * Live flash device read outcome and comparison rows from `pio_partition_compare`.
+ */
+export interface PartitionDeviceInfo {
+  port: string; // Serial port used for the device flash read
+  erased: boolean; // True when the read partition sector contained only 0xFF bytes
+  partitions: PartitionEntry[]; // Partitions decoded from the connected device
+  diff: PartitionDiffEntry[]; // Differences between expected and device partitions
+  logPath: string | null; // Path to the raw flash read log file
+  sha256: string | null; // SHA-256 digest of the raw read sector
+  offset: number | null; // Flash sector byte offset read from device
+}
+
+/**
+ * Typed `widget === "partition"` payload from `pio_partition_table` or `pio_partition_compare`.
+ */
+export interface PartitionReportPayload {
+  mode: "offline" | "compare"; // Offline layout inspection vs live device compare
+  ok: boolean; // Overall validation and comparison pass status
+  summary: string; // Concise diagnostic summary sentence
+  projectDir: string; // Validated project workspace root
+  environment: string | null; // Resolved PlatformIO build environment
+  board: string | null; // Board identifier when resolved
+  mcu: string | null; // Target MCU model when resolved
+  port: string | null; // Serial port when in compare mode
+  tableOffset: number | null; // Partition table flash offset in bytes
+  tableEnd: number | null; // End address of the last partition in bytes
+  flashSize: number | null; // Total flash chip capacity in bytes
+  firmwareSize: number | null; // Inspected firmware binary size in bytes
+  tableSource: string | null; // Provenance of the expected partition table
+  comparisonSource: string | null; // Provenance of offline comparison if any
+  errorCount: number; // Count of error-severity issues
+  warningCount: number; // Count of warning-severity issues
+  partitions: PartitionEntry[]; // Expected partition entries ordered by layout
+  applicationFit: PartitionAppFitEntry[]; // Firmware fit metrics per app slot
+  issues: PartitionIssueEntry[]; // Layout and comparison issues
+  artifacts: PartitionArtifacts; // Inspected workspace artifact metadata
+  comparison: PartitionDiffEntry[]; // Offline binary comparison diff rows
+  device: PartitionDeviceInfo | null; // Live device read results in compare mode
+}
+
+/**
+ * Normalized GPIO safety finding emitted by `pio_pin_audit`.
+ */
+export interface PinAuditFindingEntry {
+  pin: number | string; // Physical GPIO number or symbolic pin token
+  severity: "high" | "medium" | "low" | "info"; // Risk severity classification
+  reason: string; // Explanation of the pin hazard
+  recommendation: string; // Suggested mitigation action
+  saferAlternatives: number[]; // Recommended safer GPIO numbers
+  file: string | null; // Optional source file where pin usage was detected
+  line: number | null; // Optional 1-based source line number
+}
+
+/**
+ * Normalized board intelligence report returned by `agentGenerateBoardReport`.
+ */
+export interface PinAuditBoardReport {
+  boardId: string; // PlatformIO board identifier
+  platform: string; // PlatformIO platform identifier
+  mcu: string; // Microcontroller model name
+  frameworks: string[]; // Supported frameworks
+  flashBytes: number | null; // Flash capacity in bytes
+  ramBytes: number | null; // RAM capacity in bytes
+  dangerousPins: number[]; // Boot/strapping hazard pins
+  inputOnlyPins: number[]; // Input-only pins lacking output drivers
+  flashSpiPins: number[]; // Internal flash/SPI reserved pins
+  recommendedMonitorBaudRate: number | null; // Default serial monitor baud rate
+}
+
+/**
+ * Pin risk classification lists for a board family profile.
+ */
+export interface PinAuditProfileData {
+  dangerousPins: number[]; // Boot/strapping hazard pins
+  inputOnlyPins: number[]; // Input-only pins
+  flashSpiPins: number[]; // Internal flash/SPI reserved pins
+  saferAlternatives: number[]; // Recommended general-purpose safe GPIOs
+}
+
+/**
+ * Fallback ESP32 board profile metadata attached when `boardReport` is unavailable.
+ */
+export interface PinAuditBoardProfile {
+  key: string; // Stable profile identifier
+  title: string; // Human-readable family title
+  defaultMonitorBaudRate: number | null; // Default serial monitor baud rate
+  pinProfile: PinAuditProfileData; // Classified pin sets
+}
+
+/**
+ * Typed `widget === "pin-audit"` payload returned by `pio_pin_audit`.
+ */
+export interface PinAuditPayload {
+  projectDir: string; // Validated project workspace root
+  environment: string | null; // Selected or inferred PlatformIO environment
+  boardId: string; // Target board identifier
+  findingCount: number; // Total number of GPIO safety findings
+  findings: PinAuditFindingEntry[]; // Ordered GPIO safety findings
+  boardReport: PinAuditBoardReport | null; // Optional cached board intelligence report
+  esp32Profile: PinAuditBoardProfile | null; // Optional baseline ESP32 profile fallback
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return null;
@@ -247,6 +432,258 @@ function asStringArray(value: unknown): string[] {
     return [];
   }
   return value.filter((item): item is string => typeof item === "string");
+}
+
+function asNumberArray(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter(
+    (item): item is number => typeof item === "number" && Number.isFinite(item),
+  );
+}
+
+function asStringOrNumber(value: unknown): string | undefined {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+  return undefined;
+}
+
+function formatHexAddress(value: number): string {
+  return `0x${Math.max(0, Math.trunc(value)).toString(16)}`;
+}
+
+function parseSinglePartition(value: unknown): PartitionEntry | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  const name = asString(rec.name);
+  if (!name) {
+    return null;
+  }
+  const offset = Math.max(0, asNumber(rec.offset) ?? 0);
+  const size = Math.max(0, asNumber(rec.size) ?? 0);
+  return {
+    name,
+    type: asStringOrNumber(rec.type) ?? "unknown",
+    subtype: asStringOrNumber(rec.subtype) ?? "unknown",
+    offset,
+    size,
+    flags: asStringArray(rec.flags),
+    offsetHex:
+      asString(rec.offset_hex ?? rec.offsetHex) ?? formatHexAddress(offset),
+    sizeHex: asString(rec.size_hex ?? rec.sizeHex) ?? formatHexAddress(size),
+    endHex:
+      asString(rec.end_hex ?? rec.endHex) ?? formatHexAddress(offset + size),
+  };
+}
+
+function parsePartitionEntries(value: unknown): PartitionEntry[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const entries: PartitionEntry[] = [];
+  for (const item of value) {
+    const parsed = parseSinglePartition(item);
+    if (parsed) {
+      entries.push(parsed);
+    }
+  }
+  return entries;
+}
+
+function parsePartitionAppFit(value: unknown): PartitionAppFitEntry[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const fits: PartitionAppFitEntry[] = [];
+  for (const item of value) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    const name = asString(rec.name);
+    const size = asNumber(rec.size);
+    if (!name || size === undefined) continue;
+    const firmwareSize = Math.max(
+      0,
+      asNumber(rec.firmware_size ?? rec.firmwareSize) ?? 0,
+    );
+    const computedPct =
+      size > 0 ? Math.round((firmwareSize / size) * 1000) / 10 : 0;
+    fits.push({
+      name,
+      size,
+      firmwareSize,
+      fits: asBoolean(rec.fits) ?? firmwareSize <= size,
+      usedPercent:
+        asNumber(rec.used_percent ?? rec.usedPercent) ?? computedPct,
+    });
+  }
+  return fits;
+}
+
+function parsePartitionIssues(value: unknown): PartitionIssueEntry[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const issues: PartitionIssueEntry[] = [];
+  for (const item of value) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    const message = asString(rec.message);
+    if (!message) continue;
+    const rawSev = asString(rec.severity);
+    const severity: PartitionIssueEntry["severity"] =
+      rawSev === "error" || rawSev === "warning" || rawSev === "info"
+        ? rawSev
+        : "info";
+    issues.push({
+      severity,
+      code: asString(rec.code) ?? "partition_issue",
+      message,
+      fix: asString(rec.fix) ?? "",
+    });
+  }
+  return issues;
+}
+
+function parseArtifactRef(value: unknown): PartitionArtifactRef | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  const filePath = asString(rec.path);
+  if (!filePath) {
+    return null;
+  }
+  return {
+    path: filePath,
+    size: asNumber(rec.size) ?? null,
+    sha256: asString(rec.sha256) ?? null,
+  };
+}
+
+function parsePartitionDiffEntries(value: unknown): PartitionDiffEntry[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const diffs: PartitionDiffEntry[] = [];
+  for (const item of value) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    const name = asString(rec.name);
+    if (!name) continue;
+    const rawKind = asString(rec.kind);
+    const kind: PartitionDiffEntry["kind"] =
+      rawKind === "missing_on_device" ||
+      rawKind === "changed" ||
+      rawKind === "extra_on_device"
+        ? rawKind
+        : "changed";
+    diffs.push({
+      name,
+      kind,
+      fields: asStringArray(rec.fields),
+      expected: parseSinglePartition(rec.expected),
+      device: parseSinglePartition(rec.device),
+    });
+  }
+  return diffs;
+}
+
+function parsePartitionDeviceInfo(value: unknown): PartitionDeviceInfo | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  return {
+    port: asString(rec.port) ?? "",
+    erased: asBoolean(rec.erased) ?? false,
+    partitions: parsePartitionEntries(rec.partitions),
+    diff: parsePartitionDiffEntries(rec.diff),
+    logPath: asString(rec.log_path ?? rec.logPath) ?? null,
+    sha256: asString(rec.sha256) ?? null,
+    offset: asNumber(rec.offset) ?? null,
+  };
+}
+
+function parsePinAuditFindings(value: unknown): PinAuditFindingEntry[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const findings: PinAuditFindingEntry[] = [];
+  for (const item of value) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    const pin =
+      typeof rec.pin === "number" && Number.isFinite(rec.pin)
+        ? rec.pin
+        : typeof rec.pin === "string" && rec.pin.trim().length > 0
+          ? rec.pin
+          : null;
+    if (pin === null) continue;
+    const rawSev = asString(rec.severity);
+    const severity: PinAuditFindingEntry["severity"] =
+      rawSev === "high" ||
+      rawSev === "medium" ||
+      rawSev === "low" ||
+      rawSev === "info"
+        ? rawSev
+        : "info";
+    findings.push({
+      pin,
+      severity,
+      reason: asString(rec.reason) ?? "",
+      recommendation: asString(rec.recommendation) ?? "",
+      saferAlternatives: asNumberArray(rec.saferAlternatives),
+      file: asString(rec.file) ?? null,
+      line: asNumber(rec.line) ?? null,
+    });
+  }
+  return findings;
+}
+
+function parseBoardReport(value: unknown): PinAuditBoardReport | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  return {
+    boardId: asString(rec.boardId) ?? "unknown",
+    platform: asString(rec.platform) ?? "",
+    mcu: asString(rec.mcu) ?? "",
+    frameworks: asStringArray(rec.frameworks),
+    flashBytes: asNumber(rec.flashBytes) ?? null,
+    ramBytes: asNumber(rec.ramBytes) ?? null,
+    dangerousPins: asNumberArray(rec.dangerousPins),
+    inputOnlyPins: asNumberArray(rec.inputOnlyPins),
+    flashSpiPins: asNumberArray(rec.flashSpiPins),
+    recommendedMonitorBaudRate:
+      asNumber(rec.recommendedMonitorBaudRate) ?? null,
+  };
+}
+
+function parseEsp32Profile(value: unknown): PinAuditBoardProfile | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  const pinRec = asRecord(rec.pinProfile);
+  return {
+    key: asString(rec.key) ?? "esp32",
+    title: asString(rec.title) ?? "ESP32 Family",
+    defaultMonitorBaudRate: asNumber(rec.defaultMonitorBaudRate) ?? null,
+    pinProfile: {
+      dangerousPins: pinRec ? asNumberArray(pinRec.dangerousPins) : [],
+      inputOnlyPins: pinRec ? asNumberArray(pinRec.inputOnlyPins) : [],
+      flashSpiPins: pinRec ? asNumberArray(pinRec.flashSpiPins) : [],
+      saferAlternatives: pinRec ? asNumberArray(pinRec.saferAlternatives) : [],
+    },
+  };
 }
 
 function parseElfSummary(value: unknown): ElfIdentitySummary | null {
@@ -431,6 +868,27 @@ export function isAbsoluteFilePath(
 }
 
 /**
+ * Resolves a workspace file path against `projectDir` when `rawPath` is relative.
+ *
+ * @param projectDir - Project workspace root path.
+ * @param rawPath - Relative or absolute file path.
+ * @returns Resolved path string suitable for `openWorkspaceFile()`.
+ */
+export function resolveWorkspacePath(
+  projectDir: string,
+  rawPath: string,
+): string {
+  const candidate: string | undefined = rawPath;
+  if (!projectDir || isAbsoluteFilePath(candidate)) {
+    return rawPath;
+  }
+  const trimmedBase = projectDir.replace(/[\\/]+$/, "");
+  const sep = trimmedBase.includes("\\") ? "\\" : "/";
+  const cleanRel = rawPath.replace(/^[\\/]+/, "");
+  return `${trimmedBase}${sep}${cleanRel}`;
+}
+
+/**
  * Formats a `file` and optional 1-based `line` into a compact location string.
  *
  * @param file - Source file path or null.
@@ -590,6 +1048,92 @@ export function parseQuerySizeSymbolsPayload(
     symbols,
     elfSha256: asString(rec.elfSha256),
     truncated: asBoolean(rec.truncated),
+  };
+}
+
+/**
+ * Normalizes an arbitrary `widget === "partition"` structuredContent object into
+ * {@link PartitionReportPayload}.
+ *
+ * @param raw - Untyped `toolResult.structuredContent` object.
+ * @returns Normalized offline or compare-mode partition report payload.
+ */
+export function parsePartitionWidgetPayload(
+  raw: unknown,
+): PartitionReportPayload {
+  const rec = asRecord(raw) ?? {};
+  const device = parsePartitionDeviceInfo(rec.device);
+  const rawMode = asString(rec.mode);
+  const mode: "offline" | "compare" =
+    rawMode === "compare" || (rawMode !== "offline" && device !== null)
+      ? "compare"
+      : "offline";
+  const issues = parsePartitionIssues(rec.issues);
+  const artifactsRec = asRecord(rec.artifacts);
+  const errorCount =
+    asNumber(rec.error_count ?? rec.errorCount) ??
+    issues.filter((item) => item.severity === "error").length;
+  const warningCount =
+    asNumber(rec.warning_count ?? rec.warningCount) ??
+    issues.filter((item) => item.severity === "warning").length;
+
+  return {
+    mode,
+    ok:
+      asBoolean(rec.ok) ??
+      (errorCount === 0 && !(device?.erased ?? false) && (device?.diff.length ?? 0) === 0),
+    summary: asString(rec.summary) ?? "",
+    projectDir: asString(rec.projectDir) ?? "",
+    environment: asString(rec.environment) ?? null,
+    board: asString(rec.board) ?? null,
+    mcu: asString(rec.mcu) ?? null,
+    port: asString(rec.port) ?? (device?.port || null),
+    tableOffset: asNumber(rec.table_offset ?? rec.tableOffset) ?? null,
+    tableEnd: asNumber(rec.table_end ?? rec.tableEnd) ?? null,
+    flashSize: asNumber(rec.flash_size ?? rec.flashSize) ?? null,
+    firmwareSize: asNumber(rec.firmware_size ?? rec.firmwareSize) ?? null,
+    tableSource: asString(rec.table_source ?? rec.tableSource) ?? null,
+    comparisonSource:
+      asString(rec.comparison_source ?? rec.comparisonSource) ?? null,
+    errorCount,
+    warningCount,
+    partitions: parsePartitionEntries(rec.partitions),
+    applicationFit: parsePartitionAppFit(
+      rec.application_fit ?? rec.applicationFit,
+    ),
+    issues,
+    artifacts: {
+      table: artifactsRec ? parseArtifactRef(artifactsRec.table) : null,
+      firmware: artifactsRec ? parseArtifactRef(artifactsRec.firmware) : null,
+      observedTable: artifactsRec
+        ? parseArtifactRef(
+            artifactsRec.observed_table ?? artifactsRec.observedTable,
+          )
+        : null,
+    },
+    comparison: parsePartitionDiffEntries(rec.comparison),
+    device,
+  };
+}
+
+/**
+ * Normalizes an arbitrary `widget === "pin-audit"` structuredContent object into
+ * {@link PinAuditPayload}.
+ *
+ * @param raw - Untyped `toolResult.structuredContent` object.
+ * @returns Normalized GPIO pin safety audit payload.
+ */
+export function parsePinAuditWidgetPayload(raw: unknown): PinAuditPayload {
+  const rec = asRecord(raw) ?? {};
+  const findings = parsePinAuditFindings(rec.findings);
+  return {
+    projectDir: asString(rec.projectDir) ?? "",
+    environment: asString(rec.environment) ?? null,
+    boardId: asString(rec.boardId) ?? "unknown",
+    findingCount: asNumber(rec.findingCount) ?? findings.length,
+    findings,
+    boardReport: parseBoardReport(rec.boardReport),
+    esp32Profile: parseEsp32Profile(rec.esp32Profile),
   };
 }
 
