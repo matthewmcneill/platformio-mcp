@@ -56,9 +56,9 @@ work_orders:
   title: Build/Flash/HIL/Test Pipeline stepper and Connected Devices/Port Diagnosis
     views
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 83d304a2809138655c9af972247d6e3234572fd9
 - id: WO-04.4
   slug: wo4-bind-inline-uris
   title: Bind UI_URIS.diagnostics and widget discriminators across build, test, flash,

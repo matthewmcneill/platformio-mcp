@@ -328,3 +328,54 @@
   background: var(--agy-text-warning);
   opacity: 0.7;
 }
+
+/* Pipeline View 4-Stage Stepper */
+.agy-diag-stepper {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 6px;
+}
+
+.agy-diag-step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-secondary);
+  background: var(--agy-bg-primary);
+}
+
+.agy-diag-step--done {
+  border-color: var(--agy-text-success);
+}
+
+.agy-diag-step--active {
+  border-color: var(--agy-ring-primary);
+  background: var(--agy-bg-info);
+}
+
+.agy-diag-step--failed {
+  border-color: var(--agy-text-danger);
+  background: var(--agy-bg-danger);
+}
+
+.agy-diag-step--skipped,
+.agy-diag-step--pending {
+  opacity: 0.75;
+}
+
+.agy-diag-step-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agy-diag-step-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}

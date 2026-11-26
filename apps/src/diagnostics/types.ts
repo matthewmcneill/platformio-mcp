@@ -2,9 +2,9 @@
  * PIO Firmware Diagnostics Type Definitions & Payload Normalizers
  * Defines strongly typed client-side contracts for `pio_decode_backtrace` (both
  * `backtrace` and `coredump` modes), `pio_size_report`, `pio_app_query_size_symbols`,
- * `pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`, and
- * `pio_telemetry_profile`, along with defensive structuredContent parsers and
- * path formatting helpers.
+ * `pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`,
+ * `pio_telemetry_profile`, `pio_build`, `pio_flash`, `pio_test`, and `pio_devices`,
+ * along with defensive structuredContent parsers and path formatting helpers.
  *
  * Provides:
  * - DiagnosticsAppProps: Props accepted by `<DiagnosticsApp />`.
@@ -53,6 +53,23 @@
  * - parsePartitionWidgetPayload: Normalizes unknown structuredContent into {@link PartitionReportPayload}.
  * - parsePinAuditWidgetPayload: Normalizes unknown structuredContent into {@link PinAuditPayload}.
  * - parseTelemetryWidgetPayload: Normalizes unknown structuredContent into {@link ParsedTelemetryWidget}.
+ * - PipelineOperation: Supported pipeline view operation modes.
+ * - PipelineStructuredError: Normalized compiler/build error entry.
+ * - PipelineDiagnosticInfo: Normalized build/upload diagnostic summary.
+ * - PipelineTestCase: Single unit test case outcome.
+ * - PipelineTestSuite: Single unit test suite summary.
+ * - PipelineTestReport: Normalized `pio_test` report summary.
+ * - PipelineReportPayload: Typed `widget === "pipeline"` normalized payload.
+ * - DeviceEntry: Normalized serial hardware device with parsed USB VID/PID/serial.
+ * - DevicesTargetCandidate: Candidate device or environment from target resolution.
+ * - DevicesTargetResolution: Normalized `resolveTarget` outcome.
+ * - DevicesSpoolerEntry: Active serial monitor spooler metadata.
+ * - DevicesLockState: Hardware lock custody state.
+ * - DevicesPortHolder: OS process holding a serial port.
+ * - DevicesPortDiagnosis: Normalized `diagnoseTargetPortFailure` output.
+ * - DevicesWidgetPayload: Typed `widget === "devices"` normalized payload.
+ * - parsePipelineWidgetPayload: Normalizes unknown structuredContent into {@link PipelineReportPayload}.
+ * - parseDevicesWidgetPayload: Normalizes unknown structuredContent into {@link DevicesWidgetPayload}.
  * - extractDiagnosticsErrorMessage: Extracts concise error text from failed CallToolResult.
  */
 
@@ -562,6 +579,231 @@ export interface MemoryTelemetryPayload {
 export type ParsedTelemetryWidget =
   | PowerTelemetryPayload
   | MemoryTelemetryPayload;
+
+/**
+ * Supported pipeline view operation modes inferred from `pio_build`, `pio_flash`, and `pio_test`.
+ */
+export type PipelineOperation =
+  | "build"
+  | "flash"
+  | "filesystem"
+  | "ota"
+  | "verify"
+  | "test";
+
+/**
+ * Categorized compiler or linker error entry emitted by `parseStructuredBuildErrors`.
+ */
+export interface PipelineStructuredError {
+  category: string; // Diagnostic error category (syntax, missing_header, linker, etc.)
+  message: string; // Concise compiler/linker diagnostic message
+  file: string | null; // Optional source file path
+  line: number | null; // Optional 1-based source line number
+  raw: string; // Raw compiler error line
+}
+
+/**
+ * Structured build or upload diagnostic classification summary.
+ */
+export interface PipelineDiagnosticInfo {
+  stage: string; // Pipeline stage (`build`, `upload`, `monitor`, `test`, `unknown`)
+  errorType: string | null; // Classified diagnostic error type token
+  severity: "info" | "warning" | "error" | "critical"; // Diagnostic severity level
+  summary: string; // Concise diagnostic summary sentence
+  evidence: string[]; // Extracted supporting log evidence lines
+  recommendedAction: string; // Suggested remediation step
+  safeToAutoRetry: boolean; // True when transient retry is safe
+  rawLogPath: string | null; // Path to retained raw command log
+}
+
+/**
+ * Single unit test case outcome from `summarizeTestOutput`.
+ */
+export interface PipelineTestCase {
+  name: string; // Test case name
+  status: string; // Case outcome (`PASSED`, `FAILED`, `ERRORED`, `SKIPPED`, `WARNED`)
+  message: string | null; // Optional failure or assertion message
+  file: string | null; // Optional source file path
+  line: number | null; // Optional 1-based source line number
+}
+
+/**
+ * Single unit test suite breakdown from `summarizeTestOutput`.
+ */
+export interface PipelineTestSuite {
+  env: string | null; // PlatformIO environment name
+  test: string | null; // Test suite name
+  status: string; // Suite status token
+  durationS: number; // Suite duration in seconds
+  cases: PipelineTestCase[]; // Ordered test cases in this suite
+}
+
+/**
+ * Validated foreground unit test summary emitted by `summarizeTestOutput`.
+ */
+export interface PipelineTestReport {
+  total: number; // Total test cases executed
+  failed: number; // Count of failed test cases
+  errored: number; // Count of errored test cases
+  skipped: number; // Count of skipped test cases
+  warned: number; // Count of warned test cases
+  durationS: number; // Total test run duration in seconds
+  suites: PipelineTestSuite[]; // Per-suite test case breakdowns
+}
+
+/**
+ * Typed `widget === "pipeline"` payload normalized across `pio_build`, `pio_flash`, and `pio_test`.
+ */
+export interface PipelineReportPayload {
+  operation: PipelineOperation; // Inferred pipeline operation mode
+  projectDir: string; // Validated project workspace root
+  environment: string | null; // Targeted PlatformIO environment
+  success: boolean | null; // Overall completion outcome (`null` while running)
+  status: string | null; // Execution status token (e.g. `"running"`)
+  taskId: string | null; // Background task identifier when dispatched asynchronously
+  pid: number | null; // Background process identifier if reported
+  message: string | null; // Optional human-readable status or summary message
+  error: string | null; // Optional machine-readable error code (e.g. `build_failed`)
+  cacheHit: boolean; // True when served from content-hash build cache
+  port: string | null; // Serial or OTA port used for transfer
+  host: string | null; // Requested OTA hostname or IP
+  targetHost: string | null; // Resolved OTA target IP/address
+  firmwarePath: string | null; // Built or flashed firmware artifact path
+  firmwareBytes: number | null; // Firmware binary size in bytes
+  firmwareSha256: string | null; // Firmware binary SHA-256 digest
+  elfCorrespondence: string | null; // OTA ELF identity verification status
+  reachable: boolean | null; // OTA host ICMP reachability result
+  reachabilityStatus: string | null; // OTA reachability classification token
+  durationSeconds: number | null; // Execution duration in seconds
+  ramUsageBytes: number | null; // Static RAM bytes used
+  ramTotalBytes: number | null; // Total RAM capacity bytes when known
+  flashUsageBytes: number | null; // Flash bytes used
+  flashTotalBytes: number | null; // Total flash capacity bytes when known
+  structuredErrors: PipelineStructuredError[]; // Categorized compiler/linker diagnostics
+  errors: string[]; // Legacy flat error strings
+  nextSteps: string[]; // Recommended follow-up actions
+  diagnostic: PipelineDiagnosticInfo | null; // Structured stage diagnostic classification
+  logPath: string | null; // Canonical raw command or monitor log path
+  output: string | null; // Raw or tailed command output string
+  flashSuccess: boolean | null; // HIL flash phase status
+  monitorSuccess: boolean | null; // HIL serial monitor capture status
+  verificationStatus: string | null; // HIL verification verdict (`passed`, `failed`, `inconclusive`, `flash_failed`)
+  matchedExpectations: string[]; // Expected runtime regexes matched in serial output
+  unmatchedExpectations: string[]; // Expected runtime regexes missing from serial output
+  rejectedPatterns: string[]; // Rejected runtime regexes triggered in serial output
+  detectedRuntimeErrors: string[]; // Built-in panic/brownout/watchdog errors detected
+  monitorSnippet: string | null; // Tail serial monitor snippet captured during HIL verify
+  targetBindingDigest: string | null; // Short-lived physical target binding digest
+  testReport: PipelineTestReport | null; // Structured unit test suite report
+  testReportError: string | null; // Explicit missing/invalid test report error
+}
+
+/**
+ * Connected serial device descriptor enriched with parsed USB VID/PID/serial tokens.
+ */
+export interface DeviceEntry {
+  port: string; // OS serial port path (e.g. `/dev/cu.usbserial-0001`)
+  description: string; // Human-readable USB adapter description
+  hwid: string; // Raw hardware ID string
+  detectedBoard: string | null; // PlatformIO auto-detected board ID if recognized
+  claim: string | null; // Active port claim summary when claimed
+  vid: string | null; // Parsed 4-hex USB Vendor ID
+  pid: string | null; // Parsed 4-hex USB Product ID
+  serialNumber: string | null; // Parsed USB serial token from `SER=`
+  isTtyAlias: boolean; // True when port uses macOS `/dev/tty.*` instead of `/dev/cu.*`
+}
+
+/**
+ * Candidate environment or physical port surfaced during target resolution.
+ */
+export interface DevicesTargetCandidate {
+  environment: string | null; // Candidate PlatformIO environment
+  board: string | null; // Candidate board identifier
+  port: string | null; // Candidate serial port path
+  description: string | null; // Candidate USB description
+  deviceFingerprint: string | null; // Port-independent physical device fingerprint
+}
+
+/**
+ * Normalized target resolution outcome from `resolveTarget`.
+ */
+export interface DevicesTargetResolution {
+  success: boolean; // True when exactly one target resolved cleanly
+  status: string; // `resolved`, `ambiguous`, `unavailable`, or `invalid_config`
+  confidence: string; // `exact`, `high`, `medium`, or `none`
+  projectDir: string; // Validated project workspace root
+  environment: string | null; // Resolved environment name
+  board: string | null; // Resolved board ID
+  port: string | null; // Resolved physical serial port
+  bindingDigest: string | null; // Short-lived target binding SHA-256 digest
+  bindingExpiresAt: string | null; // ISO expiration timestamp for the binding
+  candidates: DevicesTargetCandidate[]; // Plausible candidate environments or ports
+  summary: string; // Human-readable resolution summary
+  nextSteps: string[]; // Suggested next steps
+}
+
+/**
+ * Active serial monitor daemon metadata from `getSpoolerStates`.
+ */
+export interface DevicesSpoolerEntry {
+  port: string; // Monitored serial port path
+  baudRate: number | null; // Configured serial baud rate
+  environment: string | null; // Associated PlatformIO environment
+  logFile: string | null; // Spooler log file path on disk
+  taskId: string | null; // Associated background task UUID
+  projectDir: string | null; // Owning project workspace path
+  startedAt: string | null; // Monitor start ISO timestamp
+  lastActivityAt: string | null; // Last log write ISO timestamp
+}
+
+/**
+ * Global hardware lock custody snapshot from `hardwareLockManager.getLockStatus`.
+ */
+export interface DevicesLockState {
+  isLocked: boolean; // True when a hardware operation holds the global lock
+  sessionId: string | null; // Owning session identifier
+  reason: string | null; // Lock acquisition reason
+  lockedAt: number | null; // Epoch millisecond acquisition timestamp
+  pid: number | null; // Owning process ID when reported
+}
+
+/**
+ * OS process holding an open handle on a serial port.
+ */
+export interface DevicesPortHolder {
+  pid: number; // OS process ID
+  command: string | null; // Process command name
+}
+
+/**
+ * Read-only OS port diagnostic observation from `diagnoseTargetPortFailure`.
+ */
+export interface DevicesPortDiagnosis {
+  port: string | null; // Inspected serial port path
+  hint: string | null; // Actionable diagnostic hint
+  diagnosisStatus: string; // `observed`, `not_authorized`, `unavailable`, `no_selected_port`
+  exists: boolean | null; // True if character device exists on disk
+  inDeviceList: boolean | null; // True if present in current device scan
+  permission: { readable: boolean; writable: boolean } | null; // Current process R/W access
+  heldByProcesses: DevicesPortHolder[]; // Processes holding the port open
+  processCheck: string | null; // Inspection method (`lsof`, `fuser`, `skipped`, `unavailable`)
+  processCheckComplete: boolean | null; // True when process inspection completed cleanly
+  platform: string | null; // Host OS platform token
+}
+
+/**
+ * Typed `widget === "devices"` payload returned by `pio_devices`.
+ */
+export interface DevicesWidgetPayload {
+  devices: DeviceEntry[]; // Connected serial adapters
+  count: number; // Total discovered device count
+  projectDir: string | null; // Optional workspace context path
+  environment: string | null; // Optional target environment filter
+  targetResolution: DevicesTargetResolution | null; // Optional project target resolution
+  spoolers: DevicesSpoolerEntry[]; // Active serial monitor spoolers
+  lockState: DevicesLockState; // Global hardware lock custody state
+  portDiagnosis: DevicesPortDiagnosis | null; // Optional targeted port diagnostic
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -1605,6 +1847,455 @@ export function parseTelemetryWidgetPayload(
       asNumber(rec.unparsedLines ?? rec.unparsed_lines) ?? null,
     error: asString(rec.error) ?? null,
     analysis,
+  };
+}
+
+function parseStructuredErrors(value: unknown): PipelineStructuredError[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const list: PipelineStructuredError[] = [];
+  for (const item of value) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    const message = asString(rec.message) ?? asString(rec.raw);
+    if (!message) continue;
+    list.push({
+      category: asString(rec.category) ?? "error",
+      message,
+      file: asString(rec.file) ?? null,
+      line: asNumber(rec.line) ?? null,
+      raw: asString(rec.raw) ?? message,
+    });
+  }
+  return list;
+}
+
+function parsePipelineDiagnostic(value: unknown): PipelineDiagnosticInfo | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  const rawSev = asString(rec.severity);
+  const severity: PipelineDiagnosticInfo["severity"] =
+    rawSev === "info" ||
+    rawSev === "warning" ||
+    rawSev === "error" ||
+    rawSev === "critical"
+      ? rawSev
+      : "info";
+  return {
+    stage: asString(rec.stage) ?? "unknown",
+    errorType: asString(rec.errorType) ?? null,
+    severity,
+    summary: asString(rec.summary) ?? "",
+    evidence: asStringArray(rec.evidence),
+    recommendedAction: asString(rec.recommendedAction) ?? "",
+    safeToAutoRetry: asBoolean(rec.safeToAutoRetry) ?? false,
+    rawLogPath: asString(rec.rawLogPath) ?? null,
+  };
+}
+
+function parsePipelineTestReport(value: unknown): PipelineTestReport | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  const total = asNumber(rec.total);
+  const rawSuites = Array.isArray(rec.suites) ? rec.suites : [];
+  if (total === undefined && rawSuites.length === 0) {
+    return null;
+  }
+  const suites: PipelineTestSuite[] = [];
+  for (const suiteRaw of rawSuites) {
+    const suiteRec = asRecord(suiteRaw);
+    if (!suiteRec) continue;
+    const rawCases = Array.isArray(suiteRec.cases) ? suiteRec.cases : [];
+    const cases: PipelineTestCase[] = [];
+    for (const caseRaw of rawCases) {
+      const c = asRecord(caseRaw);
+      if (!c) continue;
+      cases.push({
+        name: asString(c.name) ?? "unnamed_case",
+        status: asString(c.status) ?? "UNKNOWN",
+        message: asString(c.message) ?? null,
+        file: asString(c.file) ?? null,
+        line: asNumber(c.line) ?? null,
+      });
+    }
+    suites.push({
+      env: asString(suiteRec.env) ?? null,
+      test: asString(suiteRec.test) ?? null,
+      status: asString(suiteRec.status) ?? "UNKNOWN",
+      durationS: asNumber(suiteRec.duration_s ?? suiteRec.durationS) ?? 0,
+      cases,
+    });
+  }
+  return {
+    total: total ?? suites.reduce((sum, s) => sum + s.cases.length, 0),
+    failed: asNumber(rec.failed) ?? 0,
+    errored: asNumber(rec.errored) ?? 0,
+    skipped: asNumber(rec.skipped) ?? 0,
+    warned: asNumber(rec.warned) ?? 0,
+    durationS: asNumber(rec.duration_s ?? rec.durationS) ?? 0,
+    suites,
+  };
+}
+
+function inferPipelineOperation(
+  rec: Record<string, unknown>,
+  diagnostic: PipelineDiagnosticInfo | null,
+  testReport: PipelineTestReport | null,
+  testReportError: string | null,
+): PipelineOperation {
+  if (
+    rec.verified === true ||
+    asString(rec.verificationStatus) !== undefined ||
+    Array.isArray(rec.matchedExpectations) ||
+    Array.isArray(rec.unmatchedExpectations) ||
+    Array.isArray(rec.rejectedPatterns)
+  ) {
+    return "verify";
+  }
+  if (
+    rec.target === "ota" ||
+    asString(rec.target_host ?? rec.targetHost) !== undefined ||
+    asString(rec.host) !== undefined ||
+    rec.reachability_status !== undefined ||
+    rec.reachabilityStatus !== undefined ||
+    rec.firmware_sha256 !== undefined ||
+    rec.firmwareSha256 !== undefined
+  ) {
+    return "ota";
+  }
+  if (rec.target === "filesystem" || rec.filesystem === true) {
+    return "filesystem";
+  }
+  if (
+    testReport !== null ||
+    testReportError !== null ||
+    diagnostic?.stage === "test"
+  ) {
+    return "test";
+  }
+  if (
+    rec.target === "firmware" ||
+    diagnostic?.stage === "upload" ||
+    asString(rec.port) !== undefined
+  ) {
+    return "flash";
+  }
+  return "build";
+}
+
+/**
+ * Normalizes an arbitrary `widget === "pipeline"` structuredContent object from
+ * `pio_build`, `pio_flash` (USB/filesystem/OTA/verify), or `pio_test` into
+ * {@link PipelineReportPayload}.
+ *
+ * @param raw - Untyped `toolResult.structuredContent` object.
+ * @returns Normalized pipeline payload safe for rendering partial or running results.
+ */
+export function parsePipelineWidgetPayload(
+  raw: unknown,
+): PipelineReportPayload {
+  const rec = asRecord(raw) ?? {};
+  const diagnostic = parsePipelineDiagnostic(rec.diagnostic);
+  const testReport = parsePipelineTestReport(rec.testReport);
+  const testReportError = asString(rec.testReportError) ?? null;
+  const operation = inferPipelineOperation(
+    rec,
+    diagnostic,
+    testReport,
+    testReportError,
+  );
+
+  const memRec = asRecord(rec.memory);
+  const ramRec = asRecord(memRec?.ram);
+  const flashRec = asRecord(memRec?.flash);
+  const logPaths = asStringArray(rec.logPaths);
+
+  const nextSteps = [...asStringArray(rec.nextSteps)];
+  const recommendedNext = asString(rec.recommendedNextAction);
+  if (recommendedNext && !nextSteps.includes(recommendedNext)) {
+    nextSteps.push(recommendedNext);
+  }
+
+  return {
+    operation,
+    projectDir: asString(rec.projectDir) ?? "",
+    environment: asString(rec.environment ?? rec.env) ?? null,
+    success: asBoolean(rec.ok ?? rec.success) ?? null,
+    status: asString(rec.status) ?? null,
+    taskId: asString(rec.taskId) ?? null,
+    pid: asNumber(rec.pid) ?? null,
+    message: asString(rec.message ?? rec.summary) ?? null,
+    error: asString(rec.error) ?? null,
+    cacheHit: asBoolean(rec.cacheHit) ?? false,
+    port: asStringOrNumber(rec.port) ?? null,
+    host: asString(rec.host) ?? null,
+    targetHost: asString(rec.targetHost ?? rec.target_host) ?? null,
+    firmwarePath: asString(rec.firmwarePath ?? rec.firmware_path) ?? null,
+    firmwareBytes: asNumber(rec.firmwareBytes ?? rec.firmware_bytes) ?? null,
+    firmwareSha256: asString(rec.firmwareSha256 ?? rec.firmware_sha256) ?? null,
+    elfCorrespondence:
+      asString(rec.elfCorrespondence ?? rec.elf_correspondence) ?? null,
+    reachable: asBoolean(rec.reachable) ?? null,
+    reachabilityStatus:
+      asString(rec.reachabilityStatus ?? rec.reachability_status) ?? null,
+    durationSeconds: asNumber(rec.durationSeconds ?? rec.duration_s) ?? null,
+    ramUsageBytes:
+      asNumber(
+        rec.ramUsageBytes ??
+          ramRec?.usedBytes ??
+          ramRec?.used_bytes ??
+          memRec?.ram_bytes,
+      ) ?? null,
+    ramTotalBytes:
+      asNumber(ramRec?.totalBytes ?? ramRec?.total_bytes) ?? null,
+    flashUsageBytes:
+      asNumber(
+        rec.flashUsageBytes ??
+          flashRec?.usedBytes ??
+          flashRec?.used_bytes ??
+          memRec?.flash_bytes,
+      ) ?? null,
+    flashTotalBytes:
+      asNumber(flashRec?.totalBytes ?? flashRec?.total_bytes) ?? null,
+    structuredErrors: parseStructuredErrors(rec.structuredErrors),
+    errors: asStringArray(rec.errors),
+    nextSteps,
+    diagnostic,
+    logPath:
+      asString(
+        rec.rawLogPath ?? rec.rawMonitorLogPath ?? rec.log_path ?? rec.logPath,
+      ) ??
+      diagnostic?.rawLogPath ??
+      logPaths[0] ??
+      null,
+    output: asString(rec.output ?? rec.output_tail) ?? null,
+    flashSuccess: asBoolean(rec.flashSuccess) ?? null,
+    monitorSuccess: asBoolean(rec.monitorSuccess) ?? null,
+    verificationStatus: asString(rec.verificationStatus) ?? null,
+    matchedExpectations: asStringArray(rec.matchedExpectations),
+    unmatchedExpectations: asStringArray(rec.unmatchedExpectations),
+    rejectedPatterns: asStringArray(rec.rejectedPatterns),
+    detectedRuntimeErrors: asStringArray(rec.detectedRuntimeErrors),
+    monitorSnippet: asString(rec.monitorSnippet) ?? null,
+    targetBindingDigest: asString(rec.targetBindingDigest) ?? null,
+    testReport,
+    testReportError,
+  };
+}
+
+function extractHwidTokens(hwid: string): {
+  vid: string | null;
+  pid: string | null;
+  serialNumber: string | null;
+} {
+  const vidPidMatch = /VID:PID=([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4})/i.exec(hwid);
+  const vid =
+    vidPidMatch?.[1]?.toUpperCase() ??
+    /VID=([0-9A-Fa-f]{4})/i.exec(hwid)?.[1]?.toUpperCase() ??
+    null;
+  const pid =
+    vidPidMatch?.[2]?.toUpperCase() ??
+    /PID=([0-9A-Fa-f]{4})/i.exec(hwid)?.[1]?.toUpperCase() ??
+    null;
+  const serialNumber = /SER=([^\s]+)/i.exec(hwid)?.[1] ?? null;
+  return { vid, pid, serialNumber };
+}
+
+function formatClaimLabel(value: unknown): string | null {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  const owner = asString(rec.sessionId ?? rec.owner ?? rec.operation);
+  const pid = asNumber(rec.pid);
+  if (owner && pid !== undefined) {
+    return `${owner} (PID ${pid})`;
+  }
+  if (owner) {
+    return owner;
+  }
+  if (pid !== undefined) {
+    return `PID ${pid}`;
+  }
+  return "claimed";
+}
+
+function parseDeviceEntries(value: unknown): DeviceEntry[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const devices: DeviceEntry[] = [];
+  for (const item of value) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    const port = asString(rec.port);
+    if (!port) continue;
+    const hwid = asString(rec.hwid) ?? "";
+    const tokens = extractHwidTokens(hwid);
+    devices.push({
+      port,
+      description: asString(rec.description) ?? "",
+      hwid,
+      detectedBoard: asString(rec.detectedBoard) ?? null,
+      claim: formatClaimLabel(rec.claim),
+      vid: tokens.vid,
+      pid: tokens.pid,
+      serialNumber: tokens.serialNumber,
+      isTtyAlias: /^\/dev\/tty\./i.test(port.trim()),
+    });
+  }
+  return devices;
+}
+
+function parseTargetResolution(value: unknown): DevicesTargetResolution | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  const bindingRec = asRecord(rec.binding);
+  const rawCandidates = Array.isArray(rec.candidates) ? rec.candidates : [];
+  const candidates: DevicesTargetCandidate[] = [];
+  for (const item of rawCandidates) {
+    const c = asRecord(item);
+    if (!c) continue;
+    candidates.push({
+      environment: asString(c.environment) ?? null,
+      board: asString(c.board) ?? null,
+      port: asString(c.port) ?? null,
+      description: asString(c.description) ?? null,
+      deviceFingerprint: asString(c.deviceFingerprint) ?? null,
+    });
+  }
+  return {
+    success: asBoolean(rec.success) ?? false,
+    status: asString(rec.status) ?? "unavailable",
+    confidence: asString(rec.confidence) ?? "none",
+    projectDir: asString(rec.projectDir) ?? "",
+    environment: asString(rec.environment) ?? null,
+    board: asString(rec.board) ?? null,
+    port: asString(rec.port) ?? null,
+    bindingDigest: asString(bindingRec?.digest) ?? null,
+    bindingExpiresAt: asString(bindingRec?.expiresAt) ?? null,
+    candidates,
+    summary: asString(rec.summary) ?? "",
+    nextSteps: asStringArray(rec.nextSteps),
+  };
+}
+
+function parseSpoolerEntries(value: unknown): DevicesSpoolerEntry[] {
+  const rec = asRecord(value);
+  if (!rec) {
+    return [];
+  }
+  const entries: DevicesSpoolerEntry[] = [];
+  for (const [port, raw] of Object.entries(rec)) {
+    const entry = asRecord(raw);
+    if (!entry) continue;
+    entries.push({
+      port,
+      baudRate: asNumber(entry.baudRate) ?? null,
+      environment: asString(entry.environment) ?? null,
+      logFile: asString(entry.logFile) ?? null,
+      taskId: asString(entry.taskId) ?? null,
+      projectDir: asString(entry.projectDir) ?? null,
+      startedAt: asString(entry.startedAt) ?? null,
+      lastActivityAt: asString(entry.lastActivityAt) ?? null,
+    });
+  }
+  return entries.sort((a, b) => a.port.localeCompare(b.port));
+}
+
+function parseDevicesLockState(value: unknown): DevicesLockState {
+  const rec = asRecord(value);
+  if (!rec) {
+    return {
+      isLocked: false,
+      sessionId: null,
+      reason: null,
+      lockedAt: null,
+      pid: null,
+    };
+  }
+  return {
+    isLocked: asBoolean(rec.isLocked) ?? false,
+    sessionId: asString(rec.sessionId) ?? null,
+    reason: asString(rec.reason) ?? null,
+    lockedAt: asNumber(rec.lockedAt) ?? null,
+    pid: asNumber(rec.pid) ?? null,
+  };
+}
+
+function parsePortDiagnosis(value: unknown): DevicesPortDiagnosis | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  const permRec = asRecord(rec.permission);
+  const rawHolders = Array.isArray(rec.held_by_processes ?? rec.heldByProcesses)
+    ? ((rec.held_by_processes ?? rec.heldByProcesses) as unknown[])
+    : [];
+  const heldByProcesses: DevicesPortHolder[] = [];
+  for (const item of rawHolders) {
+    const h = asRecord(item);
+    const pid = h ? asNumber(h.pid) : undefined;
+    if (!h || pid === undefined) continue;
+    heldByProcesses.push({
+      pid,
+      command: asString(h.command) ?? null,
+    });
+  }
+  return {
+    port: asString(rec.port) ?? null,
+    hint: asString(rec.hint) ?? null,
+    diagnosisStatus:
+      asString(rec.diagnosis_status ?? rec.diagnosisStatus) ?? "unknown",
+    exists: asBoolean(rec.exists) ?? null,
+    inDeviceList: asBoolean(rec.in_device_list ?? rec.inDeviceList) ?? null,
+    permission: permRec
+      ? {
+          readable: Boolean(permRec.readable),
+          writable: Boolean(permRec.writable),
+        }
+      : null,
+    heldByProcesses,
+    processCheck: asString(rec.process_check ?? rec.processCheck) ?? null,
+    processCheckComplete:
+      asBoolean(rec.process_check_complete ?? rec.processCheckComplete) ?? null,
+    platform: asString(rec.platform) ?? null,
+  };
+}
+
+/**
+ * Normalizes an arbitrary `widget === "devices"` structuredContent object from
+ * `pio_devices` into {@link DevicesWidgetPayload}.
+ *
+ * @param raw - Untyped `toolResult.structuredContent` object.
+ * @returns Normalized serial device matrix, custody state, target resolution, and port diagnosis.
+ */
+export function parseDevicesWidgetPayload(
+  raw: unknown,
+): DevicesWidgetPayload {
+  const rec = asRecord(raw) ?? {};
+  const devices = parseDeviceEntries(rec.devices);
+  const targetResolution = parseTargetResolution(rec.targetResolution);
+  return {
+    devices,
+    count: asNumber(rec.count) ?? devices.length,
+    projectDir: asString(rec.projectDir) ?? targetResolution?.projectDir ?? null,
+    environment:
+      asString(rec.environment) ?? targetResolution?.environment ?? null,
+    targetResolution,
+    spoolers: parseSpoolerEntries(rec.spoolers),
+    lockState: parseDevicesLockState(rec.lockState),
+    portDiagnosis: parsePortDiagnosis(rec.portDiagnosis),
   };
 }
 

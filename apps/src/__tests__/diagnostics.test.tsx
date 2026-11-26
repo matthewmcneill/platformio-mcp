@@ -1,11 +1,13 @@
 /**
  * Unit & Integration Tests for Unified Inline PIO Firmware Diagnostics (`DiagnosticsApp`)
  * Exercises multi-view widget routing (`backtrace`, `size`, `partition`, `pin-audit`,
- * `telemetry`, unknown placeholder), `backtrace` & `coredump` mode rendering, host
+ * `telemetry`, `pipeline`, `devices`, unknown placeholder), `backtrace` & `coredump` mode rendering, host
  * capability gates, `toggle-aux-pane` file jumps with copyable fallback, `SizeView`
  * gauges & live search, `PartitionView` offline SVG map/table/fit/issues and
- * compare-mode device diffs, `PinAuditView` GPIO safety matrix, and `TelemetryView`
- * power (PPK2/serial/empty + client-side sliders) & memory (sparklines/fragmentation/stacks).
+ * compare-mode device diffs, `PinAuditView` GPIO safety matrix, `TelemetryView`
+ * power (PPK2/serial/empty + client-side sliders) & memory (sparklines/fragmentation/stacks),
+ * `PipelineView` (build cache/errors/running/HIL verify/OTA/unit tests), and
+ * `DevicesView` (USB VID/PID, spoolers/locks, macOS drift, targetResolution, portDiagnosis).
  *
  * Provides:
  * - Vitest jsdom suite for `apps/src/diagnostics/**`.
@@ -1758,5 +1760,462 @@ describe("DiagnosticsApp", () => {
       screen.getByRole("img", { name: "free_heap sparkline" }).innerHTML,
     ).not.toContain("NaN");
     expect(screen.getByText("Summary metrics only")).toBeInTheDocument();
+  });
+
+  it("renders pipeline build cache hit, RAM/Flash usage, clickable compiler error with fallback, background running state, and capability actions", async () => {
+    let auxOutcome:
+      | { result?: Record<string, unknown> }
+      | undefined = { result: { isError: false } };
+
+    const host = createMockHostTransport({
+      onToggleAuxPane: () => auxOutcome ?? { result: { isError: false } },
+      onSendMessage: () => ({}),
+      onUpdateModelContext: () => ({}),
+    });
+
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    // 1. Build cache hit + RAM/Flash byte usage + clickable compiler error
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Build summary" }],
+        structuredContent: {
+          widget: "pipeline",
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "esp32s3",
+          success: false,
+          cacheHit: true,
+          ramUsageBytes: 42000,
+          flashUsageBytes: 512000,
+          rawLogPath: ".pio-mcp-workspace/logs/build-123.log",
+          structuredErrors: [
+            {
+              category: "syntax",
+              message: "expected ';' before '}' token",
+              file: "src/main.cpp",
+              line: 42,
+              raw: "src/main.cpp:42:1: error: expected ';' before '}' token",
+            },
+          ],
+          diagnostic: {
+            stage: "build",
+            errorType: "SyntaxError",
+            severity: "error",
+            summary: "Compilation failed due to syntax error in src/main.cpp.",
+            evidence: ["src/main.cpp:42:1: error: expected ';'"],
+            recommendedAction: "Fix the missing semicolon on line 42.",
+            safeToAutoRetry: false,
+          },
+          nextSteps: ["Fix src/main.cpp:42 and rebuild."],
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pipeline-view")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Firmware Build Pipeline")).toBeInTheDocument();
+    expect(screen.getByText("SHA-256 Build Cache Hit")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "RAM usage" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Flash usage" }),
+    ).toBeInTheDocument();
+
+    const stepper = screen.getByLabelText("Pipeline Stages");
+    expect(within(stepper).getByText("Validate / Cache")).toBeInTheDocument();
+    expect(within(stepper).getByText("Compile")).toBeInTheDocument();
+    expect(within(stepper).getByText("failed")).toBeInTheDocument();
+
+    // Relative compiler file resolves against projectDir and opens via toggle-aux-pane
+    fireEvent.click(screen.getByRole("button", { name: "src/main.cpp:42" }));
+    await waitFor(() => {
+      expect(host.auxPaneRequests).toContainEqual({
+        tabType: "fileView",
+        uri: "file:///Users/dev/esp32-sensor/src/main.cpp",
+      });
+    });
+
+    // Fallback banner appears when toggle-aux-pane returns isError: true
+    auxOutcome = { result: { isError: true } };
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: ".pio-mcp-workspace/logs/build-123.log",
+      }),
+    );
+    await waitFor(() => {
+      const fallback = screen.getByLabelText("Copyable File Location Fallback");
+      expect(
+        within(fallback).getByText(
+          "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-123.log",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    // Attach Diagnostic & Ask Agent to Fix
+    fireEvent.click(screen.getByRole("button", { name: "Attach Diagnostic" }));
+    await waitFor(() => {
+      expect(host.modelContextRequests).toHaveLength(1);
+      expect(
+        screen.getByRole("button", { name: "Diagnostic Attached" }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ask Agent to Fix" }));
+    await waitFor(() => {
+      expect(host.messageRequests).toHaveLength(1);
+      expect(
+        screen.getByText("Sent diagnostic fix request to chat"),
+      ).toBeInTheDocument();
+    });
+
+    // 2. Background running state
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Running in background" }],
+        structuredContent: {
+          widget: "pipeline",
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "esp32s3",
+          target: "firmware",
+          status: "running",
+          taskId: "task-upload-77",
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Running")).toBeInTheDocument();
+      expect(screen.getByText("Task task-upload-77")).toBeInTheDocument();
+      expect(
+        within(screen.getByLabelText("Pipeline Stages")).getByText("active"),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("renders pipeline HIL verify checklist with SafeAnsiLog XSS protection, OTA transfer summary, and pio_test suites", async () => {
+    const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
+    });
+
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    // 1. HIL verify with ANSI + XSS payload in monitorSnippet
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "HIL verify failed" }],
+        structuredContent: {
+          widget: "pipeline",
+          target: "firmware",
+          verified: true,
+          success: false,
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "esp32s3",
+          flashSuccess: true,
+          monitorSuccess: true,
+          verificationStatus: "failed",
+          matchedExpectations: ["BOOT_OK"],
+          unmatchedExpectations: ["WIFI_READY"],
+          rejectedPatterns: ["Guru Meditation"],
+          detectedRuntimeErrors: ["PanicTrace"],
+          targetBindingDigest: "a".repeat(64),
+          monitorSnippet:
+            "\x1b[32mBOOT_OK\x1b[0m\n<img src=x onerror=alert(1)> Guru Meditation",
+          recommendedNextAction: "Inspect crash trace.",
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("HIL Flash & Verify Pipeline")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("PASS")).toBeInTheDocument();
+    expect(screen.getByText("MISSING")).toBeInTheDocument();
+    expect(screen.getByText("REJECTED")).toBeInTheDocument();
+    expect(screen.getByText("RUNTIME ERROR")).toBeInTheDocument();
+    expect(screen.getByText(`Binding ${"a".repeat(12)}`)).toBeInTheDocument();
+
+    // XSS protection: SafeAnsiLog renders literal text node, no <img> element injected
+    const hilLog = screen.getByRole("log");
+    expect(hilLog.querySelector("img")).toBeNull();
+    expect(hilLog).toHaveTextContent("<img src=x onerror=alert(1)> Guru Meditation");
+
+    // Capability-gated actions hidden on global surface
+    expect(
+      screen.queryByRole("button", { name: "Attach Diagnostic" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Ask Agent to Fix" }),
+    ).toBeNull();
+
+    // 2. OTA transfer summary
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "OTA succeeded" }],
+        structuredContent: {
+          widget: "pipeline",
+          target: "ota",
+          ok: true,
+          projectDir: "/Users/dev/esp32-sensor",
+          env: "esp32s3",
+          host: "sensor-node.local",
+          target_host: "192.168.1.42",
+          port: 3232,
+          reachable: true,
+          reachability_status: "reachable",
+          firmware_path: "/Users/dev/esp32-sensor/.pio/build/esp32s3/firmware.bin",
+          firmware_bytes: 614400,
+          firmware_sha256: "b".repeat(64),
+          elf_correspondence: "embedded_hash_match",
+          duration_s: 4.35,
+          summary: "OTA image transfer completed; runtime health requires separate observation.",
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("OTA Network Flash Pipeline")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Host 192.168.1.42")).toBeInTheDocument();
+    expect(screen.getByText("Port 3232")).toBeInTheDocument();
+    expect(screen.getByText("Reachability: reachable")).toBeInTheDocument();
+    expect(screen.getByText(`FW ${"b".repeat(12)}`)).toBeInTheDocument();
+    expect(screen.getByText("ELF: embedded_hash_match")).toBeInTheDocument();
+
+    // 3. pio_test unit test suites & testReportError
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Tests completed" }],
+        structuredContent: {
+          widget: "pipeline",
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "native",
+          success: false,
+          testReportError: "Partial suite warnings detected.",
+          testReport: {
+            total: 2,
+            failed: 1,
+            errored: 0,
+            skipped: 0,
+            warned: 1,
+            duration_s: 1.25,
+            suites: [
+              {
+                env: "native",
+                test: "test_sensor_calibration",
+                status: "FAILED",
+                duration_s: 1.25,
+                cases: [
+                  {
+                    name: "test_zero_offset",
+                    status: "PASSED",
+                    file: "test/test_cal.cpp",
+                    line: 14,
+                  },
+                  {
+                    name: "test_gain_bounds",
+                    status: "FAILED",
+                    message: "Expected 1.0 was 1.4",
+                    file: "test/test_cal.cpp",
+                    line: 29,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Firmware Unit Test Pipeline")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Partial suite warnings detected.")).toBeInTheDocument();
+    expect(screen.getByText("2 total")).toBeInTheDocument();
+    expect(screen.getByText("1 failed")).toBeInTheDocument();
+    expect(screen.getByText("test_sensor_calibration")).toBeInTheDocument();
+    expect(screen.getByText("test_gain_bounds")).toBeInTheDocument();
+    expect(screen.getByText("Expected 1.0 was 1.4")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "test/test_cal.cpp:29" }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders devices matrix with VID/PID cards, spooler/lock custody, macOS /dev/cu.* drift, portDiagnosis, targetResolution, and capability gates", async () => {
+    const host = createMockHostTransport({
+      onSendMessage: () => ({}),
+      onUpdateModelContext: () => ({}),
+    });
+
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Connected devices: 2" }],
+        structuredContent: {
+          widget: "devices",
+          count: 2,
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "esp32s3",
+          devices: [
+            {
+              port: "/dev/cu.usbmodem14201",
+              description: "USB JTAG/serial debug unit",
+              hwid: "USB VID:PID=303A:1001 SER=34:85:18:AB:CD:EF LOCATION=20-2",
+              detectedBoard: "esp32-s3-devkitc-1",
+            },
+            {
+              port: "/dev/tty.usbserial-0001",
+              description: "CP2102 USB to UART Bridge",
+              hwid: "USB VID:PID=10C4:EA60 SER=0001",
+            },
+          ],
+          targetResolution: {
+            success: false,
+            status: "ambiguous",
+            confidence: "none",
+            projectDir: "/Users/dev/esp32-sensor",
+            environment: "esp32s3",
+            board: "esp32-s3-devkitc-1",
+            candidates: [
+              {
+                port: "/dev/cu.usbmodem14201",
+                board: "esp32-s3-devkitc-1",
+                description: "USB JTAG/serial debug unit",
+              },
+            ],
+            summary: "Multiple physical devices match the selected target.",
+            nextSteps: ["Choose one exact port and resolve again."],
+          },
+          spoolers: {
+            "/dev/cu.usbmodem14201": {
+              baudRate: 115200,
+              environment: "esp32s3",
+              logFile: "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/monitor.log",
+              taskId: "mon-task-9",
+            },
+          },
+          lockState: {
+            isLocked: true,
+            sessionId: "sess-flash-01",
+            reason: "Firmware verification pipeline",
+            pid: 4242,
+          },
+          portDiagnosis: {
+            port: "/dev/tty.usbserial-0001",
+            diagnosis_status: "observed",
+            exists: true,
+            in_device_list: true,
+            permission: { readable: true, writable: false },
+            held_by_processes: [{ pid: 8812, command: "screen" }],
+            process_check: "lsof",
+            process_check_complete: true,
+            platform: "darwin",
+            hint: "Close the serial connection holding the selected port, then retry.",
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("devices-view")).toBeInTheDocument();
+    });
+
+    // USB cards with VID:PID, SER, detectedBoard, macOS /dev/tty.* warning
+    expect(screen.getByText("VID:PID 303A:1001")).toBeInTheDocument();
+    expect(screen.getByText("SER 34:85:18:AB:CD:EF")).toBeInTheDocument();
+    expect(screen.getByText("esp32-s3-devkitc-1")).toBeInTheDocument();
+    expect(screen.getByText("VID:PID 10C4:EA60")).toBeInTheDocument();
+    expect(screen.getByText("Use /dev/cu.*")).toBeInTheDocument();
+    expect(screen.getByText("/dev/tty.* Detected")).toBeInTheDocument();
+
+    // Target resolution card
+    const resolutionCard = screen.getByLabelText("Target Resolution");
+    expect(within(resolutionCard).getByText("ambiguous")).toBeInTheDocument();
+    expect(
+      within(resolutionCard).getByText("Choose one exact port and resolve again."),
+    ).toBeInTheDocument();
+
+    // Spooler & lock custody + clickable log file jump
+    const custodyCard = screen.getByLabelText("Spooler and Lock Custody");
+    expect(within(custodyCard).getByText("Locked (sess-flash-01)")).toBeInTheDocument();
+    expect(within(custodyCard).getByText("115200 baud")).toBeInTheDocument();
+    expect(within(custodyCard).getByText("PID 4242")).toBeInTheDocument();
+    fireEvent.click(
+      within(custodyCard).getByRole("button", {
+        name: "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/monitor.log",
+      }),
+    );
+    await waitFor(() => {
+      expect(host.auxPaneRequests).toContainEqual({
+        tabType: "fileView",
+        uri: "file:///Users/dev/esp32-sensor/.pio-mcp-workspace/logs/monitor.log",
+      });
+    });
+
+    // portDiagnosis panel
+    const diagCard = screen.getByLabelText("Port Diagnosis");
+    expect(within(diagCard).getByText("observed")).toBeInTheDocument();
+    expect(within(diagCard).getByText("Exists: Yes")).toBeInTheDocument();
+    expect(within(diagCard).getByText("Perm: R-")).toBeInTheDocument();
+    expect(within(diagCard).getByText("Held by PID 8812 (screen)")).toBeInTheDocument();
+    expect(
+      within(diagCard).getByText(
+        "Close the serial connection holding the selected port, then retry.",
+      ),
+    ).toBeInTheDocument();
+
+    // Capability-gated Bind Target to Chat & Investigate Port
+    fireEvent.click(screen.getByRole("button", { name: "Bind Target to Chat" }));
+    await waitFor(() => {
+      expect(host.modelContextRequests).toHaveLength(1);
+      expect(
+        screen.getByRole("button", { name: "Target Bound to Chat" }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Investigate Port" }));
+    await waitFor(() => {
+      expect(host.messageRequests).toHaveLength(1);
+      expect(
+        screen.getByText("Sent port investigation request to chat"),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("hides Bind Target to Chat and Investigate Port on global surface in devices view", async () => {
+    const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
+    });
+
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Connected devices: 0" }],
+        structuredContent: {
+          widget: "devices",
+          count: 0,
+          devices: [],
+          spoolers: {},
+          lockState: { isLocked: false },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("devices-view")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Global Surface")).toBeInTheDocument();
+    expect(screen.getAllByText("Unlocked")).toHaveLength(2);
+    expect(
+      screen.queryByRole("button", { name: "Bind Target to Chat" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Investigate Port" }),
+    ).toBeNull();
   });
 });

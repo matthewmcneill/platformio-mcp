@@ -3,7 +3,7 @@
  * Connects to the Antigravity MCP Apps host via `useAgyHostContext`, manages a
  * shared bounded `RpcQueue`, handles loading/cancellation/error lifecycles, and
  * routes `toolResult.structuredContent.widget` across `backtrace`, `size`,
- * `partition`, `pin-audit`, `telemetry`, and clean placeholder cards for deferred widgets.
+ * `partition`, `pin-audit`, `telemetry`, `pipeline`, and `devices`.
  *
  * Provides:
  * - DiagnosticsApp: Connected React 18 multi-view Diagnostics shell component.
@@ -14,15 +14,19 @@ import { useMemo, type JSX } from "react";
 import { RpcQueue } from "../shared/bridge";
 import { useAgyHostContext } from "../shared/theme";
 import { BacktraceView } from "./BacktraceView";
+import { DevicesView } from "./DevicesView";
 import { PartitionView } from "./PartitionView";
 import { PinAuditView } from "./PinAuditView";
+import { PipelineView } from "./PipelineView";
 import { SizeView } from "./SizeView";
 import { TelemetryView } from "./TelemetryView";
 import {
   extractDiagnosticsErrorMessage,
   parseBacktraceWidget,
+  parseDevicesWidgetPayload,
   parsePartitionWidgetPayload,
   parsePinAuditWidgetPayload,
+  parsePipelineWidgetPayload,
   parseSizeReportPayload,
   parseTelemetryWidgetPayload,
   type DiagnosticsAppProps,
@@ -249,6 +253,38 @@ export function DiagnosticsApp({
         data-surface={isGlobalSurface ? "global" : "pane"}
       >
         <TelemetryView
+          app={app}
+          payload={parsed}
+          isGlobalSurface={isGlobalSurface}
+        />
+      </main>
+    );
+  }
+
+  if (widget === "pipeline") {
+    const parsed = parsePipelineWidgetPayload(toolResult.structuredContent);
+    return (
+      <main
+        className="agy-shell"
+        data-surface={isGlobalSurface ? "global" : "pane"}
+      >
+        <PipelineView
+          app={app}
+          payload={parsed}
+          isGlobalSurface={isGlobalSurface}
+        />
+      </main>
+    );
+  }
+
+  if (widget === "devices") {
+    const parsed = parseDevicesWidgetPayload(toolResult.structuredContent);
+    return (
+      <main
+        className="agy-shell"
+        data-surface={isGlobalSurface ? "global" : "pane"}
+      >
+        <DevicesView
           app={app}
           payload={parsed}
           isGlobalSurface={isGlobalSurface}

@@ -5,7 +5,7 @@ pr_id: PR-04
 title: Build/Flash/HIL/Test Pipeline stepper and Connected Devices/Port Diagnosis
   views
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/diagnostics/PipelineView.tsx
 - apps/src/diagnostics/DevicesView.tsx
@@ -39,7 +39,25 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 4c1e918d9d2d0b9edc27a6334238072576b8c3bba35bc1e8075c01fe362df840
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_0d111e633742
+  commit_sha: 83d304a2809138655c9af972247d6e3234572fd9
+  files_modified:
+  - apps/src/__tests__/diagnostics.test.tsx
+  - apps/src/diagnostics/DevicesView.tsx
+  - apps/src/diagnostics/DiagnosticsApp.tsx
+  - apps/src/diagnostics/PipelineView.tsx
+  - apps/src/diagnostics/diagnostics.css
+  - apps/src/diagnostics/types.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  1.21s (transform 754ms, setup 0ms, import 1.44s,
+    tests 1.54s, environment 1.36s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-04.3 — Build/Flash/HIL Pipeline & Connected Devices Views (`pipeline`, `devices`)
