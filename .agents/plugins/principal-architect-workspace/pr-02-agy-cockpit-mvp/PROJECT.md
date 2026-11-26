@@ -31,7 +31,7 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 604dd4ac4b30eb89f215020988b3365cfeb9542f83bdf78e961f6975e839eb94
-status: APPROVED
+status: STAGED_FOR_AUDIT
 approved_at: '2026-11-26T15:52:58.802674Z'
 github_pr: null
 work_orders:
