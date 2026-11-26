@@ -48,9 +48,9 @@ work_orders:
   title: Update plugin SKILL.md and AGENTS.md (<4KB) to 28-tool / 3-app surface and
     verify launcher
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 45c3659d4d70dac6e9e2aaaaa818ccd2eafc93b2
 - id: WO-05.3
   slug: wo3-minimal-core-diff-cutover
   title: Minimal-Core-Mutation CI test gate and final design specification cutover

@@ -1,17 +1,22 @@
 # PIO Antigravity Operating Rules
 
-## Recommended Tool Workflow
-1. **Orient first (read-only)**: Call `pio_project_context` on the target `projectDir` (or `pio_workbench` with `{}` to inspect active workspace, recent tasks, and locks) and `pio_devices` to confirm attached serial adapters and target resolution.
-2. **Compile before flashing**: Run `pio_build` to verify firmware compilation and capture structured compiler diagnostics before attempting hardware writes.
-3. **Flash & verify safely**: Use `pio_flash` for USB firmware upload (including ESP32 `fastDirect` / `beforeReset` / `bootloopRetryTimeoutMs`), filesystem (`target: "filesystem"`), OTA (`target: "ota"`), or `verify` assertions.
-4. **Diagnose crashes & footprint**: Run `pio_decode_backtrace` for crash logs or offline coredumps and `pio_size_report` for ELF flash/RAM symbol breakdowns.
-5. **Manage background tasks**: Use `pio_task_status` to monitor background jobs and `pio_task_control` (`cancel_task`, `release_lock`, `reset_server`) when stopping runs or recovering locks.
+## Recommended Tool & MCP App Workflows
+1. **Orient first (read-only)**: Call `pio_project_context` on `projectDir` (or `pio_workbench({})` to open `ui://pio-agy/cockpit/v1.html`), `pio_devices` (`devices` view) to verify attached adapters/locks, and `pio_boards` / `pio_libraries` for board or dependency lookup.
+2. **Initialize, packages, build, lint & test**: Use `pio_project_init` and `pio_manage_packages` for project setup, then `pio_build`, `pio_check`, `pio_test`, and `pio_clean`. `pio_build` and `pio_test` render inline `pipeline` views in `ui://pio-agy/diagnostics/v1.html`.
+3. **Flash & verify**: Use `pio_flash` for USB firmware (including ESP32 `fastDirect`, `noBuild`, `appOnly`, `beforeReset`, `bootloopRetryTimeoutMs`), `target: "filesystem"`, `target: "ota"`, or `verify` serial boot assertions (renders inline `pipeline`).
+4. **Serial workbench**: Manage sessions via `pio_serial_monitor` (`aux_pane` `ui://pio-agy/serial/v1.html`, single-owner session service + tee spool logs). Use `pio_serial_write` (`destructiveHint: true`) for confirmation-gated TX only against an active `sessionId`.
+5. **Inline firmware diagnostics**:
+   - `pio_decode_backtrace` (`backtrace`) for crash logs or offline `coredumpPath`.
+   - `pio_size_report` (`size`) for ELF section totals and flash/RAM symbol footprint.
+   - `pio_partition_table` (offline) vs. `pio_partition_compare` (live flash read diff, `partition`).
+   - `pio_pin_audit` (`pin-audit`) for GPIO strapping, boot, and peripheral conflict checks.
+   - `pio_telemetry_profile` (`telemetry`) for `mode: "memory"` or `mode: "power"` (`ppk2` strictly passive `ampere` or `serial`).
+6. **Task lifecycle & optional advanced tools**: Poll `pio_task_status` and manage jobs/locks via `pio_task_control` (`cancel_task`, `release_lock`, `reset_server`). `pio_debug` and `pio_run_target` are disabled unless `PIO_AGY_ENABLE_ADVANCED_TOOLS=true`.
 
-## Hardware Lock Awareness
-- `pio_flash` honors exclusive hardware custody via the shared `SERVER_DATA_DIR` (`~/.platformio-mcp`) lock manager so concurrent builds, uploads, or serial monitors cannot collide on the same UART port.
-- Never force-release a lock with `pio_task_control(action: "release_lock")` unless you have verified the owning session/process is no longer active.
-- Keep `PIO_MCP_DATA_DIR` pointed at the shared hardware-lock root (`~/.platformio-mcp`); UI preferences are stored separately in `--plugin-data`.
+## Surface & Log Fallback Awareness
+- In `aux_pane` / `inline` views, file/log links invoke `com.google.antigravity/toggle-aux-pane` (`fileView`). In `global` sidebar views (where `message` and `updateModelContext` capabilities are absent), `fileView` degrades cleanly to an inline `pio_app_read_log_tail` drawer or copyable path, and chat/context buttons are capability-gated.
 
-## Coexistence with `platformio-mcp`
-- `pio-antigravity` runs in parallel under MCP server namespace `pio-antigravity_pio` and does not collide with `platformio-mcp_platformio`.
-- Both plugins share `~/.platformio-mcp` for cross-process serial port lock coordination so neither plugin can clobber an active flash or monitor session owned by the other.
+## Hardware Lock & Coexistence
+- `pio-antigravity` runs under MCP namespace `pio-antigravity_pio` alongside `platformio-mcp_platformio` without tool/server collisions.
+- Both servers share `SERVER_DATA_DIR` (`~/.platformio-mcp`, via `PIO_MCP_DATA_DIR`) for cross-process UART lock coordination; `--plugin-data` isolates `ui-prefs.json` separately.
+- Never force-release an active lock with `pio_task_control(action: "release_lock")` unless you have verified the owning process is no longer running.

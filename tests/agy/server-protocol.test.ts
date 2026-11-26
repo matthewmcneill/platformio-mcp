@@ -327,6 +327,17 @@ describe("plugins/pio-antigravity manifest & package scripts", () => {
     const rulesText = fs.readFileSync(rulesPath, "utf8");
     expect(Buffer.byteLength(rulesText, "utf8")).toBeLessThan(4 * 1024);
     expect(rulesText.startsWith("---")).toBe(false);
+    for (const keyword of [
+      "pio_serial_monitor",
+      "pio_partition_compare",
+      "pio_pin_audit",
+      "pio_telemetry_profile",
+      "pio_app_read_log_tail",
+      "PIO_AGY_ENABLE_ADVANCED_TOOLS",
+      "pio-antigravity_pio",
+    ]) {
+      expect(rulesText, `AGENTS.md missing ${keyword}`).toContain(keyword);
+    }
 
     const skillPath = path.join(
       PLUGIN_ROOT,
@@ -338,6 +349,19 @@ describe("plugins/pio-antigravity manifest & package scripts", () => {
     expect(skillText.startsWith("---\n")).toBe(true);
     expect(skillText).toContain("name: pio-antigravity");
     expect(skillText).toContain("description:");
+    for (const toolName of [
+      ...EXPECTED_MODEL_TOOLS,
+      ...EXPECTED_APP_ONLY_TOOLS,
+      "pio_debug",
+      "pio_run_target",
+    ]) {
+      expect(skillText, `SKILL.md missing tool ${toolName}`).toContain(
+        `\`${toolName}\``,
+      );
+    }
+    for (const uiUri of EXPECTED_UI_URIS) {
+      expect(skillText, `SKILL.md missing UI URI ${uiUri}`).toContain(uiUri);
+    }
 
     expect(
       fs.existsSync(path.join(PLUGIN_ROOT, "config", "default-policy.yaml")),
