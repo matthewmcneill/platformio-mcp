@@ -33,10 +33,38 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 8d965c055ec585590ddef49098f1bf604949a3c682130a2bb8d364ad7e685203
-status: PLANNED
-approved_at: null
+status: APPROVED
+approved_at: '2026-11-26T14:19:37.720288Z'
 github_pr: null
-work_orders: []
+work_orders:
+- id: WO-01.1
+  slug: wo1-policy-bypass-server-core
+  title: Option-2 policy bypass, isolated server core, resources & state stores
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-01.2
+  slug: wo2-mvp-model-tools
+  title: 10 MVP model-facing tools & registration in src/agy/index.ts
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-01.3
+  slug: wo3-mvp-app-tools
+  title: 4 MVP app-only tools (visibility app) & registration
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-01.4
+  slug: wo4-plugin-launcher-docs
+  title: Antigravity plugin, symlink launcher, npm scripts & design spec v3 sync
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-01 — Core Antigravity MCP Server, Option-2 Policy Bypass, Symlink Launcher & MVP Tools
@@ -110,5 +138,20 @@ Deliver the **foundation slice** of **`pio-antigravity` (`PR-01`)** on stacked b
   - `npx vitest run tests --exclude tests/mcp.test.ts --exclude tests/mcp-agent-smoke.test.ts --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts --exclude tests/codex-plugin-skills.test.ts`
 
 ## 3. Implementation Plan & Work Order Breakdown
+
+### Goal Description
+Deliver `PR-01` (`feat/pr-01-agy-server-foundation`), the isolated foundation of `pio-antigravity`: an Option-2 surgical 3-choke-point policy bypass (`src/core/`), the isolated `McpServer` + dispatcher + resource registry + lazy `EventTracker` + `PrefsStore` (`src/agy/`), 14 MVP tools (10 model-facing + 4 `visibility: ["app"]`), the symlink-safe parallel Antigravity plugin (`plugins/pio-antigravity/`), additive `package.json` scripts, v3-synced design spec, and Node-only Vitest verification.
+
+### Work Order Breakdown
+
+| WO ID | Slug | Complexity | Scope Summary | Required Skills |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-01.1` | `wo1-policy-bypass-server-core` | `architect` | Option-2 4-file policy bypass (`bypass.ts`, `load-policy.ts`, `revision-guard.ts`, `action-dispatcher.ts`), `src/agy/{index.ts,dispatch.ts,result.ts,resources.ts}`, `src/agy/state/{event-tracker.ts,prefs-store.ts}`, and unit tests | `house-style-docs` |
+| `WO-01.2` | `wo2-mvp-model-tools` | `standard` | 10 MVP model tools (`pio_workbench`, `pio_project_context`, `pio_devices`, `pio_build`, `pio_clean`, `pio_task_status`, `pio_task_control`, `pio_flash`, `pio_decode_backtrace`, `pio_size_report`) + registration & tests | `house-style-docs` |
+| `WO-01.3` | `wo3-mvp-app-tools` | `standard` | 4 MVP app-only tools (`pio_app_snapshot`, `pio_app_poll_delta`, `pio_app_read_log_tail`, `pio_app_save_prefs` with `_meta.ui.visibility: ["app"]`) + registration & tests | `house-style-docs`, `mcp-app-development` |
+| `WO-01.4` | `wo4-plugin-launcher-docs` | `standard` | `plugins/pio-antigravity/**` (manifest, `mcp_config.json`, symlink-safe launcher, dev symlink installer, SVG logo, rules, skill), additive `package.json` scripts, `docs/pio-antigravity-design-spec.md` v3 sync, stdio protocol tests | `plugin`, `mcp-app-development` |
+
+### Execution Order & Branching
+Sequential single-writer stacked Work Order branches (`pr-01-agy-server-foundation/wo1-policy-bypass-server-core` -> `wo2-mvp-model-tools` -> `wo3-mvp-app-tools` -> `wo4-plugin-launcher-docs`), fast-forwarding `feat/pr-01-agy-server-foundation` on completion before Cold-Firewall Audit (`Step 6A`) and PR Graduation (`Step 6B`).
 
 ## 4. Outcome & Session Log
