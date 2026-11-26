@@ -9,6 +9,7 @@ allowed_files:
 - src/agy/tools/app-only.ts
 - src/agy/index.ts
 - tests/agy/app-only-mvp.test.ts
+- tests/agy/mvp-tools.test.ts
 forbidden_files:
 - src/core/**
 - src/tools/**
@@ -39,7 +40,7 @@ verification_command: npx tsc --noEmit && npx eslint "src/agy/**/*.ts" "src/core
   tests/agy/mvp-tools.test.ts tests/agy/app-only-mvp.test.ts
 max_attempts: 5
 max_structural_failures: 2
-spec_hash: c6bf935d9b61c6600708b150ddbb7e8bf21db5ad3a2ed09ba6894db815c8619c
+spec_hash: ff329aafeb82fb972fe872f113a1f3eb80a15de474e04a92fb65145777eda921
 completion: null
 ---
 
@@ -84,9 +85,10 @@ Export `registerMvpAppTools(server: McpServer, deps: { tracker: EventTracker; pr
    - Validates `activeWorkspace` via `validateProjectPath` if provided.
    - Persists atomically via `deps.prefsStore.save(args)` to `--plugin-data/ui-prefs.json` and returns `{ saved: true, updatedAt, prefs }` (`< 4 KB`).
 
-### 2.3 Registration & Unit Tests (`tests/agy/app-only-mvp.test.ts`)
+### 2.3 Registration & Unit Tests (`tests/agy/app-only-mvp.test.ts`, `tests/agy/mvp-tools.test.ts`)
 - Update `src/agy/index.ts` to call `registerMvpAppTools(server, { tracker, prefsStore })`.
-- Add Node-only tests verifying:
+- Update `tests/agy/mvp-tools.test.ts` so its model-tool listing assertion filters out `visibility: ["app"]` tools (since `createAgyServer()` now exposes 14 total tools: 10 model + 4 app-only).
+- Add Node-only tests in `tests/agy/app-only-mvp.test.ts` verifying:
   - Raw `tools/list` contains all 14 tools (10 model + 4 app-only) and every `pio_app_*` tool has `_meta.ui.visibility` equal to `["app"]`.
   - `pio_app_snapshot` and `pio_app_poll_delta` do not increment revision/command-history when polling idle state (`unchanged: true`).
   - `pio_app_read_log_tail` enforces the `128 KB` ceiling, redacts secrets, and rejects out-of-workspace path traversal (e.g. `/etc/passwd`).
