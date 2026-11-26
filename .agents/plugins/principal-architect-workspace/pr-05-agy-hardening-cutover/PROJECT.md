@@ -171,3 +171,27 @@ Deliver `PR-05` (`feat/pr-05-agy-hardening-cutover`) stacked cleanly on `feat/pr
 | WO-05.3 | COMPLETED | 1 | `bd3abba68721` |
 | WO-05.4 | COMPLETED | 1 | `eba44fe7d321` |
 <!-- pa:graduation-summary end -->
+
+### Session Log (`memory_mode: external`)
+
+| Work Order | Outcome | Verified Commit | Receipt | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-05.1` | COMPLETED | `45c3659d` | `rcpt_1a5572994d27` | `PR-04` `NON-BLOCKING-1` explicit `operation` (`build`/`test`), direct `inspectPortDiagnostics` in `devices.ts`, `PR-02` `NON-BLOCKING-1` CSP/bundle checks (`ui-bundles.test.ts`), `apps/src/__tests__/hardening.test.tsx` (`8` tests), `tests/agy/hardening.test.ts` (`4` tests) |
+| `WO-05.2` | COMPLETED | `bd3abba6` | `rcpt_cd0b119f71a0` | `SKILL.md` + `AGENTS.md` (`2,816` bytes `< 4 KB`, zero frontmatter) upgraded to 28 tools + 2 optional advanced tools + 3 MCP Apps; verified in `server-protocol.test.ts` & `--dry-run` symlink check |
+| `WO-05.3` | COMPLETED | `35820b82` | `rcpt_46b3195e657c` | `tests/agy/minimal-core-mutation.test.ts` (shallow-safe Option-2 diff + import boundary gate) and final `docs/pio-antigravity-design-spec.md` sync |
+| Audit R1 | CHANGES_REQUESTED | `0cf562af` -> `cd0897a0` | — | `BLOCKING-1`: single-line `importRegex` in `minimal-core-mutation.test.ts` skipped 26 multiline `import { ... } from` statements |
+| `WO-05.4` | COMPLETED | `983019c5` / `a8dc9fa4` | `rcpt_d1e8573ca2ea` | Replaced regex with `ts.preProcessFile` (`222` specifiers extracted across `16` `src/agy/**/*.ts` files, `>= 150` floor + multiline regression tests) |
+| Audit R2 | APPROVED | `a8dc9fa4` -> `a028a567` | — | Cold-Firewall Audit Round 2 (`0` blocking, `0` non-blocking) |
+| Graduation | GRADUATED | `858712f3` | — | `pa pr graduate PR-05` (`tests/agy`: `11` files / `65` passed; `apps`: `6` files / `60` passed; legacy `vitest`: `260` files / `2,135` passed, `3` skipped) |
+
+### Final Programme Verification & Cutover Summary
+- **Minimal-Core-Mutation Invariant**:
+  - `git diff --name-only feat/pr-04-agy-inline-diagnostics..HEAD -- src/core src/tools src/utils src/boards src/api src/index.ts web`: `0` files.
+  - `git diff --name-only feat/fast-direct-upload-bootloop-catch..HEAD -- src/core src/tools src/utils src/boards src/api src/index.ts web`: strictly `4` files (`src/core/action-dispatcher.ts`, `src/core/policy/bypass.ts`, `src/core/policy/load-policy.ts`, `src/core/policy/revision-guard.ts`).
+- **Built Bundle Sizes (`apps/dist/`)**:
+  - `cockpit.html`: `672,866` B (`657.1 KiB`) raw / `173,980` B (`169.9 KiB`) gzip (ceiling `< 1,200,000` B / `< 220 KiB`)
+  - `diagnostics.html`: `751,763` B (`734.1 KiB`) raw / `190,231` B (`185.8 KiB`) gzip (ceiling `< 950,000` B / `< 200 KiB`)
+  - `serial.html`: `664,066` B (`648.5 KiB`) raw / `173,334` B (`169.3 KiB`) gzip (ceiling `< 950,000` B / `< 190 KiB`)
+- **Plugin & Cutover**:
+  - `plugins/pio-antigravity/rules/AGENTS.md`: `2,816` B (`< 4,096` B), zero YAML frontmatter.
+  - Live install & reload: `npm run agy:build && npm run agy:install:dev` -> `RefreshMcpServers` (`{"serverName":"pio-antigravity_pio"}`) -> `[PIO Antigravity](customization://pio-antigravity)`.
