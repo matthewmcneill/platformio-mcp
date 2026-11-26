@@ -25,6 +25,7 @@ import {
   ListTaskHistoryParamsSchema,
   QueryLogsParamsSchema,
   SearchLibrariesParamsSchema,
+  UploadFirmwareParamsInputSchema,
 } from "../types.js";
 import { PlatformIOError } from "../utils/errors.js";
 
@@ -110,6 +111,12 @@ const NUMERIC_COMMAND_OPTIONS: Readonly<
   Record<string, Readonly<Record<string, NumericOptionRule>>>
 > = {
   build: { jobs: { schema: BuildProjectParamsSchema.shape.jobs } },
+  flash: {
+    "bootloop-retry-timeout-ms": {
+      integerOnly: true,
+      schema: UploadFirmwareParamsInputSchema.shape.bootloopRetryTimeoutMs,
+    },
+  },
   // These two legacy commands accept finite fractions and have no field schema.
   monitor: { timeout: {} },
   approvals: { limit: {} },

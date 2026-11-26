@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "ops": [
+    {
+      "type": "amend",
+      "entry_id": "docseed-8dde0fc5",
+      "dossier_scope": "scripts",
+      "timestamp": "2026-11-12T10:46:04.604249Z",
+      "source": "doc-seed",
+      "fields": {
+        "stale_suspect": true
+      }
+    }
+  ],
+  "created_at": "2026-11-12T10:46:04.604249Z",
+  "batch_id": "01M77NTQ1WF1DSWEM5QYZBF5FZ"
+}

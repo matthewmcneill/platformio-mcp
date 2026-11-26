@@ -1,0 +1,2355 @@
+{
+  "version": 1,
+  "ops": [
+    {
+      "type": "add",
+      "entry_id": "docseed-44f0751c",
+      "dossier_scope": "src/core/diagnostics",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/diagnostics"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "**Diagnostics Engine v1 scaffolding and classifiers** under `src/core/diagnostics/`:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-6ef3a241",
+      "dossier_scope": "src/core/policy",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/policy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "**Safety \u0026 Policy Engine v1** under `src/core/policy/`:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-e07bf1ca",
+      "dossier_scope": "tests",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/mcp.test.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "Full MCP stdio E2E (`tests/mcp.test.ts`) remains gated behind `RUN_MCP_E2E=1` due to host/runtime transport dependence; non-E2E suites and build/smoke checks are green."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-9668bd22",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "package-lock.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "`package-lock.json` corrected to reflect the published package identity (`platformio-mcp` / matching version) instead of stale pre-rename `platformio-mcp-server` / `1.0.0` metadata. No dependency graph changes."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-bc271b98",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/build-cache.ts",
+          "src"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "**Content-hash build cache** (`src/utils/build-cache.ts`) — `build_project` now SHA-256–fingerprints `src/`, `include/`, `lib/`, and `platformio.ini` (plus the env name). On a hit, the call returns `cacheHit: true` with the cached firmware path, RAM/Flash usage, and a trimmed log tail, **without re-invoking the PIO toolchain**. The cache is:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-17803c5a",
+      "dossier_scope": "src",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "Sharpened tool descriptions in `src/index.ts` for `build_project`, `upload_firmware`, `init_project`, and the new `get_project_context` so the canonical pre-flight order and cache semantics are explicit to LLM agents reading the tool catalog."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-ac2b139f",
+      "dossier_scope": "tests",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/build-cache.test.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "`tests/build-cache.test.ts` — hash determinism, env-keyed entries, invalidation on edit/clean, missing-firmware staleness detection."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-0f796cc8",
+      "dossier_scope": "tests",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/project-context.test.ts"
+        ],
+        "entry_type": "gotcha",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "`tests/project-context.test.ts` — INI parsing, multi-env warnings, cache warmth detection, graceful malformed-INI handling."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-657db761",
+      "dossier_scope": "tests",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/structured-errors.test.ts"
+        ],
+        "entry_type": "failure-signature",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "`tests/structured-errors.test.ts` — category extraction with file/line metadata, `deriveNextSteps` translation."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-37bd8289",
+      "dossier_scope": "tests",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/e2e.test.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:CHANGELOG.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "813e0fc63da419baa09799e0983cb8a611ef1969",
+        "source_doc_path": "CHANGELOG.md",
+        "text": "E2E smoke (`tests/e2e.test.ts`: init → build → upload_fs → run_tests → monitor) still passes."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-e7afdd83",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".github/workflows/ci.yml"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:README.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "981acb320aedfbce981cd15c86ea8cc949373d96",
+        "source_doc_path": "README.md",
+        "text": "`.github/workflows/ci.yml` runs typecheck, tests, and package smoke checks on pull requests/pushes."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-2afdf285",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-02T05:07:01Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".github/workflows/hardware-e2e.yml"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:README.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "981acb320aedfbce981cd15c86ea8cc949373d96",
+        "source_doc_path": "README.md",
+        "text": "`.github/workflows/hardware-e2e.yml` is a manual self-hosted-runner workflow for one explicitly confirmed physical-board write, bundled-plugin protocol checks, post-flash identity/serial assertions, cleanup proof, and sanitized evidence."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-358fda0c",
+      "dossier_scope": "src",
+      "timestamp": "2026-10-01T16:34:36Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/MCPServerCommandReference.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "5b122bb0eca1c240a4ae3ec4688821febe3cc49f",
+        "source_doc_path": "docs/MCPServerCommandReference.md",
+        "text": "**Description:** Heuristic static scan of `src/` pin usage with board-aware risk checks."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-372b0977",
+      "dossier_scope": "root",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "package.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`package.json`** - Project metadata, dependencies, scripts, and MCP server configuration."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-6502eb30",
+      "dossier_scope": "root",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tsconfig.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`tsconfig.json`** - TypeScript compiler configuration (ES2022, NodeNext, strict mode)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-05966315",
+      "dossier_scope": "src",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/index.ts`** - Main entry point, stdio transport, tool registration."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b30da6ea",
+      "dossier_scope": "src",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/types.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/types.ts`** - All TypeScript interfaces and Zod schemas."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-517122a2",
+      "dossier_scope": "src",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/platformio.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/platformio.ts`** - PlatformIO CLI wrapper, command execution, JSON parsing."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-4be42d4d",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/boards.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/tools/boards.ts`** - MCP tools: `list_boards`, `get_board_info`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-0d2eca30",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/devices.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/tools/devices.ts`** - MCP tool: `list_devices`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-2a9038e8",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/projects.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/tools/projects.ts`** - MCP tool: `init_project`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-ed9386dd",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/build.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/tools/build.ts`** - MCP tools: `build_project`, `clean_project`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b3d062a5",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/upload.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/tools/upload.ts`** - MCP tool: `upload_firmware`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-d9b2700f",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/monitor.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/tools/monitor.ts`** - MCP tool: active `serialport` reading tool (`read_serial`)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-c83b6cad",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/libraries.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/tools/libraries.ts`** - MCP tools: `search_libraries`, `install_library`, `list_installed_libraries`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5a88307a",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/validation.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/utils/validation.ts`** - Input path validation and sanitization."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-711d9c6d",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/errors.ts"
+        ],
+        "entry_type": "failure-signature",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/utils/errors.ts`** - Custom error classes and formatting."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-3fb18cc0",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/command-registry.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/utils/command-registry.ts`** - Manages the CommandFeed via dynamic UUID logic."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-2b8a1043",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/spooler.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`src/utils/spooler.ts`** - Handles universal artifact spooling to file streams."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-f9ab14df",
+      "dossier_scope": "root",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "README.md"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/PIOMCPDesignSpecification.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "bf50d684031790895279c3f0db842aa76172cd46",
+        "source_doc_path": "docs/PIOMCPDesignSpecification.md",
+        "text": "**`README.md`** - Comprehensive documentation, usage examples, board-agnostic guide."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-13d79260",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/semaphore.ts:54"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/cli-first-adapter-design.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "329bcf4547614da51b14998405607b2e1e3c9f69",
+        "source_doc_path": "docs/cli-first-adapter-design.md",
+        "text": "`claimPort()` performs an unconditional `writeFileSync`. It never fails and silently overwrites an existing claim (`src/utils/semaphore.ts:54`)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-dbc30654",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/monitor.ts:405"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/cli-first-adapter-design.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "329bcf4547614da51b14998405607b2e1e3c9f69",
+        "source_doc_path": "docs/cli-first-adapter-design.md",
+        "text": "`isPortClaimed()` is consulted in exactly one place, `src/tools/monitor.ts:405`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-9fde7147",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/upload.ts:86",
+          "src/tools/upload.ts:233"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/cli-first-adapter-design.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "329bcf4547614da51b14998405607b2e1e3c9f69",
+        "source_doc_path": "docs/cli-first-adapter-design.md",
+        "text": "Both flash paths, `src/tools/upload.ts:86` and `src/tools/upload.ts:233`, call `claimPort()` without ever checking whether the port is already claimed."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-edbced8b",
+      "dossier_scope": "tests",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/lock-manager.test.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/cli-first-adapter-design.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "329bcf4547614da51b14998405607b2e1e3c9f69",
+        "source_doc_path": "docs/cli-first-adapter-design.md",
+        "text": "`tests/lock-manager.test.ts` stays green unchanged; `HardwareLockManager` is not modified."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-008eaba7",
+      "dossier_scope": "tests",
+      "timestamp": "2026-09-19T16:13:23Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/upload.test.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/cli-first-adapter-design.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "329bcf4547614da51b14998405607b2e1e3c9f69",
+        "source_doc_path": "docs/cli-first-adapter-design.md",
+        "text": "`tests/upload.test.ts` currently mocks `claimPort`/`releasePort` as no-ops and asserts only that they were called. It must be extended to cover a failing claim."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-57223809",
+      "dossier_scope": "plugins/platformio-mcp",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/.codex-plugin/plugin.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [plugin manifest](../plugins/platformio-mcp/.codex-plugin/plugin.json): retain the working compatibility format for the smallest change. Complete support/privacy/terms URLs, publisher identity, accurate capability copy, and onboarding metadata required by the submission route. Use three prompts covering project inspection, approved flash/verification, and opening the dashboard. Verify..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-2e92ef27",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".agents/plugins/marketplace.json"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [marketplace](../.agents/plugins/marketplace.json), [README](../README.md), and [Codex guide](CODEX.md): document adding the existing Git marketplace and installing `platformio-mcp@platformio-mcp`. Verify the commands on the supported client before publishing them. Add a directory install link only after the listing exists; an unknown marketplace deep link is not a bootstrap installer."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5d2b667a",
+      "dossier_scope": "scripts",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "scripts/sync-codex-plugin.mjs"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [onboarding skill](../plugins/platformio-mcp/skills/get-started/SKILL.md), generated through the existing [skill sync script](../scripts/sync-codex-plugin.mjs): inspect Node/PlatformIO availability, select a project, explain missing prerequisites, and perform a useful read-only inspection. No automatic flash or unexpected browser launch. Do not duplicate existing workflow skills."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-f7b56084",
+      "dossier_scope": "src",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [MCP UI resource module](../src/ui/plugin-ui.ts); [MODIFY] [MCP entry point](../src/index.ts): register a bundled dashboard HTML resource and an additive dashboard-opening tool with `_meta.ui.resourceUri`. Add OpenAI conversation entrypoint metadata (`openai/ui`, `type: thread`) using the documented extension API. Leave `get_dashboard_url` compatible."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-a216e8e9",
+      "dossier_scope": "web/src/lib",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/src/lib/mcp-dashboard-transport.ts",
+          "web/vite.config.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [plugin UI entry](../web/src/plugin-app.tsx) and [MCP transport](../web/src/lib/mcp-dashboard-transport.ts); [MODIFY] [web build configuration](../web/vite.config.ts): build an iframe-compatible asset using the existing React components and MCP Apps bridge. First prove initialize, one read-only status request, refresh, panel rendering, and teardown through the installed bundled stdio serv..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-6db891f4",
+      "dossier_scope": "web/src",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/src/app.tsx"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [dashboard transport interface](../web/src/lib/dashboard-transport.ts) and [browser transport](../web/src/lib/browser-dashboard-transport.ts); [MODIFY] [app](../web/src/app.tsx) and the existing components issuing REST calls: inject operations and subscriptions instead of binding every component to `window.location`, bearer tokens, fetch, and Socket.IO. Browser mode retains the current be..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-8dde0fc5",
+      "dossier_scope": "scripts",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "scripts/build-codex-plugin.mjs",
+          "scripts/validate-codex-plugin.mjs",
+          "package.json"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [plugin build script](../scripts/build-codex-plugin.mjs), [validator](../scripts/validate-codex-plugin.mjs), and [package file list](../package.json): include the new UI artifact, resources, and dependencies in the existing inventory and package checks. Keep all resources independent of the original checkout. PlatformIO Core/toolchains remain documented prerequisites."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-d824d2de",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".github/workflows/release.yml"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [existing release workflow](../.github/workflows/release.yml) and [release guide](CODEX_PLUGIN_RELEASE.md) only where needed to include the UI resources and agreed distribution route. Use existing protected publishing and provenance controls; do not create a parallel release pipeline."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5d0dd2b0",
+      "dossier_scope": "src",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "The server entry point and MCP tool router in [`src/index.ts`](../src/index.ts)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-fa85d24f",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "Core execution services under [`src/core/`](../src/core/)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5f486d14",
+      "dossier_scope": "src/core/policy",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/policy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "Policy profiles, approval records, audit logs, redaction, and workspace boundaries under [`src/core/policy/`](../src/core/policy/)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-8e303dea",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".agents/skills/pio-manager"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "The authoritative PlatformIO execution skill under [`.agents/skills/pio-manager/`](../.agents/skills/pio-manager/)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-71a3ceb4",
+      "dossier_scope": "docs/assets",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "docs/assets"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "Existing logo and screenshots under [`docs/assets/`](assets/)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-9f5ee350",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".agents/plugins/marketplace.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`.agents/plugins/marketplace.json`](../.agents/plugins/marketplace.json)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-c9765d99",
+      "dossier_scope": "plugins/platformio-mcp",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "Add one `platformio-mcp` entry at `./plugins/platformio-mcp`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-74fb00cb",
+      "dossier_scope": "plugins/platformio-mcp",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/.codex-plugin/plugin.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`plugins/platformio-mcp/.codex-plugin/plugin.json`](../plugins/platformio-mcp/.codex-plugin/plugin.json)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-3abbac42",
+      "dossier_scope": "plugins/platformio-mcp",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/.mcp.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`plugins/platformio-mcp/.mcp.json`](../plugins/platformio-mcp/.mcp.json)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-891405cd",
+      "dossier_scope": "plugins/platformio-mcp",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/scripts/launch-platformio-mcp.mjs"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`plugins/platformio-mcp/scripts/launch-platformio-mcp.mjs`](../plugins/platformio-mcp/scripts/launch-platformio-mcp.mjs)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-665f18f8",
+      "dossier_scope": "plugins/platformio-mcp/assets",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/assets"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`plugins/platformio-mcp/assets/`](../plugins/platformio-mcp/assets/)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-187f679c",
+      "dossier_scope": "docs/assets",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "docs/assets/pio_mcp_220x220.png"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "Derive plugin icon and logo files from [`docs/assets/pio_mcp_220x220.png`](assets/pio_mcp_220x220.png)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-97b30022",
+      "dossier_scope": "scripts",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "scripts/sync-codex-plugin.mjs"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`scripts/sync-codex-plugin.mjs`](../scripts/sync-codex-plugin.mjs)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-bf1eaf8b",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "package.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "Synchronize the plugin version and the version-pinned fallback launcher with [`package.json`](../package.json)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-143d0703",
+      "dossier_scope": "scripts",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "scripts/build-codex-plugin.mjs"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`scripts/build-codex-plugin.mjs`](../scripts/build-codex-plugin.mjs)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-c321e467",
+      "dossier_scope": "plugins/platformio-mcp/runtime",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/runtime"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "Bundle the Node MCP server and production dependencies into `plugins/platformio-mcp/runtime/`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-cda282b9",
+      "dossier_scope": "scripts",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "scripts/validate-codex-plugin.mjs"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`scripts/validate-codex-plugin.mjs`](../scripts/validate-codex-plugin.mjs)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-1d6054c5",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "package.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`package.json`](../package.json)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5136ec2d",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".agents/skills/pio-manager/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.agents/skills/pio-manager/SKILL.md`](../.agents/skills/pio-manager/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5fe5996b",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".skills/firmware-bringup/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.skills/firmware-bringup/SKILL.md`](../.skills/firmware-bringup/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-146b3b73",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".skills/platformio-debug/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.skills/platformio-debug/SKILL.md`](../.skills/platformio-debug/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-3f292ab5",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".skills/esp32-flash-monitor/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.skills/esp32-flash-monitor/SKILL.md`](../.skills/esp32-flash-monitor/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-d9fb0755",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".skills/serial-diagnostics/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.skills/serial-diagnostics/SKILL.md`](../.skills/serial-diagnostics/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-a641038a",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".skills/hardware-in-the-loop-test/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.skills/hardware-in-the-loop-test/SKILL.md`](../.skills/hardware-in-the-loop-test/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-148752be",
+      "dossier_scope": "plugins/platformio-mcp/skills",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/skills/platformio-dashboard/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`plugins/platformio-mcp/skills/platformio-dashboard/SKILL.md`](../plugins/platformio-mcp/skills/platformio-dashboard/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-85090b5b",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".skills/sbc-deploy/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.skills/sbc-deploy/SKILL.md`](../.skills/sbc-deploy/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-ce6a4f62",
+      "dossier_scope": "plugins/platformio-mcp/skills/platformio-monitoring-automation",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/skills/platformio-monitoring-automation/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`plugins/platformio-mcp/skills/platformio-monitoring-automation/SKILL.md`](../plugins/platformio-mcp/skills/platformio-monitoring-automation/SKILL.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-3e3e6dae",
+      "dossier_scope": "plugins/platformio-mcp/skills/platformio-monitoring-automation",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/skills/platformio-monitoring-automation/references/prompt-patterns.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`plugins/platformio-mcp/skills/platformio-monitoring-automation/references/prompt-patterns.md`](../plugins/platformio-mcp/skills/platformio-monitoring-automation/references/prompt-patterns.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-29ae0df3",
+      "dossier_scope": "src/mcp",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/mcp/tool-registry.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`src/mcp/tool-registry.ts`](../src/mcp/tool-registry.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-93d0be6f",
+      "dossier_scope": "src/mcp",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/mcp/tool-result.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`src/mcp/tool-result.ts`](../src/mcp/tool-result.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-406b57e1",
+      "dossier_scope": "src",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/index.ts`](../src/index.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-41b223d7",
+      "dossier_scope": "src",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/types.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/types.ts`](../src/types.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-3c3e4840",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/errors.ts"
+        ],
+        "entry_type": "failure-signature",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/utils/errors.ts`](../src/utils/errors.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-589f8682",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/dashboard.ts",
+          "src/api/server.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/core/dashboard.ts`](../src/core/dashboard.ts) and [`src/api/server.ts`](../src/api/server.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-de4eaa12",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/target-resolution.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`src/core/target-resolution.ts`](../src/core/target-resolution.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b51ed5af",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/monitor-health.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`src/core/monitor-health.ts`](../src/core/monitor-health.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-ddfed135",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/automation-state.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`src/core/automation-state.ts`](../src/core/automation-state.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b23e736e",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/monitor.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/core/monitor.ts`](../src/core/monitor.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-29f270b6",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/monitor.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/tools/monitor.ts`](../src/tools/monitor.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-1ba5806b",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/tasks.ts",
+          "src/utils/process-manager.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/core/tasks.ts`](../src/core/tasks.ts) and [`src/utils/process-manager.ts`](../src/utils/process-manager.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-9f94302f",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/agent.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/tools/agent.ts`](../src/tools/agent.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b1b81d1b",
+      "dossier_scope": "src/core/policy",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/policy/default-policy.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/core/policy/default-policy.ts`](../src/core/policy/default-policy.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-0bcba5df",
+      "dossier_scope": "src/core/policy",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/policy/profiles.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/core/policy/profiles.ts`](../src/core/policy/profiles.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-bf6280a7",
+      "dossier_scope": "src/core/policy",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/policy/automation-policy.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`src/core/policy/automation-policy.ts`](../src/core/policy/automation-policy.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-a87c3cfc",
+      "dossier_scope": "src/core/policy",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/policy/redact.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/core/policy/redact.ts`](../src/core/policy/redact.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-733961da",
+      "dossier_scope": "src/core/policy",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/policy/audit-log.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/core/policy/audit-log.ts`](../src/core/policy/audit-log.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b91f640c",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/events.ts",
+          "src/api/server.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/api/events.ts`](../src/api/events.ts) and [`src/api/server.ts`](../src/api/server.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-c922d3a5",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/projects.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`src/tools/projects.ts`](../src/tools/projects.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-d75e8214",
+      "dossier_scope": "web/e2e",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/e2e/codex-browser.spec.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`web/e2e/codex-browser.spec.ts`](../web/e2e/codex-browser.spec.ts)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-675d65e4",
+      "dossier_scope": "scripts/installers",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "scripts/installers/codex.js"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`scripts/installers/codex.js`](../scripts/installers/codex.js)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-072c73de",
+      "dossier_scope": "docs",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "docs/CODEX_PROMPT_COOKBOOK.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`docs/CODEX_PROMPT_COOKBOOK.md`](CODEX_PROMPT_COOKBOOK.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-160c54ad",
+      "dossier_scope": "docs",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "docs/CODEX_PLUGIN_RELEASE.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[NEW] [`docs/CODEX_PLUGIN_RELEASE.md`](CODEX_PLUGIN_RELEASE.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-96522a05",
+      "dossier_scope": "docs",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "docs/MCPServerCommandReference.md"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`docs/MCPServerCommandReference.md`](MCPServerCommandReference.md)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-76d301f2",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".github/workflows/ci.yml"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b2e50dc8",
+      "dossier_scope": "root",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".github/workflows/hardware-e2e.yml"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "[MODIFY] [`.github/workflows/hardware-e2e.yml`](../.github/workflows/hardware-e2e.yml)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-69d12b02",
+      "dossier_scope": "plugins/platformio-mcp",
+      "timestamp": "2026-10-03T03:35:37Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/codex-plugin-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "321d2f7d13e4688583bcfb0ab9ffa19cfade60fe",
+        "source_doc_path": "docs/codex-plugin-implementation-plan.md",
+        "text": "Scaffold `plugins/platformio-mcp` and the repo marketplace with the canonical plugin creator tooling."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-74edce4d",
+      "dossier_scope": "docs/reviews",
+      "timestamp": "2026-09-25T19:26:58Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "docs/reviews/platformio-parity-baseline.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/platformio-parity-implementation-plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "43b385c76167b601e30757da92e233fedff14a99",
+        "source_doc_path": "docs/platformio-parity-implementation-plan.md",
+        "text": "Review performed on 2026-09-19. Product upstream SHA: `40e12ccb8e85fcaf33b46c50b6d832665728e773`. Reference SHA: `a7b31021982f20b5406eaf80732899f8e75bd464`. The [checked-in source inventory](reviews/platformio-parity-baseline.json) records 40 tool names, proposed canonical actions, parameter declarations and source hashes extracted without executing reference code. The earlier 29-tool README is..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-feb50554",
+      "dossier_scope": "root",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "package.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`package.json`** - Project metadata, dependencies, scripts, and MCP server configuration"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-7ae753c9",
+      "dossier_scope": "root",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tsconfig.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`tsconfig.json`** - TypeScript compiler configuration (ES2022, NodeNext, strict mode)"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-21c626a7",
+      "dossier_scope": "src",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/index.ts`** - Main entry point, stdio transport, tool registration"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-f91ca518",
+      "dossier_scope": "src",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/types.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/types.ts`** - All TypeScript interfaces and Zod schemas"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-d5300ba0",
+      "dossier_scope": "src",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/platformio.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/platformio.ts`** - PlatformIO CLI wrapper, command execution, JSON parsing"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-f596a3ac",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/boards.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/tools/boards.ts`** - MCP tools: list_boards, get_board_info"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-fd208a65",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/devices.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/tools/devices.ts`** - MCP tool: list_devices"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-2f819be4",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/projects.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/tools/projects.ts`** - MCP tool: init_project"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-f7231fa8",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/build.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/tools/build.ts`** - MCP tools: build_project, clean_project"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-c12ac754",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/upload.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/tools/upload.ts`** - MCP tool: upload_firmware"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-2f3d64e3",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/monitor.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/tools/monitor.ts`** - MCP tool: start_monitor"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b44d7f46",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/libraries.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/tools/libraries.ts`** - MCP tools: search_libraries, install_library, list_installed_libraries"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-41375375",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/validation.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/utils/validation.ts`** - Input validation, path sanitization, injection prevention"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-04bbe381",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/errors.ts"
+        ],
+        "entry_type": "failure-signature",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`src/utils/errors.ts`** - Custom error classes and formatting"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-f988cc6e",
+      "dossier_scope": "root",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "README.md"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`README.md`** - Comprehensive documentation, usage examples, board-agnostic guide"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-52970b1f",
+      "dossier_scope": "root",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".gitignore"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`.gitignore`** - Node.js/TypeScript ignores"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-2d7be59c",
+      "dossier_scope": "root",
+      "timestamp": "2026-01-10T22:51:56Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".vscode/settings.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:implementation_plan.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "fb6311d5b6392912a4a58b2cb3e5946433408a17",
+        "source_doc_path": "implementation_plan.md",
+        "text": "**`.vscode/settings.json`** - VSCode workspace settings"
+      }
+    }
+  ],
+  "created_at": "2026-10-18T16:40:01.809045Z",
+  "batch_id": "01M57Y4VGHVX46ZAKGPN38CDA7"
+}

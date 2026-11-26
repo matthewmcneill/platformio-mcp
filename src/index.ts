@@ -896,6 +896,37 @@ const toolDefinitions: ToolDefinition[] = [
           description:
             "Required finite execution budget for an unattended write.",
         },
+        noBuild: {
+          type: "boolean",
+          description:
+            "When true, skip SCons/pio run and flash existing .pio/build/<env>/firmware.bin directly via esptool.py.",
+        },
+        appOnly: {
+          type: "boolean",
+          description:
+            "When true on direct esptool uploads, flash only the application binary (0x10000) and skip bootloader/partitions.",
+        },
+        beforeReset: {
+          type: "string",
+          enum: [
+            "default_reset",
+            "usb_reset",
+            "no_reset",
+            "no_reset_no_sync",
+            "default-reset",
+            "usb-reset",
+            "no-reset",
+            "no-reset-no-sync",
+          ],
+          description: "esptool --before reset mode.",
+        },
+        bootloopRetryTimeoutMs: {
+          type: "integer",
+          minimum: 0,
+          maximum: 60000,
+          description:
+            "Timeout in ms (0-60000) for 25ms port-appearance polling and immediate esptool retry to catch boot-looping native USB boards.",
+        },
       },
       required: ["projectDir"],
     },
@@ -2156,6 +2187,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                   sessionId: params.sessionId,
                   targetBinding: params.targetBinding,
                   maxRunDurationSeconds: params.maxRunDurationSeconds,
+                  noBuild: params.noBuild,
+                  appOnly: params.appOnly,
+                  beforeReset: params.beforeReset,
+                  bootloopRetryTimeoutMs: params.bootloopRetryTimeoutMs,
                 });
 
                 return {

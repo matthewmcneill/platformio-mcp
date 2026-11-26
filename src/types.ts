@@ -613,9 +613,8 @@ export const RunTestsParamsSchema = z.object({
     ),
 });
 
-/** Firmware upload arguments; compatible port aliases must select the same endpoint. */
-export const UploadFirmwareParamsSchema = z
-  .object({
+/** Input shape for firmware upload parameters prior to port-alias normalization. */
+export const UploadFirmwareParamsInputSchema = z.object({
     projectDir: z
       .string()
       .min(1)
@@ -663,7 +662,44 @@ export const UploadFirmwareParamsSchema = z
       .regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/u)
       .optional(),
     maxRunDurationSeconds: z.number().int().min(1).max(900).optional(),
-  })
+    noBuild: z
+      .boolean()
+      .optional()
+      .describe(
+        "When true, skip SCons/pio run and flash existing .pio/build/<env>/firmware.bin directly via esptool.py",
+      ),
+    appOnly: z
+      .boolean()
+      .optional()
+      .describe(
+        "When true on direct esptool uploads, flash only the application binary (0x10000) and skip bootloader/partitions",
+      ),
+    beforeReset: z
+      .enum([
+        "default_reset",
+        "usb_reset",
+        "no_reset",
+        "no_reset_no_sync",
+        "default-reset",
+        "usb-reset",
+        "no-reset",
+        "no-reset-no-sync",
+      ])
+      .optional()
+      .describe("esptool --before reset mode"),
+    bootloopRetryTimeoutMs: z
+      .number()
+      .int()
+      .min(0)
+      .max(60000)
+      .optional()
+      .describe(
+        "Timeout in ms (0-60000) for 25ms port-appearance polling and immediate esptool retry to catch boot-looping native USB boards",
+      ),
+  });
+
+/** Firmware upload arguments; compatible port aliases must select the same endpoint. */
+export const UploadFirmwareParamsSchema = UploadFirmwareParamsInputSchema
   .superRefine((params, context) => {
     const selectors = [params.port, params.uploadPort, params.upload_port];
     const suppliedSelectors = selectors.filter((port) => port !== undefined);

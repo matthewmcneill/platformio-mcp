@@ -47,6 +47,11 @@ export interface BuildCacheEntry {
   flashUsageBytes?: number;
   /** Tail of build log we replay on cache hits. */
   finalOutputTail?: string;
+  /** Per-environment cache entries so building one env does not evict another. */
+  byEnvironment?: Record<
+    string,
+    Omit<BuildCacheEntry, "schema" | "byEnvironment">
+  >;
 }
 
 /** Hashable file entry contributing to the project input fingerprint. */
@@ -181,11 +186,45 @@ export function writeCache(
   try {
     const file = cacheFilePath(projectDir);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const full: BuildCacheEntry = { schema: CACHE_SCHEMA, ...entry };
+    const existing = readCache(projectDir);
+    const { byEnvironment: _ignored, ...envEntry } = entry;
+    const byEnvironment: Record<
+      string,
+      Omit<BuildCacheEntry, "schema" | "byEnvironment">
+    > = {
+      ...(existing?.byEnvironment ?? {}),
+    };
+    if (existing && !existing.byEnvironment && existing.environment) {
+      const { schema: _s, byEnvironment: _b, ...prevEntry } = existing;
+      byEnvironment[existing.environment] = prevEntry;
+    }
+    byEnvironment[envEntry.environment] = envEntry;
+    const full: BuildCacheEntry = {
+      schema: CACHE_SCHEMA,
+      ...envEntry,
+      byEnvironment,
+    };
     fs.writeFileSync(file, JSON.stringify(full, null, 2));
   } catch {
     // Best effort; silent.
   }
+}
+
+/**
+ * Verifies that a candidate cache entry matches the expected hash and still
+ * has its recorded firmware artifact (if any) on disk.
+ */
+function isUsableCacheEntry(
+  candidate: BuildCacheEntry,
+  expectedHash: string,
+): boolean {
+  if (candidate.inputsHash !== expectedHash) return false;
+  if (candidate.firmwarePath && !fs.existsSync(candidate.firmwarePath)) {
+    // Firmware was deleted (e.g. by clean_project) — treat as miss so the
+    // upload tools can't pick up a stale "successful" cache.
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -200,16 +239,53 @@ export function lookupBuildCache(
   environment: string,
 ): { hit: true; entry: BuildCacheEntry; inputsHash: string } | { hit: false; inputsHash: string } {
   const inputsHash = computeProjectHash(projectDir, environment);
-  const entry = readCache(projectDir);
-  if (!entry) return { hit: false, inputsHash };
-  if (entry.environment !== environment) return { hit: false, inputsHash };
-  if (entry.inputsHash !== inputsHash) return { hit: false, inputsHash };
-  if (entry.firmwarePath && !fs.existsSync(entry.firmwarePath)) {
-    // Firmware was deleted (e.g. by clean_project) — treat as miss so the
-    // upload tools can't pick up a stale "successful" cache.
-    return { hit: false, inputsHash };
+  const rawEntry = readCache(projectDir);
+  if (!rawEntry) return { hit: false, inputsHash };
+
+  if (rawEntry.environment === environment) {
+    if (isUsableCacheEntry(rawEntry, inputsHash)) {
+      return { hit: true, entry: rawEntry, inputsHash };
+    }
+  } else if (rawEntry.byEnvironment?.[environment]) {
+    const candidate: BuildCacheEntry = {
+      schema: rawEntry.schema,
+      ...rawEntry.byEnvironment[environment],
+    };
+    if (isUsableCacheEntry(candidate, inputsHash)) {
+      return { hit: true, entry: candidate, inputsHash };
+    }
   }
-  return { hit: true, entry, inputsHash };
+
+  // When `build_project` ran without an explicit environment, it records the
+  // cache under `"default"`. Allow concrete environment lookups (such as
+  // `upload_firmware`) to reuse that hit if the environment's firmware exists.
+  if (environment !== "default") {
+    const defaultSub =
+      rawEntry.environment === "default"
+        ? rawEntry
+        : rawEntry.byEnvironment?.["default"]
+          ? { schema: rawEntry.schema, ...rawEntry.byEnvironment["default"] }
+          : undefined;
+    if (defaultSub) {
+      const defaultHash = computeProjectHash(projectDir, "default");
+      if (isUsableCacheEntry(defaultSub, defaultHash)) {
+        const envArtifact = findFirmwareArtifact(projectDir, environment);
+        if (envArtifact && fs.existsSync(envArtifact)) {
+          return {
+            hit: true,
+            entry: {
+              ...defaultSub,
+              environment,
+              firmwarePath: envArtifact,
+            },
+            inputsHash,
+          };
+        }
+      }
+    }
+  }
+
+  return { hit: false, inputsHash };
 }
 
 /**

@@ -560,6 +560,8 @@ export async function resolveWriteTarget(input: {
   environment?: string;
   port?: string;
   targetBinding?: TargetBinding;
+  bootloopRetryTimeoutMs?: number;
+  noBuild?: boolean;
 }): Promise<VerifiedWriteTarget> {
   if (input.targetBinding) {
     const environment = input.environment ?? input.targetBinding.environment;
@@ -580,6 +582,47 @@ export async function resolveWriteTarget(input: {
     environment: input.environment,
     port: input.port,
   });
+  if (
+    resolved.status === "unavailable" &&
+    input.port?.trim() &&
+    resolved.environment &&
+    (input.bootloopRetryTimeoutMs ?? 0) > 0
+  ) {
+    // A native USB board stuck in a tight (~1s) crash/reboot loop can drop off
+    // `pio device list` between polls; preserve the validated project/env/port
+    // so direct upload's 25 ms `/dev` bootloop watcher can catch it atomically.
+    const projectDir = validateProjectPath(input.projectDir);
+    const port = normalizePort(input.port.trim());
+    const createdAt = new Date().toISOString();
+    const expiresAt = new Date(
+      Date.now() + Math.max(input.bootloopRetryTimeoutMs ?? 0, 60000),
+    ).toISOString();
+    const board = resolved.board ?? "";
+    const deviceFingerprint = `bootloop-explicit:${port}`;
+    return {
+      environment: resolved.environment,
+      port,
+      portChanged: false,
+      binding: {
+        projectDir,
+        environment: resolved.environment,
+        board,
+        port,
+        deviceFingerprint,
+        createdAt,
+        expiresAt,
+        digest: createBindingDigest({
+          projectDir,
+          environment: resolved.environment,
+          board,
+          port,
+          deviceFingerprint,
+          createdAt,
+          expiresAt,
+        }),
+      },
+    };
+  }
   if (
     !resolved.success ||
     !resolved.environment ||

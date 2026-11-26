@@ -1,0 +1,787 @@
+{
+  "version": 1,
+  "ops": [
+    {
+      "type": "add",
+      "entry_id": "docseed-b7238119",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/server.ts",
+          "src/core/policy/interactive-approvals.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Trusted Operator Approval Security Boundary** ([`src/api/server.ts`](../src/api/server.ts#L498-L514), [`src/core/policy/interactive-approvals.ts`](../src/core/policy/interactive-approvals.ts)): Approving/denying hardware-mutating policy requests (`upload_firmware`, `run_tests`, `run_target`, etc.) requires local operator enrollment (`pio-agent dashboard --operator` or local CLI `pio-agent app..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-53afbff6",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/folder-picker.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Native OS Integrations**: The native OS directory chooser ([`src/api/folder-picker.ts`](../src/api/folder-picker.ts): `osascript`, PowerShell, `zenity`) and launching `pio home --port 8008` assume local desktop execution outside a sandboxed origin."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-de959592",
+      "dossier_scope": "root",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "package.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Dependency: `@modelcontextprotocol/ext-apps@^1.7.5` in [`package.json`](../package.json#L89)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-73a3d8a2",
+      "dossier_scope": "src/ui",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/ui/plugin-panel.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Server resource module: [`src/ui/plugin-panel.ts`](../src/ui/plugin-panel.ts) (`PIO_AGENT_PANEL_URI = \"ui://pio-agent/dashboard/v1.html\"`)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-e27bc4b1",
+      "dossier_scope": "src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "contract",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Server registration: [`src/index.ts`](../src/index.ts#L209-L212) (`capabilities.resources`), [`src/index.ts`](../src/index.ts#L1176-L1196) (`open_pio_agent_panel`), [`src/index.ts`](../src/index.ts#L1765-L1778) (`ListResourcesRequestSchema` / `ReadResourceRequestSchema`), [`src/index.ts`](../src/index.ts#L2445-L2453)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-e5815a9d",
+      "dossier_scope": "web/src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/src/pio-agent-panel.tsx",
+          "web/src/lib/mcp-dashboard-transport.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Frontend entry \u0026 bridge: [`web/src/pio-agent-panel.tsx`](../web/src/pio-agent-panel.tsx) and [`web/src/lib/mcp-dashboard-transport.ts`](../web/src/lib/mcp-dashboard-transport.ts)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-9de8f601",
+      "dossier_scope": "tests",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/plugin-ui-resource.test.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Protocol test: [`tests/plugin-ui-resource.test.ts`](../tests/plugin-ui-resource.test.ts)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-9db72e29",
+      "dossier_scope": "src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**5 Verified Gaps in the Existing MCP Apps Prototype** **Missing Antigravity Entrypoints**: `open_pio_agent_panel` in [`src/index.ts`](../src/index.ts#L1179-L1182) only declares `\"openai/ui\": { entrypoints: [{ type: \"thread\" }] }`. Because `com.google.antigravity/ui` (`aux_pane` / `global`) is absent, the panel never appears in Antigravity's side-pane `+` menu or left sidebar. **Broken Resource..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-6982a116",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/server.ts",
+          "web/src/app.tsx",
+          "src/api/events.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Existing Standalone Bug Discovered During Audit:** In [`src/api/server.ts`](../src/api/server.ts#L1859-L1879), `portalEvents.on(\"workspaces_updated\", ...)` is never wired to `io.emit(\"workspaces_updated\", ...)`, even though [`web/src/app.tsx`](../web/src/app.tsx#L254) listens for `workspaces_updated` and [`src/api/events.ts`](../src/api/events.ts#L226-L231) defines `emitWorkspacesUpdated`. In..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-4f88f313",
+      "dossier_scope": "web/src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/src/pio-agent-panel.tsx"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Hard 4-in-flight RPC cap**: `app.callServerTool()` allows **at most 4 concurrent calls per app** (`SKILL.md`). Naive component-level polling (the mistake in `web/src/pio-agent-panel.tsx` + `mcp-dashboard-transport.ts`) fails immediately under load."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-c9aafcfc",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/events.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Add an in-memory monotonic `revision` counter to [`src/api/events.ts`](../src/api/events.ts)** incremented on every `portalEvents` emission (recording dirty flags per domain: `commands`, `hardware`, `spoolers`, `locks`, `safety`, `workspaces`, `activity`)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-a7ab54ff",
+      "dossier_scope": "src/core/serial",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/serial/session-buffer.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Otherwise, returns only changed slices (`commands`, `hardware`, `spoolers`, `locks`, `safetyDirty`, `workspaces`, plus bounded `buildLogDelta` from `logByteOffset` and `serialLogDeltas` via [`SerialSessionBuffer`](../src/core/serial/session-buffer.ts#L34-L63)'s existing monotonic line `cursor` and built-in secret redaction)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-39b92d45",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/server.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "In [`src/api/server.ts`](../src/api/server.ts#L498-L514), `POST /api/safety/approvals/:id/approve` and `/deny` require `requireApprovalAuthority`:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5e85cfa5",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/server.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "An `operator: true` `HttpOnly; SameSite=Strict` session cookie minted **exclusively** via [`getOperatorDashboardStatus`](../src/api/server.ts#L387-L389) (called only by local CLI `pio-agent dashboard --operator`), combined with exact `Origin` matching and `X-Pio-Dashboard-Approval: 1`; **OR**"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-f450a182",
+      "dossier_scope": "src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/cli.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Direct local CLI execution (`pio-agent approve \u003cid\u003e` / `pio-agent deny \u003cid\u003e` in [`src/cli.ts`](../src/cli.ts#L191-L192))."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-37d0fe1e",
+      "dossier_scope": "src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts",
+          "src/mcp/tool-registry.ts",
+          "src/core/action-catalog.ts",
+          "src/core/action-dispatcher.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Conversely, every MCP `tools/call` in [`src/index.ts`](../src/index.ts#L1848-L1853) executes with `actor: \"agent\"`, and [`src/mcp/tool-registry.ts`](../src/mcp/tool-registry.ts#L68-L98) requires every registered tool to exist in [`MCP_ACTIONS`](../src/core/action-catalog.ts) and pass [`dispatchAuthorizedAction`](../src/core/action-dispatcher.ts)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-e4039e94",
+      "dossier_scope": "web",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/index.html",
+          "web/src/index.css",
+          "web"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Existing Strengths in `web/`**: Neither [`web/index.html`](../web/index.html) nor [`web/src/index.css`](../web/src/index.css) imports Google Fonts or external CDNs — meaning zero CSP violations from external stylesheets or fonts."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-462c07b8",
+      "dossier_scope": "web/public",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/public/pio_agent.png",
+          "web/src/components/workspace-cockpit.tsx",
+          "web/src/components/ide-workspace.tsx"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "[`web/public/pio_agent.png`](../web/public/pio_agent.png) is **`1.8 MB`** raw (`~2.4 MB` base64), which appears twice in [`workspace-cockpit.tsx`](../web/src/components/workspace-cockpit.tsx#L116) and [`ide-workspace.tsx`](../web/src/components/ide-workspace.tsx#L76) and `app.tsx`. **Action:** Replace with an inline SVG icon (`\u003c10 KB`) or [`pio_mcp_220x220.png`](../web/public/pio_mcp_220x220.pn..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-962d87b5",
+      "dossier_scope": "web/src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/src/app.tsx"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**`BrowserDashboardTransport`**: Uses existing `fetch` + `dashboardActionFetch` + `Socket.IO` events (`web/src/app.tsx` logic). `supportsApprovals = true`, `supportsFolderPicker = true`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-22ed21a4",
+      "dossier_scope": "src/core/analysis",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/analysis/firmware-analysis.ts",
+          "src/tools/coredump.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Tools**: `decode_backtrace`, `coredump` (backed by [`src/core/analysis/firmware-analysis.ts`](../src/core/analysis/firmware-analysis.ts) and [`src/tools/coredump.ts`](../src/tools/coredump.ts))."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-a8fdeb0f",
+      "dossier_scope": "src/core/analysis",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/analysis/firmware-analysis.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Tools**: `size_report` (and optionally `build_project` memory summary), backed by `reportFirmwareSize` ([`src/core/analysis/firmware-analysis.ts`](../src/core/analysis/firmware-analysis.ts#L156)) and `size-parser.ts`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-9f9bec78",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/esp-partition-report.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Tools**: `partition_table`, backed by [`src/core/esp-partition-report.ts`](../src/core/esp-partition-report.ts)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-9554f629",
+      "dossier_scope": "src/boards",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/boards/esp32-profile.ts",
+          "src/tools/agent.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Tools**: `agent_safe_pin_audit`, `agent_generate_board_report`, backed by [`src/boards/esp32-profile.ts`](../src/boards/esp32-profile.ts) and [`src/tools/agent.ts`](../src/tools/agent.ts)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5a282c50",
+      "dossier_scope": "src/core/power",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/power/power-analysis.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Tools**: `power_profile` (PPK2 meter \u0026 serial power capture), backed by `analyzePowerObservations` ([`src/core/power/power-analysis.ts`](../src/core/power/power-analysis.ts))."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-db0e7dce",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/memory-report.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Tools**: `memory_watch`, backed by `analyzeMemoryTelemetry` ([`src/core/memory-report.ts`](../src/core/memory-report.ts))."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-e0acf2b3",
+      "dossier_scope": "src/core/serial",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/serial/session-buffer.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**UI**: Dedicated side-pane terminal workbench backed by [`SerialSessionBuffer`](../src/core/serial/session-buffer.ts):"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b509e53c",
+      "dossier_scope": "src/utils",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/utils/build-cache.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Build cache hit/miss badge ([`build-cache.ts`](../src/utils/build-cache.ts)), policy decision badge, OTA host/port details, runtime regex assertion checklist (`expect` matched / `failOn` absent), and unit test pass/fail breakdown."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-d5288288",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/server.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**UI**: Fulfils the `TODO(Option B): UI Board Selector flow` noted at [`src/api/server.ts`](../src/api/server.ts#L1277-L1280) — searchable table over PlatformIO's 1000+ boards (filterable by MCU, platform, framework, connectivity) + dependency tree \u0026 outdated package badge viewer (`pkg_outdated`)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-69ba6bf9",
+      "dossier_scope": "src/ui",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/ui/plugin-panel.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Fix [`src/ui/plugin-panel.ts`](../src/ui/plugin-panel.ts)**:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-885e041e",
+      "dossier_scope": "src/api",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/api/server.ts",
+          "build/ui/plugin-panel.js"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Reuse `resolveDashboardWebRoot()` from [`src/api/server.ts`](../src/api/server.ts#L108-L116) (fixing the `..` vs `../..` depth bug when running from `build/ui/plugin-panel.js`)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-b898c24a",
+      "dossier_scope": "plugins/platformio-mcp/runtime",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/vite.config.ts",
+          "build/index.js",
+          "web/dist",
+          "plugins/platformio-mcp/runtime/web"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Update `web/vite.config.ts` (or add a post-build `esbuild` single-file HTML step inside `npm run build:ui`) so **both** `build/index.js` (`web/dist/`) and the Codex runtime (`plugins/platformio-mcp/runtime/web/`) ship all compiled MCP App HTML files automatically."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-6cff9707",
+      "dossier_scope": "scripts",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "scripts/build-codex-plugin.mjs",
+          "scripts/validate-codex-plugin.mjs"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Update [`scripts/build-codex-plugin.mjs`](../scripts/build-codex-plugin.mjs) and [`scripts/validate-codex-plugin.mjs`](../scripts/validate-codex-plugin.mjs) to include all new `ui://` HTML artifacts in `inventory.json` and check `\u003c 10 MiB` size bounds."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-cebe2fa8",
+      "dossier_scope": "src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/index.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "**Register Dual-Host Tool Metadata in [`src/index.ts`](../src/index.ts#L1176-L1196)**:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-e9225d59",
+      "dossier_scope": "web/src/components",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/src/components/ide-workspace.tsx"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Replace `dangerouslySetInnerHTML={{ __html: log.logLine || '' }}` in [`web/src/components/ide-workspace.tsx`](../web/src/components/ide-workspace.tsx#L231) with React text nodes / safe structured ANSI-to-span parsing before bundling into MCP Apps."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-a957143d",
+      "dossier_scope": "plugins/platformio-mcp/skills",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/platformio-mcp/skills/platformio-dashboard/SKILL.md"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Update [`plugins/platformio-mcp/skills/platformio-dashboard/SKILL.md`](../plugins/platformio-mcp/skills/platformio-dashboard/SKILL.md) to prefer `open_pio_agent_panel` when the host supports MCP Apps (`aux_pane` / `global`), falling back to `get_dashboard_url` for non-UI hosts and `--operator` approval enrollment."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5b65e8f4",
+      "dossier_scope": "plugins/platformio-mcp",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "tests/plugin-ui-resource.test.ts",
+          "build/index.js",
+          "plugins/platformio-mcp/scripts/launch-platformio-mcp.mjs"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Extend [`tests/plugin-ui-resource.test.ts`](../tests/plugin-ui-resource.test.ts) to test **both** `build/index.js` and `plugins/platformio-mcp/scripts/launch-platformio-mcp.mjs`: verify every `ui://` resource loads without `PIO_MCP_WEB_DIST`, has MIME `text/html;profile=mcp-app`, is `\u003c10 MiB`, and declares `com.google.antigravity/ui` + `[\"app\"]` visibilities properly."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-28150c66",
+      "dossier_scope": "src/ui",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/ui/plugin-panel.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Fix [`src/ui/plugin-panel.ts`](../src/ui/plugin-panel.ts#L23) path resolution and build `pio-agent-panel` during `npm run build:ui`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-fe2d2877",
+      "dossier_scope": "web/src",
+      "timestamp": "2026-11-26T10:02:43.900633Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "web/src"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/mcp-apps-investigation.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "e4cc73c2f848c73d7b021ad951fc14dde5e09bbb",
+        "source_doc_path": "docs/mcp-apps-investigation.md",
+        "text": "Introduce `DashboardTransport` DI across [`web/src/`](../web/src/) and fix `ide-workspace.tsx:231` (`dangerouslySetInnerHTML`)."
+      }
+    }
+  ],
+  "created_at": "2026-11-26T10:02:44.205905Z",
+  "batch_id": "01M8BMXDKD71XC9FGBTR7WSVGE"
+}

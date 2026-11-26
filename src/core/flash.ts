@@ -8,6 +8,7 @@
 import { uploadFirmware } from "../tools/upload.js";
 import type { UploadResult } from "../types.js";
 import { hardwareLockManager } from "../utils/lock-manager.js";
+import type { EspBeforeResetMode } from "./esp-direct-upload.js";
 import { loadEffectivePolicyState } from "./policy/load-policy.js";
 import {
   normalizePort,
@@ -25,6 +26,10 @@ export type UploadFirmwareCoreInput = {
   sessionId?: string;
   targetBinding?: TargetBinding;
   maxRunDurationSeconds?: number;
+  noBuild?: boolean;
+  appOnly?: boolean;
+  beforeReset?: EspBeforeResetMode;
+  bootloopRetryTimeoutMs?: number;
 };
 
 /**
@@ -54,16 +59,38 @@ export async function uploadFirmwareCore(
     target = await resolveWriteTarget(input);
   }
 
+  const hasDirectOptions =
+    input.noBuild !== undefined ||
+    input.appOnly !== undefined ||
+    input.beforeReset !== undefined ||
+    input.bootloopRetryTimeoutMs !== undefined;
+
   const executeTask = () =>
-    uploadFirmware(
-      input.projectDir,
-      target.port,
-      target.environment,
-      input.verbose,
-      input.background,
-      input.startMonitorAfter,
-      input.maxRunDurationSeconds,
-    );
+    hasDirectOptions
+      ? uploadFirmware(
+          input.projectDir,
+          target.port,
+          target.environment,
+          input.verbose,
+          input.background,
+          input.startMonitorAfter,
+          input.maxRunDurationSeconds,
+          {
+            noBuild: input.noBuild,
+            appOnly: input.appOnly,
+            beforeReset: input.beforeReset,
+            bootloopRetryTimeoutMs: input.bootloopRetryTimeoutMs,
+          },
+        )
+      : uploadFirmware(
+          input.projectDir,
+          target.port,
+          target.environment,
+          input.verbose,
+          input.background,
+          input.startMonitorAfter,
+          input.maxRunDurationSeconds,
+        );
 
   if (input.sessionId) {
     hardwareLockManager.requireLock(input.sessionId);

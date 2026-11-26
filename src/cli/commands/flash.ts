@@ -2,7 +2,12 @@ import { UploadFirmwareParamsSchema } from "../../types.js";
 import { uploadFirmwareCore } from "../../core/flash.js";
 import { uploadFilesystem } from "../../tools/upload.js";
 import { PlatformIOError } from "../../utils/errors.js";
-import { asString, asBoolean, normalizePortOption } from "../args.js";
+import {
+  asString,
+  asBoolean,
+  normalizePortOption,
+  parseNumberOption,
+} from "../args.js";
 import type { CommandHandler } from "./types.js";
 
 export const flash: CommandHandler = async (ctx) => {
@@ -13,6 +18,13 @@ export const flash: CommandHandler = async (ctx) => {
     verbose: asBoolean(ctx.options.verbose),
     background: asBoolean(ctx.options.background),
     start_monitor: asBoolean(ctx.options["start-monitor"]),
+    noBuild: asBoolean(ctx.options["no-build"]),
+    appOnly: asBoolean(ctx.options["app-only"]),
+    beforeReset: asString(ctx.options["before-reset"]),
+    bootloopRetryTimeoutMs: parseNumberOption(
+      ctx.options["bootloop-retry-timeout-ms"],
+      "bootloop-retry-timeout-ms",
+    ),
   });
   return uploadFirmwareCore({
     projectDir: params.projectDir,
@@ -21,6 +33,10 @@ export const flash: CommandHandler = async (ctx) => {
     verbose: params.verbose,
     background: params.background,
     startMonitorAfter: asBoolean(ctx.options["start-monitor"]),
+    noBuild: params.noBuild,
+    appOnly: params.appOnly,
+    beforeReset: params.beforeReset,
+    bootloopRetryTimeoutMs: params.bootloopRetryTimeoutMs,
   });
 };
 

@@ -147,7 +147,7 @@ COMMANDS:
   clean --project-dir <dir> [--environment <env>] [--full] [--background]
   check --project-dir <dir> [--environment <env>] [--severity <low|medium|high>] [--pattern <glob>] [--tool <name>] [--skip-packages] [--structured-report] [--background]
   test --project-dir <dir> [--environment <env>] [--filter <glob>] [--ignore <glob>] [--compile-only] [--without-uploading] [--without-building] [--upload-port <port>] [--verbose] [--structured-report] [--background]
-  flash --project-dir <dir> [--port <port|auto>] [--environment <env>] [--background] [--start-monitor]
+  flash --project-dir <dir> [--port <port|auto>] [--environment <env>] [--background] [--start-monitor] [--no-build] [--app-only] [--before-reset <mode>] [--bootloop-retry-timeout-ms <ms>]
   upload-fs --project-dir <dir> [--port <port>] [--environment <env>] [--verbose] [--background] [--start-monitor]
   monitor [--project-dir <dir>] [--port <port|auto>] [--environment <env>] [--timeout <seconds>] [--expect <text>] [--background]
   target-resolve --project-dir <dir> [--environment <env>] [--port <port>] [--binding-ttl <seconds>]
