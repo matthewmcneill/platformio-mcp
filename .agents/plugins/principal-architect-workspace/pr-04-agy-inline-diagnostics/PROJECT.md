@@ -42,7 +42,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 51684f67cece57ef9d98a4c92015a0f0288ad92f
+  commit_sha: 5021a9e67383aebe2a203da4bfcecd397ed0fc6a
 - id: WO-04.2
   slug: wo2-telemetry-view
   title: Power (PPK2/serial) and Heap/Stack Telemetry SVG views with interactive client
@@ -50,7 +50,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 1
-  commit_sha: 5021a9e67383aebe2a203da4bfcecd397ed0fc6a
+  commit_sha: 83d304a2809138655c9af972247d6e3234572fd9
 - id: WO-04.3
   slug: wo3-pipeline-devices-views
   title: Build/Flash/HIL/Test Pipeline stepper and Connected Devices/Port Diagnosis
@@ -58,7 +58,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 83d304a2809138655c9af972247d6e3234572fd9
+  commit_sha: 71a59307e4bd3ba44b8dd0f77cc4a854c463fa46
 - id: WO-04.4
   slug: wo4-bind-inline-uris
   title: Bind UI_URIS.diagnostics and widget discriminators across build, test, flash,
@@ -66,7 +66,7 @@ work_orders:
   complexity: mechanical
   status: COMPLETED
   attempts: 1
-  commit_sha: eaa00898ed3bc6a9e11fd72f692a27aac72e62b9
+  commit_sha: a087906de5309a7d169f62e0730ee7dab417c7f7
 - id: WO-04.5
   slug: wo5-bind-inline-uris-exec
   title: Implement UI_URIS.diagnostics bindings, widget discriminators, and Node protocol
@@ -74,7 +74,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: ab9d17ea7b77e38b04de276c5c3fffe77f8d8ae0
+  commit_sha: 170ececebf972b2ede693ad9f70b539ce9e5ec24
 ---
 
 # PR-04 — Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline, devices)
