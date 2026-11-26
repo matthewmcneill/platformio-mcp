@@ -427,7 +427,11 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
     await harness.agySerial.stopAllSessions();
   });
 
-  it("rejects symlink escape for serial spool log directory", async () => {
+  it("rejects symlink escape for serial spool log directory without leaking sessions and stops on post-start spool failure", async () => {
+    const startWithDiscoverySpy = vi.spyOn(
+      harness.service,
+      "startWithDiscovery",
+    );
     const outsideDir = path.join(tempRoot, "outside");
     fs.mkdirSync(outsideDir, { recursive: true });
     const symlinkProject = path.join(tempRoot, "symlink-proj");
@@ -446,6 +450,29 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
         baudRate: 115200,
       }),
     ).rejects.toMatchObject({ code: "INVALID_LOG_PATH" });
+
+    expect(startWithDiscoverySpy).not.toHaveBeenCalled();
+    expect(await harness.agySerial.listSessions()).toEqual([]);
+
+    // Also verify post-start failure cleans up the opened session and port lease.
+    const stopSpy = vi.spyOn(harness.service.sessions, "stop");
+    vi.spyOn(harness.agySerial, "syncSpoolLog").mockRejectedValueOnce(
+      new Error("spool sync failed"),
+    );
+    await expect(
+      harness.agySerial.startSession({
+        projectDir,
+        path: "/dev/cu.usbmodem101",
+        baudRate: 115200,
+      }),
+    ).rejects.toThrow("spool sync failed");
+
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+    expect(harness.latestHandle()?.isOpen).toBe(false);
+    const remaining = await harness.agySerial.listSessions();
+    expect(remaining.filter((session) => session.state === "open")).toEqual(
+      [],
+    );
   });
 
   it("exercises pio_serial_monitor ({}, start, read, capture, health, stop) and pio_serial_write with secret redaction", async () => {
@@ -454,7 +481,10 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       serialFilters: { "/dev/cu.usbmodem101": "ERROR|READY" },
     });
 
-    // 1. Default {} -> status action with aux_pane UI metadata.
+    // 1. Default {} -> status action with aux_pane UI metadata and zero command/revision mutation.
+    const revBeforeEmptyStatus = ctx.tracker.getRevision();
+    const historyBeforeEmptyStatus = getCommandHistory(projectDir);
+    const globalHistoryBeforeEmptyStatus = getCommandHistory();
     const statusRes = await client.callTool({
       name: "pio_serial_monitor",
       arguments: {},
@@ -464,12 +494,18 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       widget: "serial",
       action: "status",
       projectDir,
+      activeSession: null,
       prefs: {
         serialFilters: { "/dev/cu.usbmodem101": "ERROR|READY" },
       },
     });
+    expect(ctx.tracker.getRevision()).toBe(revBeforeEmptyStatus);
+    expect(getCommandHistory(projectDir)).toEqual(historyBeforeEmptyStatus);
+    expect(getCommandHistory()).toEqual(globalHistoryBeforeEmptyStatus);
 
-    // 2. Start session.
+    // 2. Start session -> records command history and bumps revision.
+    const revBeforeStart = ctx.tracker.getRevision();
+    const historyBeforeStart = getCommandHistory(projectDir);
     const startRes = await client.callTool({
       name: "pio_serial_monitor",
       arguments: { action: "start", projectDir, baudRate: 115200 },
@@ -486,12 +522,46 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
     expect(startSc.action).toBe("start");
     expect(startSc.port).toBe("/dev/cu.usbmodem101");
     expect(fs.existsSync(startSc.spoolLogPath)).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeStart);
+    expect(getCommandHistory(projectDir).length).toBeGreaterThan(
+      historyBeforeStart.length,
+    );
 
-    // Emit device boot output.
+    // 2b. Status while session is active -> activeSession is cloned (not "[Circular]") and does not mutate history or revision.
+    const revBeforeActiveStatus = ctx.tracker.getRevision();
+    const historyBeforeActiveStatus = getCommandHistory(projectDir);
+    const activeStatusRes = await client.callTool({
+      name: "pio_serial_monitor",
+      arguments: { action: "status", projectDir },
+    });
+    expect(activeStatusRes.isError).toBeUndefined();
+    const activeStatusSc = activeStatusRes.structuredContent as {
+      sessions: Array<Record<string, unknown>>;
+      activeSession: unknown;
+      sessionId: string | null;
+    };
+    expect(activeStatusSc.sessions).toHaveLength(1);
+    expect(activeStatusSc.activeSession).not.toBe("[Circular]");
+    expect(typeof activeStatusSc.activeSession).toBe("object");
+    expect(activeStatusSc.activeSession).not.toBeNull();
+    expect(activeStatusSc.activeSession).toEqual(activeStatusSc.sessions[0]);
+    expect(
+      (activeStatusSc.activeSession as { sessionId: string }).sessionId,
+    ).toBe(startSc.sessionId);
+    expect(activeStatusSc.sessionId).toBe(startSc.sessionId);
+    expect(ctx.tracker.getRevision()).toBe(revBeforeActiveStatus);
+    expect(getCommandHistory(projectDir)).toEqual(historyBeforeActiveStatus);
+
+    // Emit device boot output and flush spool tee before verifying read invariance.
     const handle = harness.latestHandle()!;
     handle.emitIncoming("ESP-ROM:esp32s3\nWIFI_READY\n");
+    await harness.agySerial.syncSpoolLog(startSc.sessionId);
 
-    // 3. Incremental read.
+    // 3. Incremental read -> does not mutate command_history.json or bump revision.
+    const revBeforeRead = ctx.tracker.getRevision();
+    const historyBeforeRead = getCommandHistory(projectDir);
+    const globalHistoryBeforeRead = getCommandHistory();
     const readRes = await client.callTool({
       name: "pio_serial_monitor",
       arguments: {
@@ -513,8 +583,13 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       state: "open",
       spoolLogPath: startSc.spoolLogPath,
     });
+    expect(ctx.tracker.getRevision()).toBe(revBeforeRead);
+    expect(getCommandHistory(projectDir)).toEqual(historyBeforeRead);
+    expect(getCommandHistory()).toEqual(globalHistoryBeforeRead);
 
-    // 4. Write over UART with embedded secret -> redacts in command_history.json.
+    // 4. Write over UART with embedded secret -> redacts in command_history.json and bumps revision.
+    const revBeforeWrite = ctx.tracker.getRevision();
+    const historyBeforeWrite = getCommandHistory(projectDir);
     const writeRes = await client.callTool({
       name: "pio_serial_write",
       arguments: {
@@ -533,6 +608,9 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
     ).toBe("set_token GITHUB_TOKEN=ghp_supersecret999\n");
 
     const history = getCommandHistory(projectDir);
+    expect(history.length).toBeGreaterThan(historyBeforeWrite.length);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeWrite);
     const writeHistory = history.find(
       (item) => item.mcpToolName === "pio_serial_write",
     );
@@ -564,7 +642,9 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       },
     });
 
-    // 6. Stop session.
+    // 6. Stop session -> records command history and bumps revision.
+    const revBeforeStop = ctx.tracker.getRevision();
+    const globalHistoryBeforeStop = getCommandHistory();
     const stopRes = await client.callTool({
       name: "pio_serial_monitor",
       arguments: { action: "stop", sessionId: startSc.sessionId },
@@ -577,6 +657,11 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       state: "stopped",
       cleanupPending: false,
     });
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeStop);
+    expect(getCommandHistory().length).toBeGreaterThan(
+      globalHistoryBeforeStop.length,
+    );
 
     // 7. One-shot capture after session closed.
     harness.queueOpenData("BOOT_LINE_1\nREADY_MARKER\n");

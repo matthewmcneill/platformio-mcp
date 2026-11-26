@@ -116,7 +116,7 @@ async function resolveOptionalProjectDir(
     return assertNonRootProjectDir(explicitProjectDir);
   }
   const fromPrefs = deps.prefsStore.get().activeWorkspace;
-  if (fromPrefs) {
+  if (fromPrefs?.trim()) {
     return assertNonRootProjectDir(fromPrefs);
   }
   const fromTracker = deps.tracker.getLastWorkspaceDir();
@@ -362,23 +362,29 @@ export function registerSerialTools(
               sessions,
               args?.sessionId,
             );
+            const clonedSessions = sessions.map((session) =>
+              structuredClone(session),
+            );
+            const clonedActiveSession = activeSession
+              ? structuredClone(activeSession)
+              : null;
 
             return buildAgyToolResult({
               widget: "serial",
-              text: `Serial monitor status: ${sessions.length} session(s), ${devices.length} device(s), lock=${lockState.isLocked ? "locked" : "unlocked"}.`,
+              text: `Serial monitor status: ${clonedSessions.length} session(s), ${devices.length} device(s), lock=${lockState.isLocked ? "locked" : "unlocked"}.`,
               structuredContent: {
                 widget: "serial",
                 action: "status",
                 projectDir: resolvedDir ?? null,
-                sessions,
-                activeSession: activeSession ?? null,
-                sessionId: activeSession?.sessionId ?? null,
-                spoolLogPath: activeSession?.spoolLogPath ?? null,
-                devices,
-                spoolers,
-                lockState,
+                sessions: clonedSessions,
+                activeSession: clonedActiveSession,
+                sessionId: clonedActiveSession?.sessionId ?? null,
+                spoolLogPath: clonedActiveSession?.spoolLogPath ?? null,
+                devices: devices.map((device) => structuredClone(device)),
+                spoolers: structuredClone(spoolers),
+                lockState: structuredClone(lockState),
                 prefs: {
-                  serialFilters: prefs.serialFilters ?? {},
+                  serialFilters: structuredClone(prefs.serialFilters ?? {}),
                 },
               },
             });
@@ -414,7 +420,7 @@ export function registerSerialTools(
                 baudRate: session.baudRate,
                 state: session.state,
                 spoolLogPath: session.spoolLogPath ?? null,
-                session,
+                session: structuredClone(session),
               },
             });
           }
@@ -487,7 +493,7 @@ export function registerSerialTools(
                 cleanupPending: stopped.cleanupPending,
                 cleanupError: stopped.cleanupError ?? null,
                 spoolLogPath: stopped.spoolLogPath ?? null,
-                session: stopped,
+                session: structuredClone(stopped),
               },
             });
           }
@@ -656,11 +662,14 @@ export function registerSerialTools(
               widget: "serial",
               action: "health",
               projectDir,
-              ...healthReport,
+              ...structuredClone(healthReport),
             },
           });
         },
         {
+          ...(action === "status" || action === "read"
+            ? { recordCommand: false, emitActivity: false }
+            : {}),
           argsSummary: {
             action,
             ...(explicitDir ? { projectDir: explicitDir } : {}),

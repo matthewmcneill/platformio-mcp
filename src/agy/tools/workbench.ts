@@ -137,9 +137,12 @@ export function registerWorkbenchTool(
             workspaces = [];
           }
 
+          const savedWorkspace = prefs.activeWorkspace?.trim()
+            ? prefs.activeWorkspace
+            : undefined;
           const activeProjectDir =
             ctx.projectDir ??
-            prefs.activeWorkspace ??
+            savedWorkspace ??
             deps.tracker.getLastWorkspaceDir() ??
             workspaces[0];
 

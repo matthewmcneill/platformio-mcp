@@ -156,19 +156,7 @@ function assertNoSymlinkEscape(
   return current;
 }
 
-function resolveSafeSpoolLogPath(projectDir: string, sessionId: string): string {
-  if (
-    !/^[a-zA-Z0-9._-]+$/.test(sessionId) ||
-    sessionId === "." ||
-    sessionId === ".."
-  ) {
-    throw new PlatformIOError(
-      "Invalid serial session ID for spool log filename.",
-      "INVALID_LOG_PATH",
-      { sessionId },
-    );
-  }
-
+function resolveSafeSpoolLogDir(projectDir: string): string {
   const canonicalProjectDir = fs.realpathSync(validateNonRootDirectory(projectDir));
   const targetDir = assertNoSymlinkEscape(canonicalProjectDir, [
     WORKSPACE_METADATA_DIR,
@@ -185,6 +173,23 @@ function resolveSafeSpoolLogPath(projectDir: string, sessionId: string): string 
       { serialLogDir: realSerialDir, projectDir: canonicalProjectDir },
     );
   }
+  return realSerialDir;
+}
+
+function resolveSafeSpoolLogPath(projectDir: string, sessionId: string): string {
+  if (
+    !/^[a-zA-Z0-9._-]+$/.test(sessionId) ||
+    sessionId === "." ||
+    sessionId === ".."
+  ) {
+    throw new PlatformIOError(
+      "Invalid serial session ID for spool log filename.",
+      "INVALID_LOG_PATH",
+      { sessionId },
+    );
+  }
+
+  const realSerialDir = resolveSafeSpoolLogDir(projectDir);
 
   const spoolLogPath = path.join(realSerialDir, `${sessionId}.log`);
   if (fs.existsSync(spoolLogPath)) {
@@ -291,6 +296,8 @@ export class AgySerialService {
     request: AgySerialStartRequest,
   ): Promise<AgySerialSessionInfo> {
     const validatedDir = validateNonRootDirectory(request.projectDir);
+    resolveSafeSpoolLogDir(validatedDir);
+
     const info = await this.runAsAgent(() =>
       this.service.startWithDiscovery(this.owner, {
         ...request,
@@ -298,40 +305,52 @@ export class AgySerialService {
       }),
     );
 
-    const spoolLogPath = resolveSafeSpoolLogPath(
-      info.projectDir || validatedDir,
-      info.sessionId,
-    );
+    try {
+      const spoolLogPath = resolveSafeSpoolLogPath(
+        info.projectDir || validatedDir,
+        info.sessionId,
+      );
 
-    const existing = this.trackedSessions.get(info.sessionId);
-    if (existing) {
-      this.clearSessionTimer(existing);
+      const existing = this.trackedSessions.get(info.sessionId);
+      if (existing) {
+        this.clearSessionTimer(existing);
+      }
+
+      const tracked: TrackedSessionState = {
+        sessionId: info.sessionId,
+        projectDir: info.projectDir || validatedDir,
+        port: info.path,
+        spoolLogPath,
+        teeCursor: 0,
+        partialFlushed: false,
+        syncInFlight: Promise.resolve(),
+      };
+
+      if (info.state === "open") {
+        tracked.timer = setInterval(() => {
+          void this.syncSpoolLog(info.sessionId);
+        }, this.spoolIntervalMs);
+        tracked.timer.unref?.();
+      }
+
+      this.trackedSessions.set(info.sessionId, tracked);
+      await this.syncSpoolLog(info.sessionId);
+
+      return {
+        ...info,
+        spoolLogPath,
+      };
+    } catch (error) {
+      const trackedEntry = this.trackedSessions.get(info.sessionId);
+      if (trackedEntry) {
+        this.clearSessionTimer(trackedEntry);
+        this.trackedSessions.delete(info.sessionId);
+      }
+      await this.runAsAgent(() =>
+        this.service.sessions.stop(this.owner, info.sessionId),
+      ).catch(() => {});
+      throw error;
     }
-
-    const tracked: TrackedSessionState = {
-      sessionId: info.sessionId,
-      projectDir: info.projectDir || validatedDir,
-      port: info.path,
-      spoolLogPath,
-      teeCursor: 0,
-      partialFlushed: false,
-      syncInFlight: Promise.resolve(),
-    };
-
-    if (info.state === "open") {
-      tracked.timer = setInterval(() => {
-        void this.syncSpoolLog(info.sessionId);
-      }, this.spoolIntervalMs);
-      tracked.timer.unref?.();
-    }
-
-    this.trackedSessions.set(info.sessionId, tracked);
-    await this.syncSpoolLog(info.sessionId);
-
-    return {
-      ...info,
-      spoolLogPath,
-    };
   }
 
   /**

@@ -433,6 +433,37 @@ describe("Antigravity 22 model-facing tools", () => {
     expect(sc.taskId).toBeNull();
   });
 
+  it("falls back cleanly in pio_workbench({}) when prefs.activeWorkspace is an empty string", async () => {
+    const trackerWorkspace = path.join(tempRoot, "tracker-ws");
+    fs.mkdirSync(trackerWorkspace, { recursive: true });
+    ctx.prefsStore.save({ activeWorkspace: "", autoTrack: true });
+
+    // 1. Falls back to workspaces[0] when tracker.getLastWorkspaceDir() is undefined.
+    const fallbackToRegistry = await client.callTool({
+      name: "pio_workbench",
+      arguments: {},
+    });
+    expect(fallbackToRegistry.isError).toBeUndefined();
+    expect(fallbackToRegistry.structuredContent).toMatchObject({
+      widget: "cockpit",
+      activeProjectDir: projectDir,
+    });
+
+    // 2. Prefers tracker.getLastWorkspaceDir() over workspaces[0] when present.
+    vi.spyOn(ctx.tracker, "getLastWorkspaceDir").mockReturnValue(
+      trackerWorkspace,
+    );
+    const fallbackToTracker = await client.callTool({
+      name: "pio_workbench",
+      arguments: {},
+    });
+    expect(fallbackToTracker.isError).toBeUndefined();
+    expect(fallbackToTracker.structuredContent).toMatchObject({
+      widget: "cockpit",
+      activeProjectDir: trackerWorkspace,
+    });
+  });
+
   it("executes pio_project_context with validation, optional config/systemInfo, and standalone bypass policy", async () => {
     fs.writeFileSync(
       path.join(projectDir, ".pio-mcp-policy.json"),
