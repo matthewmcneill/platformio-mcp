@@ -175,3 +175,15 @@ Sequential single-writer stacked Work Order branches (`pr-02-agy-cockpit-mvp/wo1
 | WO-02.3 | COMPLETED | 1 | `2e14a76bbfaa` |
 | WO-02.4 | COMPLETED | 1 | `e1d1c6f1d8ed` |
 <!-- pa:graduation-summary end -->
+
+### Session Log
+| Timestamp (UTC) | Event | Outcome / Ref |
+|---|---|---|
+| 2026-11-26T15:47Z | Boundary Escalation (`vitest.config.ts`) | `esc_8de2c7a82fd7` approved (`12ecc3e5`) |
+| 2026-11-26T15:54Z | Plan Approved (`WO-02.1`..`WO-02.4`) | `44f80cbc` |
+| 2026-11-26T16:11Z | `WO-02.1` Verified (`rcpt_f8b2b529a21e`) | `6836620b` |
+| 2026-11-26T16:23Z | `WO-02.2` Verified (`rcpt_b3058e55a788`) | `2e14a76b` |
+| 2026-11-26T16:39Z | `WO-02.3` Verified (`rcpt_4459ea39d7c1`) | `e1d1c6f1` |
+| 2026-11-26T16:45Z | `WO-02.4` Verified (`rcpt_ffa88fd4a4a6`) | `a36e00d3` |
+| 2026-11-26T16:52Z | Cold-Firewall Audit Round 1 — `APPROVED` | `2e5b220e` (audited `d33700c1`) |
+| 2026-11-26T16:54Z | `PR-02` Graduated (`GRADUATED`) | `675fba0f` |
