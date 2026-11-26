@@ -1,0 +1,524 @@
+/**
+ * PIO Workbench Cockpit Type Definitions & Payload Normalizers
+ * Defines strongly typed client-side interfaces matching the Antigravity server's
+ * `pio_workbench`, `pio_app_snapshot`, `pio_app_poll_delta`, `pio_app_read_log_tail`,
+ * and `pio_app_save_prefs` structuredContent contracts, plus defensive parsers.
+ *
+ * Provides:
+ * - CockpitFocusTab: Supported Cockpit view/focus tab identifiers.
+ * - CockpitSourceFilter: Task stream source filter modes (`all`, `agent`, `dashboard`).
+ * - CockpitTaskRecord: Compact nested task metadata inside a command record.
+ * - CockpitCommandRecord: Compact recent command execution record.
+ * - CockpitSerialDevice: Connected serial hardware descriptor.
+ * - CockpitSpoolerState: Active serial monitor daemon descriptor.
+ * - CockpitLockState: Hardware lock custody snapshot.
+ * - CockpitProjectContext: Active workspace PlatformIO context summary.
+ * - CockpitOpenTabRef: Persisted UI tab reference stored in `prefs.openTabs`.
+ * - CockpitPrefs: Persisted UI preferences returned by snapshot/save_prefs.
+ * - CockpitHydrationPayload: Merged payload from `pio_workbench` or `pio_app_snapshot`.
+ * - CockpitLogTailResult: Redacted log tail payload from `pio_app_read_log_tail`.
+ * - CockpitSavePrefsResult: Preferences save response from `pio_app_save_prefs`.
+ * - CockpitLogDrawerState: UI state for the inline Full Log Tail Drawer.
+ * - isCockpitFocusTab: Type guard for valid focus tab names.
+ * - normalizeSourceFilter: Normalizes arbitrary preference strings to a CockpitSourceFilter.
+ * - parseCockpitPayload: Extracts typed hydration fields from unknown structuredContent.
+ * - parseLogTailResult: Extracts typed log tail fields from `pio_app_read_log_tail`.
+ * - parseSavePrefsResult: Extracts typed preferences fields from `pio_app_save_prefs`.
+ */
+
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+
+/**
+ * Supported Cockpit focus tabs (`tasks`, `logs`, `devices`, `config`).
+ */
+export type CockpitFocusTab = "tasks" | "logs" | "devices" | "config";
+
+/**
+ * Supported task stream source filter modes.
+ */
+export type CockpitSourceFilter = "all" | "agent" | "dashboard";
+
+/**
+ * Optional configuration props accepted by `<CockpitApp />` (primarily for tests).
+ */
+export interface CockpitAppProps {
+  transport?: Transport; // Optional custom MCP transport override
+  autoResize?: boolean; // Whether ResizeObserver auto-resize is enabled (default true)
+  pollActiveIntervalMs?: number; // Optional override for active delta poll interval in ms
+  pollIdleIntervalMs?: number; // Optional override for idle delta poll interval in ms
+}
+
+/**
+ * Compact task execution record nested under a {@link CockpitCommandRecord}.
+ */
+export interface CockpitTaskRecord {
+  taskId: string; // Unique task or execution trace identifier
+  type: string; // Execution category (e.g., build, monitor, upload, test, debug)
+  status: string; // Execution status (inactive, running, success, error, terminated)
+  port?: string; // Optional serial port associated with upload/monitor tasks
+  exitCode?: number; // Optional process exit code when completed
+  logPaths?: string[]; // Optional array of on-disk log file paths
+  error?: string; // Optional error message on task failure
+}
+
+/**
+ * Compact command history record returned by `pio_workbench`, `pio_app_snapshot`,
+ * and `pio_app_poll_delta`.
+ */
+export interface CockpitCommandRecord {
+  id: string; // Unique command invocation ID
+  commandDesc: string; // Human-readable command or tool description
+  timestamp: number; // Epoch milliseconds when the command started
+  status: string; // Aggregate command status (running, success, error, terminated)
+  mcpToolName?: string; // Invoked MCP tool name (e.g., pio_build)
+  source?: string; // Originating actor (`agent` or `dashboard`)
+  error?: string; // Optional error summary
+  tasks: CockpitTaskRecord[]; // Nested subtask descriptors
+}
+
+/**
+ * Detected serial hardware port descriptor.
+ */
+export interface CockpitSerialDevice {
+  port: string; // OS device path (e.g., /dev/cu.usbmodem201 or COM3)
+  description: string; // Human-readable USB/serial adapter description
+  hwid: string; // Hardware USB VID:PID / serial identifier
+  detectedBoard?: string; // Optional matched PlatformIO board ID
+  claim?: unknown; // Optional port claim metadata
+}
+
+/**
+ * Active serial monitor spooler metadata keyed by port.
+ */
+export interface CockpitSpoolerState {
+  baudRate?: number; // Configured UART baud rate
+  environment?: string; // Associated PlatformIO environment
+  hwid?: string | null; // Tracked USB HWID for re-enumeration
+  logFile?: string; // Path to active spooler log file
+  taskId?: string; // Associated monitor task ID
+  projectDir?: string; // Owning project directory
+  startedAt?: string; // ISO-8601 monitor start timestamp
+  lastActivityAt?: string; // ISO-8601 timestamp of most recent serial write
+  [key: string]: unknown; // Forward-compatible metadata fields
+}
+
+/**
+ * Global hardware lock custody snapshot.
+ */
+export interface CockpitLockState {
+  isLocked: boolean; // True when an active hardware lock lease is held
+  sessionId?: string; // Owning session identifier when locked
+  reason?: string; // Optional lock reason string
+  lockedAt?: number; // Epoch ms from HardwareLockManager
+  timestamp?: number; // Epoch ms from EventTracker lock_state events
+}
+
+/**
+ * Active PlatformIO project context summary included in `pio_app_snapshot`.
+ */
+export interface CockpitProjectContext {
+  projectDir: string; // Absolute resolved project directory
+  hasPlatformioIni: boolean; // True when platformio.ini exists at projectDir
+  environments?: string[]; // Declared environment names from platformio.ini
+  defaultEnvironment?: string; // Default environment inferred by PlatformIO
+  board?: string; // Optional board identifier when surfaced by context
+  sourceFiles?: string[]; // Relative paths of source files under src/
+  libDeps?: string[]; // Declared library dependencies
+  cacheReady?: boolean; // True when a recent successful build cache hit exists
+  firmwarePath?: string; // Path to most recent compiled firmware binary
+  connectedDevices?: Array<{
+    port: string;
+    description: string;
+    detectedBoard?: string;
+  }>; // Connected devices observed in project context
+  lastBuild?: {
+    status: string;
+    logPath?: string;
+  }; // Summary of most recent build
+  nextSteps?: string[]; // Actionable next-step hints
+}
+
+/**
+ * Persisted UI tab reference stored in `ui-prefs.json`.
+ */
+export interface CockpitOpenTabRef {
+  id: string; // Stable tab identifier
+  kind: "log" | "serial" | "file" | "task"; // Tab category
+  title: string; // Human-readable label
+  taskId?: string; // Optional associated task ID
+  port?: string; // Optional associated serial port
+  projectDir?: string; // Optional associated workspace directory
+}
+
+/**
+ * Persisted Cockpit UI preferences returned by server snapshot and save_prefs tools.
+ */
+export interface CockpitPrefs {
+  activeWorkspace?: string; // Persisted active workspace directory
+  autoTrack?: boolean; // Whether UI automatically tracks latest workspace/task
+  sourceFilter?: string; // Saved task stream source filter
+  openTabs?: CockpitOpenTabRef[]; // Saved UI tab references
+  serialFilters?: Record<string, string>; // Per-port serial filter patterns
+  updatedAt?: string; // ISO-8601 timestamp of last save
+}
+
+/**
+ * Normalized structured payload parsed from `pio_workbench` or `pio_app_snapshot`.
+ */
+export interface CockpitHydrationPayload {
+  widget?: string; // Optional widget identifier ("cockpit")
+  activeProjectDir: string | null; // Active workspace path or null when none
+  hasActiveProjectDir: boolean; // True when payload explicitly included activeProjectDir
+  workspaces: string[] | undefined; // Registered workspace paths if provided
+  devices: CockpitSerialDevice[] | undefined; // Connected serial devices if provided
+  commands: CockpitCommandRecord[] | undefined; // Recent compact command records if provided
+  spoolers: Record<string, CockpitSpoolerState> | undefined; // Active spoolers if provided
+  lockState: CockpitLockState | undefined; // Hardware lock status if provided
+  prefs: CockpitPrefs | undefined; // Saved UI preferences if provided
+  revision: number | undefined; // Monotonic tracker revision if provided
+  projectContext: CockpitProjectContext | undefined; // Project summary if provided
+  focus: CockpitFocusTab | undefined; // Requested tab focus from pio_workbench
+  taskId: string | undefined; // Requested selected task ID from pio_workbench
+}
+
+/**
+ * Structured payload returned by `pio_app_read_log_tail`.
+ */
+export interface CockpitLogTailResult {
+  logPath: string | null; // Resolved disk log path, or null for in-memory tracker buffer
+  text: string; // Secret-redacted trailing log contents
+  bytesReturned: number; // UTF-8 byte count of text
+  truncated: boolean; // True when older lines/bytes were omitted to fit ceiling
+}
+
+/**
+ * Structured payload returned by `pio_app_save_prefs`.
+ */
+export interface CockpitSavePrefsResult {
+  saved: boolean; // True when preferences persisted atomically
+  updatedAt: string; // ISO-8601 save timestamp
+  prefs: CockpitPrefs; // Resulting merged UI preferences
+}
+
+/**
+ * UI state backing the fallback Full Log Tail Drawer.
+ */
+export interface CockpitLogDrawerState {
+  open: boolean; // True when the drawer is displayed
+  loading: boolean; // True while `pio_app_read_log_tail` is in flight
+  taskId?: string; // Target task ID for reload requests
+  commandId?: string; // Target command ID for reload requests
+  requestedLogPath?: string; // Explicit log path requested, if any
+  logPath: string | null; // Resolved path returned by server (or null for buffer)
+  text: string; // Redacted log tail text
+  bytesReturned: number; // Byte length reported by server
+  truncated: boolean; // Whether server tail was truncated
+  error: string | null; // Error message when tail read failed
+}
+
+const VALID_FOCUS_TABS = new Set<CockpitFocusTab>([
+  "tasks",
+  "logs",
+  "devices",
+  "config",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Type guard verifying whether an arbitrary value is a valid {@link CockpitFocusTab}.
+ *
+ * @param value - Unknown focus value from tool input or structuredContent.
+ * @returns `true` if `value` is one of `"tasks" | "logs" | "devices" | "config"`.
+ */
+export function isCockpitFocusTab(value: unknown): value is CockpitFocusTab {
+  return (
+    typeof value === "string" &&
+    VALID_FOCUS_TABS.has(value as CockpitFocusTab)
+  );
+}
+
+/**
+ * Normalizes an arbitrary string preference into a supported {@link CockpitSourceFilter}.
+ *
+ * @param value - Raw filter string from preferences or controls.
+ * @returns Normalized `"all" | "agent" | "dashboard"` filter value.
+ */
+export function normalizeSourceFilter(value: unknown): CockpitSourceFilter {
+  if (value === "agent" || value === "dashboard" || value === "all") {
+    return value;
+  }
+  return "all";
+}
+
+function normalizeTaskRecord(raw: unknown): CockpitTaskRecord | null {
+  if (!isRecord(raw) || typeof raw.taskId !== "string") {
+    return null;
+  }
+  const logPaths = Array.isArray(raw.logPaths)
+    ? raw.logPaths.filter((entry): entry is string => typeof entry === "string")
+    : undefined;
+  return {
+    taskId: raw.taskId,
+    type: typeof raw.type === "string" ? raw.type : "task",
+    status: typeof raw.status === "string" ? raw.status : "inactive",
+    ...(typeof raw.port === "string" ? { port: raw.port } : {}),
+    ...(typeof raw.exitCode === "number" ? { exitCode: raw.exitCode } : {}),
+    ...(logPaths && logPaths.length > 0 ? { logPaths } : {}),
+    ...(typeof raw.error === "string" ? { error: raw.error } : {}),
+  };
+}
+
+/**
+ * Normalizes an unknown array of compact command records safely.
+ *
+ * @param raw - Unknown array from snapshot, workbench, or delta payload.
+ * @returns Validated {@link CockpitCommandRecord} array.
+ */
+export function normalizeCommands(raw: unknown): CockpitCommandRecord[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const commands: CockpitCommandRecord[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.id !== "string") {
+      continue;
+    }
+    const tasks = Array.isArray(item.tasks)
+      ? item.tasks
+          .map(normalizeTaskRecord)
+          .filter((task): task is CockpitTaskRecord => task !== null)
+      : [];
+    commands.push({
+      id: item.id,
+      commandDesc:
+        typeof item.commandDesc === "string" ? item.commandDesc : item.id,
+      timestamp: typeof item.timestamp === "number" ? item.timestamp : 0,
+      status: typeof item.status === "string" ? item.status : "running",
+      ...(typeof item.mcpToolName === "string"
+        ? { mcpToolName: item.mcpToolName }
+        : {}),
+      ...(typeof item.source === "string" ? { source: item.source } : {}),
+      ...(typeof item.error === "string" ? { error: item.error } : {}),
+      tasks,
+    });
+  }
+  return commands;
+}
+
+/**
+ * Normalizes an unknown array of serial devices safely.
+ *
+ * @param raw - Unknown array from snapshot, workbench, or delta payload.
+ * @returns Validated {@link CockpitSerialDevice} array.
+ */
+export function normalizeDevices(raw: unknown): CockpitSerialDevice[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const devices: CockpitSerialDevice[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.port !== "string") {
+      continue;
+    }
+    devices.push({
+      port: item.port,
+      description:
+        typeof item.description === "string" ? item.description : "Serial port",
+      hwid: typeof item.hwid === "string" ? item.hwid : "",
+      ...(typeof item.detectedBoard === "string"
+        ? { detectedBoard: item.detectedBoard }
+        : {}),
+      ...(item.claim !== undefined ? { claim: item.claim } : {}),
+    });
+  }
+  return devices;
+}
+
+/**
+ * Normalizes an unknown spooler map safely.
+ *
+ * @param raw - Unknown spoolers object keyed by serial port.
+ * @returns Typed map of {@link CockpitSpoolerState}.
+ */
+export function normalizeSpoolers(
+  raw: unknown,
+): Record<string, CockpitSpoolerState> {
+  if (!isRecord(raw)) {
+    return {};
+  }
+  const normalized: Record<string, CockpitSpoolerState> = {};
+  for (const [port, value] of Object.entries(raw)) {
+    if (isRecord(value)) {
+      normalized[port] = value as CockpitSpoolerState;
+    }
+  }
+  return normalized;
+}
+
+/**
+ * Normalizes an unknown hardware lock snapshot safely.
+ *
+ * @param raw - Unknown lockState payload.
+ * @returns Validated {@link CockpitLockState} or `undefined`.
+ */
+export function normalizeLockState(raw: unknown): CockpitLockState | undefined {
+  if (!isRecord(raw) || typeof raw.isLocked !== "boolean") {
+    return undefined;
+  }
+  return {
+    isLocked: raw.isLocked,
+    ...(typeof raw.sessionId === "string" ? { sessionId: raw.sessionId } : {}),
+    ...(typeof raw.reason === "string" ? { reason: raw.reason } : {}),
+    ...(typeof raw.lockedAt === "number" ? { lockedAt: raw.lockedAt } : {}),
+    ...(typeof raw.timestamp === "number" ? { timestamp: raw.timestamp } : {}),
+  };
+}
+
+function normalizePrefs(raw: unknown): CockpitPrefs | undefined {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  return raw as CockpitPrefs;
+}
+
+function normalizeProjectContext(
+  raw: unknown,
+): CockpitProjectContext | undefined {
+  if (!isRecord(raw) || typeof raw.projectDir !== "string") {
+    return undefined;
+  }
+  return {
+    projectDir: raw.projectDir,
+    hasPlatformioIni: Boolean(raw.hasPlatformioIni),
+    ...(Array.isArray(raw.environments)
+      ? {
+          environments: raw.environments.filter(
+            (e): e is string => typeof e === "string",
+          ),
+        }
+      : {}),
+    ...(typeof raw.defaultEnvironment === "string"
+      ? { defaultEnvironment: raw.defaultEnvironment }
+      : {}),
+    ...(typeof raw.board === "string" ? { board: raw.board } : {}),
+    ...(Array.isArray(raw.sourceFiles)
+      ? {
+          sourceFiles: raw.sourceFiles.filter(
+            (f): f is string => typeof f === "string",
+          ),
+        }
+      : {}),
+    ...(Array.isArray(raw.libDeps)
+      ? {
+          libDeps: raw.libDeps.filter((d): d is string => typeof d === "string"),
+        }
+      : {}),
+    ...(typeof raw.cacheReady === "boolean"
+      ? { cacheReady: raw.cacheReady }
+      : {}),
+    ...(typeof raw.firmwarePath === "string"
+      ? { firmwarePath: raw.firmwarePath }
+      : {}),
+    ...(Array.isArray(raw.nextSteps)
+      ? {
+          nextSteps: raw.nextSteps.filter(
+            (s): s is string => typeof s === "string",
+          ),
+        }
+      : {}),
+  };
+}
+
+/**
+ * Parses `structuredContent` returned by `pio_workbench` or `pio_app_snapshot`.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Normalized {@link CockpitHydrationPayload}, or `null` when invalid.
+ */
+export function parseCockpitPayload(
+  raw: unknown,
+): CockpitHydrationPayload | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+
+  const hasActiveProjectDir = Object.prototype.hasOwnProperty.call(
+    raw,
+    "activeProjectDir",
+  );
+  const activeProjectDir =
+    typeof raw.activeProjectDir === "string" &&
+    raw.activeProjectDir.trim().length > 0
+      ? raw.activeProjectDir
+      : null;
+
+  const workspaces = Array.isArray(raw.workspaces)
+    ? raw.workspaces.filter((w): w is string => typeof w === "string")
+    : undefined;
+
+  return {
+    ...(typeof raw.widget === "string" ? { widget: raw.widget } : {}),
+    activeProjectDir,
+    hasActiveProjectDir,
+    workspaces,
+    devices: Array.isArray(raw.devices)
+      ? normalizeDevices(raw.devices)
+      : undefined,
+    commands: Array.isArray(raw.commands)
+      ? normalizeCommands(raw.commands)
+      : undefined,
+    spoolers: isRecord(raw.spoolers)
+      ? normalizeSpoolers(raw.spoolers)
+      : undefined,
+    lockState: normalizeLockState(raw.lockState),
+    prefs: normalizePrefs(raw.prefs),
+    revision: typeof raw.revision === "number" ? raw.revision : undefined,
+    projectContext: normalizeProjectContext(raw.projectContext),
+    focus: isCockpitFocusTab(raw.focus) ? raw.focus : undefined,
+    taskId:
+      typeof raw.taskId === "string" && raw.taskId.trim().length > 0
+        ? raw.taskId
+        : undefined,
+  };
+}
+
+/**
+ * Parses `structuredContent` returned by `pio_app_read_log_tail`.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Validated {@link CockpitLogTailResult} or `null` when malformed.
+ */
+export function parseLogTailResult(raw: unknown): CockpitLogTailResult | null {
+  if (!isRecord(raw) || typeof raw.text !== "string") {
+    return null;
+  }
+  return {
+    logPath: typeof raw.logPath === "string" ? raw.logPath : null,
+    text: raw.text,
+    bytesReturned:
+      typeof raw.bytesReturned === "number" ? raw.bytesReturned : 0,
+    truncated: Boolean(raw.truncated),
+  };
+}
+
+/**
+ * Parses `structuredContent` returned by `pio_app_save_prefs`.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Validated {@link CockpitSavePrefsResult} or `null` when malformed.
+ */
+export function parseSavePrefsResult(
+  raw: unknown,
+): CockpitSavePrefsResult | null {
+  if (!isRecord(raw) || typeof raw.saved !== "boolean") {
+    return null;
+  }
+  return {
+    saved: raw.saved,
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : "",
+    prefs: normalizePrefs(raw.prefs) ?? {},
+  };
+}

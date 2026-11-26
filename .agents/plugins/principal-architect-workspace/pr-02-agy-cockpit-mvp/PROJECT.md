@@ -48,9 +48,9 @@ work_orders:
   title: PIO Workbench Cockpit MVP with responsive layout, live log tail, device rack
     and prefs
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 6836620b41c9f44b0960444fdd9eb58dfaa93ac6
 - id: WO-02.3
   slug: wo3-diagnostics-mvp
   title: Unified Inline Diagnostics MVP (backtrace and size) plus pio_app_query_size_symbols

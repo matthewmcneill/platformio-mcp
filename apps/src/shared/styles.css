@@ -333,3 +333,510 @@ body {
 .agy-ansi-bg-bright-white {
   background-color: var(--agy-bg-secondary);
 }
+
+/* ============================================================================
+ * PIO Workbench Cockpit Responsive Layout (`aux_pane` < 720px & `global` >= 720px)
+ * ============================================================================ */
+
+.agy-cockpit {
+  container-type: inline-size;
+  container-name: cockpit;
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  overflow-x: hidden;
+}
+
+.agy-cockpit-topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agy-cockpit-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.agy-cockpit-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.agy-cockpit-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.agy-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.agy-field--inline {
+  flex: 0 1 auto;
+}
+
+.agy-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--agy-text-secondary);
+  white-space: nowrap;
+}
+
+.agy-cockpit-ws-select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+
+.agy-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--agy-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.agy-cockpit-context-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--agy-border-secondary);
+}
+
+.agy-cockpit-path {
+  font-size: 11px;
+  color: var(--agy-text-secondary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.agy-cockpit-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-color: var(--agy-text-danger);
+  background: var(--agy-bg-danger);
+}
+
+.agy-cockpit-alert-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--agy-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.agy-btn--xs {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.agy-btn--active {
+  border-color: var(--agy-ring-primary);
+  background: var(--agy-bg-info);
+  color: var(--agy-text-info);
+}
+
+.agy-config-pill {
+  display: none;
+  margin-left: auto;
+}
+
+.agy-cockpit-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-tab-btn {
+  padding: 5px 10px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-primary);
+  background: var(--agy-bg-secondary);
+  color: var(--agy-text-secondary);
+  font-family: var(--agy-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agy-tab-btn:hover {
+  border-color: var(--agy-ring-primary);
+  color: var(--agy-text-primary);
+}
+
+.agy-tab-btn--active {
+  background: var(--agy-bg-info);
+  border-color: var(--agy-ring-primary);
+  color: var(--agy-text-info);
+}
+
+/* Compact aux_pane default (< 720px): show active tab panel only */
+.agy-cockpit-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.agy-cockpit-panel {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.agy-cockpit-panel--active {
+  display: flex;
+}
+
+.agy-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.agy-panel-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.agy-panel-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-empty-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--agy-text-tertiary);
+}
+
+.agy-error-note {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-text-danger);
+  background: var(--agy-bg-danger);
+  color: var(--agy-text-danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.agy-task-list,
+.agy-subtask-list,
+.agy-rack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agy-command-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--agy-border-secondary);
+  border-radius: var(--agy-radius-sm);
+  background: var(--agy-bg-primary);
+}
+
+.agy-command-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-command-desc {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.agy-command-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.agy-muted-time {
+  font-size: 11px;
+  color: var(--agy-text-tertiary);
+}
+
+.agy-task-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-secondary);
+  background: var(--agy-bg-secondary);
+}
+
+.agy-task-row--selected {
+  border-color: var(--agy-ring-primary);
+  background: var(--agy-bg-info);
+}
+
+.agy-task-select-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agy-task-id,
+.agy-task-port {
+  font-size: 11.5px;
+  color: var(--agy-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.agy-log-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-cockpit-live-log {
+  max-height: 360px;
+}
+
+.agy-log-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--agy-ring-primary);
+  border-radius: var(--agy-radius-md);
+  background: var(--agy-bg-tertiary);
+}
+
+.agy-log-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.agy-drawer-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agy-log-drawer-viewer {
+  max-height: 420px;
+}
+
+.agy-lock-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--agy-border-secondary);
+  border-radius: var(--agy-radius-sm);
+  background: var(--agy-bg-primary);
+  font-size: 12px;
+}
+
+.agy-rack-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agy-rack-heading {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--agy-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.agy-rack-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  border: 1px solid var(--agy-border-secondary);
+  border-radius: var(--agy-radius-sm);
+  background: var(--agy-bg-primary);
+}
+
+.agy-rack-item-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-rack-port {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-rack-hwid {
+  font-size: 11px;
+  color: var(--agy-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.agy-config-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+
+.agy-config-grid dt {
+  color: var(--agy-text-secondary);
+  font-weight: 600;
+}
+
+.agy-config-grid dd {
+  margin: 0;
+  color: var(--agy-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Wide global sidebar split-pane mode (>= 720px container/viewport) */
+@container cockpit (min-width: 720px) {
+  .agy-cockpit-tabs {
+    display: none;
+  }
+
+  .agy-config-pill {
+    display: inline-flex;
+  }
+
+  .agy-cockpit-grid {
+    display: grid;
+    grid-template-columns: minmax(290px, 1fr) minmax(360px, 1.35fr);
+    align-items: start;
+  }
+
+  .agy-cockpit-panel--tasks {
+    display: flex;
+    grid-column: 1;
+  }
+
+  .agy-cockpit-panel--devices {
+    display: flex;
+    grid-column: 1;
+  }
+
+  .agy-cockpit-panel--config.agy-cockpit-panel--active {
+    display: flex;
+    grid-column: 1;
+  }
+
+  .agy-cockpit-panel--logs {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+
+  .agy-cockpit-live-log {
+    max-height: 460px;
+  }
+}
+
+@supports not (container-type: inline-size) {
+  @media (min-width: 720px) {
+    .agy-cockpit-tabs {
+      display: none;
+    }
+
+    .agy-config-pill {
+      display: inline-flex;
+    }
+
+    .agy-cockpit-grid {
+      display: grid;
+      grid-template-columns: minmax(290px, 1fr) minmax(360px, 1.35fr);
+      align-items: start;
+    }
+
+    .agy-cockpit-panel--tasks,
+    .agy-cockpit-panel--devices,
+    .agy-cockpit-panel--logs {
+      display: flex;
+    }
+
+    .agy-cockpit-panel--tasks,
+    .agy-cockpit-panel--devices {
+      grid-column: 1;
+    }
+
+    .agy-cockpit-panel--config.agy-cockpit-panel--active {
+      display: flex;
+      grid-column: 1;
+    }
+
+    .agy-cockpit-panel--logs {
+      grid-column: 2;
+      grid-row: 1 / span 3;
+    }
+  }
+}
