@@ -4,7 +4,7 @@ wo_id: WO-02.4
 pr_id: PR-02
 title: UI resource bundle budget constants and strictly Node-only CI bundle gate
 complexity: mechanical
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/resources.ts
 - tests/agy/ui-bundles.test.ts
@@ -36,7 +36,22 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: b73cc22efe5d3e75e2b614e2763e33bc34cf5a44b37847cb2976e23f3909e2dc
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_ffa88fd4a4a6
+  commit_sha: e1d1c6f1d8ed5e022aedac3b2b7f731aa69d4f34
+  files_modified:
+  - src/agy/resources.ts
+  - tests/agy/ui-bundles.test.ts
+  verification_summary: npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test && npx vitest run tests --exclude tests/mcp.test.ts --exclude
+    tests/mcp-agent-smoke.test.ts --exclude tests/port-claim-concurrency.test.ts --exclude
+    tests/cli-entrypoint.test.ts --exclude te
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-02.4 — Bundle Resolution Constants & Strictly Node-Only CI Bundle Gate

@@ -6,6 +6,8 @@
  *
  * Provides:
  * - UI_URIS: Versioned ui:// resource URIs for cockpit, serial, and diagnostics views.
+ * - APP_BUNDLE_MAX_BYTES: Raw byte size ceilings for built UI bundles.
+ * - APP_BUNDLE_MAX_GZIP_BYTES: Gzipped byte size ceilings for built UI bundles.
  * - AgyBundleName: Union type of consolidated bundle names.
  * - AppHtmlLoadResult: Result descriptor returned by loadAppHtml.
  * - loadAppHtml: Loads bundle HTML from disk or generates a CSP-clean placeholder.
@@ -28,6 +30,24 @@ export const UI_URIS = {
   cockpit: "ui://pio-agy/cockpit/v1.html",
   serial: "ui://pio-agy/serial/v1.html",
   diagnostics: "ui://pio-agy/diagnostics/v1.html",
+} as const;
+
+/**
+ * Raw byte size ceilings enforced for built Antigravity UI bundles.
+ */
+export const APP_BUNDLE_MAX_BYTES = {
+  cockpit: 1_200_000,
+  serial: 950_000,
+  diagnostics: 950_000,
+} as const;
+
+/**
+ * Gzipped byte size ceilings enforced for built Antigravity UI bundles.
+ */
+export const APP_BUNDLE_MAX_GZIP_BYTES = {
+  cockpit: 220 * 1024,
+  serial: 200 * 1024,
+  diagnostics: 200 * 1024,
 } as const;
 
 /**

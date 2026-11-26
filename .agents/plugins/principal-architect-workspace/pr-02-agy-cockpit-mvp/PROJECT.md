@@ -62,9 +62,9 @@ work_orders:
   slug: wo4-resource-bundle-gate
   title: UI resource bundle budget constants and strictly Node-only CI bundle gate
   complexity: mechanical
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: e1d1c6f1d8ed5e022aedac3b2b7f731aa69d4f34
 ---
 
 # PR-02 — Apps Single-File Build, Shared Bridge, Cockpit MVP & Unified Diagnostics (backtrace + size)
