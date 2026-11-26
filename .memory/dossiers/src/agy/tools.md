@@ -11,6 +11,9 @@
 ### [docseed-4e8ac896] **`pio_size_report`** ([`src/agy/tools/diagnostics.ts`](../src/agy/tools/diagnostics.ts))
 `invariant · kind: semantic · anchors: src/agy/tools/diagnostics.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 
+### [docseed-530cee5b] **Optional Opt-In Advanced Tools (`PIO_AGY_ENABLE_ADVANCED_TOOLS=true`) in [`src/agy/tools/advanced.ts`](../src/agy/tools/advanced.ts):** Power users running JTAG/SWD probes or custom SCons targets can opt into two gated tools without cluttering everyday model context: **`pio_debug`** (wrapping `debug_start` / `debug_cmd` / `debug_list` / `debug_stop`) **`pio_run_target`** (`destructiveHint: tr...
+`invariant · kind: semantic · anchors: src/agy/tools/advanced.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
+
 ### [docseed-5b01d423] **`pio_devices`** ([`src/agy/tools/devices.ts`](../src/agy/tools/devices.ts))
 `invariant · kind: semantic · anchors: src/agy/tools/devices.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 

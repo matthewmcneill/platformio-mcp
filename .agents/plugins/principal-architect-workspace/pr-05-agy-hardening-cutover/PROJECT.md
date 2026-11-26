@@ -31,7 +31,7 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: baab9aaf4c4cf8ad3da30e9cc926b3f37571814eed10d46268ab6c4fee8da46f
-status: CHANGES_REQUESTED
+status: APPROVED
 approved_at: '2026-11-26T20:04:54.393896Z'
 github_pr: null
 work_orders:
@@ -58,6 +58,14 @@ work_orders:
   status: COMPLETED
   attempts: 1
   commit_sha: bd3abba68721ff0a08ba19a23974f76a8ff7a193
+- id: WO-05.4
+  slug: wo4-audit-fixes
+  title: Remediate Audit Round 1 BLOCKING-1 multiline import extraction in minimal-core-mutation
+    test
+  complexity: mechanical
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-05 — Concurrency & CSP Hardening, Full Regression Gate & Parallel Plugin Cutover
@@ -141,9 +149,10 @@ Deliver `PR-05` (`feat/pr-05-agy-hardening-cutover`) stacked cleanly on `feat/pr
 | `WO-05.1` | `wo1-hardening-suite` | `architect` | `[MODIFY]` [build.ts](src/agy/tools/build.ts) (`operation: "build"` / `"test"`), [devices.ts](src/agy/tools/devices.ts) (`inspectPortDiagnostics`), [types.ts](apps/src/diagnostics/types.ts) (explicit `operation` precedence in `inferPipelineOperation`), [ui-bundles.test.ts](tests/agy/ui-bundles.test.ts) (`PR-02` `NON-BLOCKING-1`), [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [pr03-project-build-tools.test.ts](tests/agy/pr03-project-build-tools.test.ts), [diagnostics.test.tsx](apps/src/__tests__/diagnostics.test.tsx); `[NEW]` [hardening.test.tsx](apps/src/__tests__/hardening.test.tsx) (`RpcQueue`, `createDeltaPoller`, capability gating, XSS), [hardening.test.ts](tests/agy/hardening.test.ts) (`EventTracker`, 28/30 tools, `< 512 KB`, bypass toggle) | `plugin`, `mcp-app-development`, `house-style-docs` |
 | `WO-05.2` | `wo2-plugin-docs-polish` | `standard` | `[MODIFY]` [SKILL.md](plugins/pio-antigravity/skills/pio-antigravity/SKILL.md) (full 28-tool + optional advanced + 3-app workflows), [AGENTS.md](plugins/pio-antigravity/rules/AGENTS.md) (strictly `< 4 KB` plain Markdown rules), [server-protocol.test.ts](tests/agy/server-protocol.test.ts) (verify plugin docs/rules & `--dry-run` launcher contracts) | `plugin`, `mcp-app-development`, `house-style-docs` |
 | `WO-05.3` | `wo3-minimal-core-diff-cutover` | `mechanical` | `[NEW]` [minimal-core-mutation.test.ts](tests/agy/minimal-core-mutation.test.ts) (static `src/agy/**/*.ts` import scan + shallow-safe 4-file Option-2 `git diff` gate); `[MODIFY]` [pio-antigravity-design-spec.md](docs/pio-antigravity-design-spec.md) (final landed catalog, bundle metrics, `AgySerialService`, test split, cutover instructions) | `plugin`, `mcp-app-development`, `house-style-docs` |
+| `WO-05.4` | `wo4-audit-fixes` | `mechanical` | `[MODIFY]` [minimal-core-mutation.test.ts](tests/agy/minimal-core-mutation.test.ts) (`BLOCKING-1`: replace single-line import regex with `ts.preProcessFile` multiline AST/lexer import/re-export/dynamic-import extraction + multiline forbidden-import regression assertions) | `plugin`, `mcp-app-development`, `house-style-docs` |
 
 ### Verification Plan
-1. Execute `WO-05.1` -> `WO-05.2` -> `WO-05.3` sequentially on stacked branches (`pr-05-agy-hardening-cutover/wo1-hardening-suite` .. `wo3-minimal-core-diff-cutover`), verifying each WO with `~/.local/bin/pa wo verify <WO-ID>`.
+1. Execute `WO-05.1` -> `WO-05.2` -> `WO-05.3` -> `WO-05.4` sequentially on stacked branches (`pr-05-agy-hardening-cutover/wo1-hardening-suite` .. `wo4-audit-fixes`), verifying each WO with `~/.local/bin/pa wo verify <WO-ID>`.
 2. Fast-forward `feat/pr-05-agy-hardening-cutover`, verify empty `feat/pr-04-agy-inline-diagnostics..HEAD` and strictly 4-file `feat/fast-direct-upload-bootloop-catch..HEAD` core diff, execute the full `charter.verification_floor`, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-05` (`Step 6B`).
 
 ## 4. Outcome & Session Log

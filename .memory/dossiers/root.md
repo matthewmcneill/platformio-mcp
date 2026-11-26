@@ -5,6 +5,9 @@
 ### [docseed-146b3b73] [MODIFY] [`.skills/platformio-debug/SKILL.md`](../.skills/platformio-debug/SKILL.md)
 `invariant · kind: semantic · anchors: .skills/platformio-debug/SKILL.md · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
 
+### [docseed-1b45655c] Root `vitest.config.ts` excludes `apps/**` so Vitest root runs avoid JSDOM/React bundling conflicts.
+`invariant · kind: semantic · anchors: vitest.config.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
+
 ### [docseed-1d6054c5] [MODIFY] [`package.json`](../package.json)
 `invariant · kind: semantic · anchors: package.json · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
 

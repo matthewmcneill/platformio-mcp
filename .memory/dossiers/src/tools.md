@@ -26,6 +26,9 @@
 ### [docseed-2f819be4] **`src/tools/projects.ts`** - MCP tool: init_project
 `invariant · kind: semantic · anchors: src/tools/projects.ts · source_doc: implementation_plan.md · evidence: doc:implementation_plan.md`
 
+### [docseed-4aecdd0f] **Core Backing**: `listDevices()` ([`src/tools/devices.ts`](../src/tools/devices.ts)), `resolveTarget()` ([`src/core/target-resolution.ts`](../src/core/target-resolution.ts)), `getSpoolerStates()` ([`src/tools/monitor.ts`](../src/tools/monitor.ts)), `hardwareLockManager.getLockStatus()`, `inspectPortDiagnostics()` ([`src/core/devices/port-diagnostics.ts`](../src/core/devices/port-diagnostics.ts)).
+`invariant · kind: semantic · anchors: src/tools/devices.ts, src/core/target-resolution.ts, src/tools/monitor.ts, src/core/devices/port-diagnostics.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
+
 ### [docseed-4be42d4d] **`src/tools/boards.ts`** - MCP tools: `list_boards`, `get_board_info`.
 `invariant · kind: semantic · anchors: src/tools/boards.ts · source_doc: docs/PIOMCPDesignSpecification.md · evidence: doc:docs/PIOMCPDesignSpecification.md`
 
@@ -35,7 +38,7 @@
 ### [docseed-61946b71] `target === "filesystem"` → `hardwareLockManager.withImplicitLock(() => uploadFilesystem(...))` ([`src/tools/upload.ts`](../src/tools/upload.ts)).
 `invariant · kind: semantic · anchors: src/tools/upload.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 
-### [docseed-82d26024] **`pio_boards`**: `{ query?, boardId?, platform?, framework?, limit? }` → `searchBoards()`, `listBoards()`, `getBoardInfo()` ([`src/tools/boards.ts`](../src/tools/boards.ts)).
+### [docseed-71170dff] **`pio_boards`**: `{ query?, boardId?, platform?, framework?, limit? }` → `searchBoards()`, `listBoards()`, `getBoardInfo()` ([`src/tools/boards.ts`](../src/tools/boards.ts)).
 `invariant · kind: semantic · anchors: src/tools/boards.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 
 ### [docseed-9f94302f] [MODIFY] [`src/tools/agent.ts`](../src/tools/agent.ts)
@@ -55,9 +58,6 @@
 
 ### [docseed-bdd23402] **Core Backing**: `firmwareSizeReport()` ([`src/tools/analysis.ts`](../src/tools/analysis.ts)).
 `invariant · kind: semantic · anchors: src/tools/analysis.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
-
-### [docseed-c0eaa896] **Core Backing**: `listDevices()` ([`src/tools/devices.ts`](../src/tools/devices.ts)), `resolveTarget()` ([`src/core/target-resolution.ts`](../src/core/target-resolution.ts)), `getSpoolerStates()` ([`src/tools/monitor.ts`](../src/tools/monitor.ts)), `hardwareLockManager.getLockStatus()`, `diagnoseTargetPortFailure()` ([`src/tools/run-target.ts`](../src/tools/run-target.ts)).
-`invariant · kind: semantic · anchors: src/tools/devices.ts, src/core/target-resolution.ts, src/tools/monitor.ts, src/tools/run-target.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 
 ### [docseed-c12ac754] **`src/tools/upload.ts`** - MCP tool: upload_firmware
 `invariant · kind: semantic · anchors: src/tools/upload.ts · source_doc: implementation_plan.md · evidence: doc:implementation_plan.md`

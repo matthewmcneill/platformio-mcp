@@ -1,0 +1,1184 @@
+{
+  "version": 1,
+  "ops": [
+    {
+      "type": "amend",
+      "entry_id": "docseed-c2f00dec",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy",
+          "src/api/server.ts",
+          "src/core/dashboard.ts",
+          "src/index.ts",
+          "src/tools",
+          "src/utils",
+          "src/boards",
+          "src/api",
+          "web"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Hard Boundary:** `src/agy/` **never** imports [`src/api/server.ts`](../src/api/server.ts), [`src/core/dashboard.ts`](../src/core/dashboard.ts), [`src/index.ts`](../src/index.ts), `src/adapters/*`, `web/*`, or `plugins/platformio-mcp/*`. Zero mutations are permitted in `src/tools/`, `src/utils/`, `src/boards/`, `src/api/`, `src/index.ts`, or `web/`."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-47ac1543",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/result.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Dual-Payload Discipline \u0026 Strict `\u003c 512 KB` Ceiling**: Every UI-bound tool returns concise text in `content` and typed JSON in `structuredContent` enforced strictly `\u003c 512 KB` (`MAX_STRUCTURED_CONTENT_BYTES = 512 * 1024` in [`src/agy/result.ts`](../src/agy/result.ts)), keeping well below Antigravity's `1 MiB` trajectory limit."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-9b78cb56",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/workbench.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_workbench`** ([`src/agy/tools/workbench.ts`](../src/agy/tools/workbench.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-da13368a",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/project.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_project_context`** ([`src/agy/tools/project.ts`](../src/agy/tools/project.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-07f146df",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/projects.ts",
+          "src/tools/agent.ts",
+          "src/core/policy/status.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Core Backing**: `getProjectContext()` ([`src/tools/projects.ts`](../src/tools/projects.ts)), `agentValidateProject()` ([`src/tools/agent.ts`](../src/tools/agent.ts)), `getProjectConfig()`, `getSystemInfo()`, `getPolicyStatus()` ([`src/core/policy/status.ts`](../src/core/policy/status.ts))."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-5b01d423",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/devices.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_devices`** ([`src/agy/tools/devices.ts`](../src/agy/tools/devices.ts))"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-84c0e38d",
+      "dossier_scope": "src/core/devices",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/devices/port-diagnostics.ts",
+          "src/tools/run-target.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Purpose**: Lists attached serial hardware, resolves target bindings (`projectDir` + `environment` → port), shows active monitor spoolers and `hardwareLockManager` lock custody, and optionally runs port diagnostics (`diagnosePort`) via direct `inspectPortDiagnostics` ([`src/core/devices/port-diagnostics.ts`](../src/core/devices/port-diagnostics.ts)) (zero `src/tools/run-target.ts` coupling)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-4aecdd0f",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/devices.ts",
+          "src/core/target-resolution.ts",
+          "src/tools/monitor.ts",
+          "src/core/devices/port-diagnostics.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Core Backing**: `listDevices()` ([`src/tools/devices.ts`](../src/tools/devices.ts)), `resolveTarget()` ([`src/core/target-resolution.ts`](../src/core/target-resolution.ts)), `getSpoolerStates()` ([`src/tools/monitor.ts`](../src/tools/monitor.ts)), `hardwareLockManager.getLockStatus()`, `inspectPortDiagnostics()` ([`src/core/devices/port-diagnostics.ts`](../src/core/devices/port-diagnostics.ts))."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-de3f38c8",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/build.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_task_status`** ([`src/agy/tools/build.ts`](../src/agy/tools/build.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-005adb67",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/tasks.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Core Backing**: `checkTaskStatusSummaryCore()`, `listTaskHistoryCore()` ([`src/core/tasks.ts`](../src/core/tasks.ts)), `getCommandHistory()`, `getWorkspaces()`."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-0089b8f8",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/build.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_build`** ([`src/agy/tools/build.ts`](../src/agy/tools/build.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-ebba7714",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/agent.ts",
+          "src/tools/build.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Core Backing**: Calls `agentBuildDiagnose()` ([`src/tools/agent.ts`](../src/tools/agent.ts)) for standard foreground builds (structured diagnostics, build-cache hit status, RAM/Flash summary); delegates to `buildProject()` ([`src/tools/build.ts`](../src/tools/build.ts)) when `background: true`, `jobs` is set, or `forceExecution: true`."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-c8a9b543",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/build.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_clean`** ([`src/agy/tools/build.ts`](../src/agy/tools/build.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-008c03ab",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/build.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Core Backing**: `cleanProject()` ([`src/tools/build.ts`](../src/tools/build.ts))."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-d3516ad8",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/flash.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_flash`** ([`src/agy/tools/flash.ts`](../src/agy/tools/flash.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-58118d10",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/ota.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`target === \"ota\"` → `executeOtaUpload()` ([`src/tools/ota.ts`](../src/tools/ota.ts))."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-61946b71",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/upload.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`target === \"filesystem\"` → `hardwareLockManager.withImplicitLock(() =\u003e uploadFilesystem(...))` ([`src/tools/upload.ts`](../src/tools/upload.ts))."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-a75f337b",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/agent.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`verify` supplied → `agentFlashMonitorVerify()` ([`src/tools/agent.ts`](../src/tools/agent.ts))."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-961bc908",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/flash.ts",
+          "src/core/esp-direct-upload.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "Default `\"firmware\"` → `uploadFirmwareCore()` ([`src/core/flash.ts`](../src/core/flash.ts)) forwarding `noBuild`, `appOnly`, `beforeReset`, and `bootloopRetryTimeoutMs` ([`src/core/esp-direct-upload.ts`](../src/core/esp-direct-upload.ts))."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-d8a958bd",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/build.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_task_control`** ([`src/agy/tools/build.ts`](../src/agy/tools/build.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-4aac551d",
+      "dossier_scope": "src/core",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/tasks.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Core Backing**: `cancelTaskCore()` ([`src/core/tasks.ts`](../src/core/tasks.ts)), `hardwareLockManager.releaseLock()`, `killAllTrackedProcesses()`."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-048c89af",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/diagnostics.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_decode_backtrace`** ([`src/agy/tools/diagnostics.ts`](../src/agy/tools/diagnostics.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-1a1ab070",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/analysis.ts",
+          "src/tools/coredump.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Core Backing**: `decodeBacktrace()` ([`src/tools/analysis.ts`](../src/tools/analysis.ts)) for crash text; offline core dumps via `executeCoredump()` ([`src/tools/coredump.ts`](../src/tools/coredump.ts)) with ELF resolution via `.pio/build/\u003cenv\u003e/firmware.elf` → `findFirmwareArtifact()` → `collectBuildMetadata()` (`PR-01` Option-2 bypass allows `executeCoredump` with zero `POLICY_DENIED`)."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-4e8ac896",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/diagnostics.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_size_report`** ([`src/agy/tools/diagnostics.ts`](../src/agy/tools/diagnostics.ts))"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-bdd23402",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/analysis.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Core Backing**: `firmwareSizeReport()` ([`src/tools/analysis.ts`](../src/tools/analysis.ts))."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-71170dff",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/tools/boards.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_boards`**: `{ query?, boardId?, platform?, framework?, limit? }` → `searchBoards()`, `listBoards()`, `getBoardInfo()` ([`src/tools/boards.ts`](../src/tools/boards.ts))."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-aa274730",
+      "dossier_scope": "src/agy/state",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/state/serial-service.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`pio_serial_monitor`**: `{ action?: \"status\" | \"start\" | \"stop\" | \"read\" | \"capture\" | \"health\", projectDir?, port?, sessionId?, baudRate?, cursor?, durationSeconds?, expect?, maxLines? }` (`_meta.ui.resourceUri = \"ui://pio-agy/serial/v1.html\"`, `aux_pane` entrypoint) → unified `PolicySerialSessionService` singleton in [`src/agy/state/serial-service.ts`](../src/agy/state/serial-service.ts)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-530cee5b",
+      "dossier_scope": "src/agy/tools",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy/tools/advanced.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Optional Opt-In Advanced Tools (`PIO_AGY_ENABLE_ADVANCED_TOOLS=true`) in [`src/agy/tools/advanced.ts`](../src/agy/tools/advanced.ts):** Power users running JTAG/SWD probes or custom SCons targets can opt into two gated tools without cluttering everyday model context: **`pio_debug`** (wrapping `debug_start` / `debug_cmd` / `debug_list` / `debug_stop`) **`pio_run_target`** (`destructiveHint: tr..."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-53b4c2dc",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`bridge.ts` — Concurrency-Safe Host Bridge (`RpcQueue`)**:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-7c5e05dc",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Hard 4-In-Flight Guarantee**: Wraps `app.callServerTool()` in a priority FIFO queue (`MAX_IN_FLIGHT = 4`, reserving interactive slots and capping background polling)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-1679d621",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Visibility-Aware Single-Flight Polling**: `pio_app_poll_delta` polls at `500 ms` while active, backs off to `4,000 ms` when idle, and pauses when `document.visibilityState === \"hidden\"`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5ca63861",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Capability-Gated Antigravity Extensions**:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-a6a195cf",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`com.google.antigravity/toggle-aux-pane` (`tabType: \"fileView\"`, `uri: \"file:///...\"`) opens source files or log artifacts in `aux_pane`; automatically falls back to `pio_app_read_log_tail` in `global` sidebar views."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-de4691c7",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`app.getHostCapabilities()?.updateModelContext` gates *\"Attach to Chat\"* context pills (hidden in `global`)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-fc566e4c",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`app.getHostCapabilities()?.message` gates *\"Ask Agent\"* / background investigation messages (`_meta: { \"com.google.antigravity/message\": { target: \"new\" } }`, hidden in `global`)."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-dea515c9",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`theme.ts` — Native Host Theming (`useAgyHostContext`)**:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-422e2d9c",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "Registers `ontoolinput`, `ontoolresult`, `ontoolcancelled`, and `onhostcontextchanged` **before** calling `app.connect()`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-edc156a8",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "Calls `applyDocumentTheme()` and `applyHostStyleVariables()` after `connect()` and on every `onhostcontextchanged`."
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-5c3e42fa",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`safe-ansi.tsx` — XSS-Safe Log Renderer**:"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-097c95e9",
+      "dossier_scope": "apps/src/shared",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "apps/src/shared"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "Pure React ANSI SGR parser rendering `\u003cspan\u003e` elements with CSS variable classes — zero `dangerouslySetInnerHTML`."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-290b9071",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`EventTracker` subscribes on `start()` to `portalEvents` events (`agent_activity`, `build_log`, `build_clear`, `serial_log`, `spooler_states`, `command_history_updated`, `safety_state_updated`, `hardware_state_updated`, `workspace_state`, `workspaces_updated`, `lock_state`), incrementing a monotonic `revision` integer and storing bounded redacted lines per task/port key (`500` lines / `256 KiB`..."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-0981410c",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Zero-idle hardware polling**: A 5-second `listDevices()` refresh starts only when `markUiPollActive()` is called and stops automatically once `Date.now() - lastUiPollAt \u003e= 15_000`."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-bc4638c3",
+      "dossier_scope": "src/core/policy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/core/policy/bypass.ts"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Default Strict Everywhere Else**: `policyBypassEnabled` in [`src/core/policy/bypass.ts`](../src/core/policy/bypass.ts) defaults strictly to `false` so existing CLI commands, legacy MCP server entrypoints, and policy tests behave 100% identically."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-f3a16fd2",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Zero-I/O Standalone Mode in `src/agy/`**: `createAgyServer()` and `main()` call `enablePolicyBypassMode()` immediately on startup. `buildBypassPolicyState()` synthesizes an in-memory `EffectivePolicyState`:"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-e6444a71",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`profile: \"standalone\"`, `source: \"bypass:standalone\"`, `digest: \"bypass-standalone-v1\"`"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-f3376460",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`allow: Object.keys(actionRiskLevels)`, `approval_required: []`, `deny: []`"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-01ecf92a",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`require_workspace_boundary: false`, `require_device_lock_for_upload: true`, `redact_secrets_from_logs: true`, `audit_all_agent_actions: false`"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-44bb946b",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Safety Retained Without Policy Ceremony**:"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-89113bd2",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`hardwareLockManager` (`~/.platformio-mcp` `SERVER_DATA_DIR`) continues enforcing exclusive physical port custody across `pio-antigravity` and `platformio-mcp`."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-548bbdda",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`redactSecretsInText` and `redactUnknownSecrets` redact credentials across all tool inputs, outputs, command history, and log tails."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-79c7518b",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "`validateProjectPath` (plus explicit filesystem root `/` rejection in `dispatchAgyTool`), `validateEnvironmentName`, and MCP safety annotations (`readOnlyHint` vs. `destructiveHint`) remain enforced."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-5e148e14",
+      "dossier_scope": "src/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "src/agy"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "Offline coredump reads (`executeCoredump`) and explicit `(projectDir, environment, port)` flashing execute cleanly without `POLICY_DENIED` or `.pio-mcp-policy.json` interference."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-04a07b63",
+      "dossier_scope": "plugins/pio-antigravity",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/pio-antigravity/plugin.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`plugins/pio-antigravity/plugin.json`** (strictly valid Antigravity top-level fields only):"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-3a01e7f1",
+      "dossier_scope": "plugins/pio-antigravity",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "plugins/pio-antigravity/mcp_config.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**`plugins/pio-antigravity/mcp_config.json`** (zero `..` in `args[0]`):"
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-a0b285b0",
+      "dossier_scope": "build/agy",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "build/agy/index.js"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "Verifies `build/agy/index.js` exists before spawning (exiting with code `1` and `\"Run npm run agy:build first\"` if missing) and forwards stdio + `SIGINT`/`SIGTERM`."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-4f1fd2cd",
+      "dossier_scope": "root",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "package.json"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "**Additive `package.json` Scripts** (existing scripts untouched):"
+      }
+    },
+    {
+      "type": "add",
+      "entry_id": "docseed-1b45655c",
+      "dossier_scope": "root",
+      "timestamp": "2026-11-26T20:20:51Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          "vitest.config.ts"
+        ],
+        "entry_type": "invariant",
+        "evidence": [
+          "doc:docs/pio-antigravity-design-spec.md"
+        ],
+        "kind": "semantic",
+        "source_doc_blob_sha": "f5c49553e1e222aaccbef4be16bdef80a5bca3bf",
+        "source_doc_path": "docs/pio-antigravity-design-spec.md",
+        "text": "Root `vitest.config.ts` excludes `apps/**` so Vitest root runs avoid JSDOM/React bundling conflicts."
+      }
+    },
+    {
+      "type": "retire",
+      "entry_id": "docseed-82d26024",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "reason": "source_doc_updated: docs/pio-antigravity-design-spec.md (f5c49553e1e2)"
+      }
+    },
+    {
+      "type": "retire",
+      "entry_id": "docseed-c0eaa896",
+      "dossier_scope": "src/tools",
+      "timestamp": "2026-11-26T20:26:04.334597Z",
+      "source": "doc-seed",
+      "fields": {
+        "reason": "source_doc_updated: docs/pio-antigravity-design-spec.md (f5c49553e1e2)"
+      }
+    }
+  ],
+  "created_at": "2026-11-26T20:26:04.72246Z",
+  "batch_id": "01M8CRJSHJDTVVKE3DNNBQT62S"
+}

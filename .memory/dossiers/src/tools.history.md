@@ -23,6 +23,9 @@
 ### [docseed-60fd032b] `verify` supplied → `agentFlashMonitorVerify()` ([`src/tools/agent.ts`](../src/tools/agent.ts#L726)) / `executeFlashVerification()` ([`src/tools/flash-verification.ts`](../src/tools/flash-verification.ts#L45)).
 `invariant · kind: semantic · anchors: src/tools/agent.ts, src/tools/flash-verification.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 
+### [docseed-82d26024] **`pio_boards`**: `{ query?, boardId?, platform?, framework?, limit? }` → `searchBoards()`, `listBoards()`, `getBoardInfo()` ([`src/tools/boards.ts`](../src/tools/boards.ts)).
+`invariant · kind: semantic · anchors: src/tools/boards.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
+
 ### [docseed-84dbc98d] **Core Backing**: `listInstalledLibraries()`, `searchLibraries()` ([`src/tools/libraries.ts`](../src/tools/libraries.ts)), `inspectDependencies()` ([`src/tools/dependency-inspection.ts`](../src/tools/dependency-inspection.ts#L32)), `executePackageAction()` ([`src/tools/packages.ts`](../src/tools/packages.ts#L168)).
 `invariant · kind: semantic · anchors: src/tools/libraries.ts, src/tools/dependency-inspection.ts, src/tools/packages.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 
@@ -40,6 +43,9 @@
 
 ### [docseed-bf968f69] **Core Backing**: `checkProject()` ([`src/tools/build.ts`](../src/tools/build.ts#L260)).
 `invariant · kind: semantic · anchors: src/tools/build.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
+
+### [docseed-c0eaa896] **Core Backing**: `listDevices()` ([`src/tools/devices.ts`](../src/tools/devices.ts)), `resolveTarget()` ([`src/core/target-resolution.ts`](../src/core/target-resolution.ts)), `getSpoolerStates()` ([`src/tools/monitor.ts`](../src/tools/monitor.ts)), `hardwareLockManager.getLockStatus()`, `diagnoseTargetPortFailure()` ([`src/tools/run-target.ts`](../src/tools/run-target.ts)).
+`invariant · kind: semantic · anchors: src/tools/devices.ts, src/core/target-resolution.ts, src/tools/monitor.ts, src/tools/run-target.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 
 ### [docseed-d5fb6317] `target === "filesystem"` → `uploadFilesystem()` ([`src/tools/upload.ts`](../src/tools/upload.ts#L53)).
 `invariant · kind: semantic · anchors: src/tools/upload.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
