@@ -5,7 +5,7 @@ pr_id: PR-07
 title: Overhaul Cockpit Tasks & Logs UX with attached logs, Has logs filter, smart
   Auto-track, and saved log browser
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/cockpit/types.ts
 - apps/src/cockpit/CockpitApp.tsx
@@ -33,7 +33,24 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 161071db390b2b0c231618eae6f4965c769f55c4606ebac676c1749be6a8c4a3
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 3
+  receipt_id: rcpt_6cf75ec54d4c
+  commit_sha: 797b7d97688780599c682b912222af0ddb0e3839
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/shared/styles.css
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/prefs-store.ts"
+    "src/agy/tools/app-only.ts" && npm run agy:test: Duration  1.45s (transform 933ms,
+    setup 0ms, import 1.88s, tests 2.07s, environment 1.77s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-07.2 — Cockpit Tasks & Logs UX Overhaul

@@ -6,7 +6,8 @@
  * `pio_project_context`, and `pio_libraries` structuredContent contracts.
  *
  * Provides:
- * - CockpitFocusTab: Supported Cockpit view/focus tab identifiers.
+ * - CockpitFocusTab: Supported Cockpit focus target identifiers (including backwards-compatible `logs`).
+ * - CockpitViewTab: Supported top-level Cockpit view tab identifiers (`tasks`, `devices`, `config`).
  * - CockpitSourceFilter: Task stream source filter modes (`all`, `agent`, `dashboard`).
  * - CockpitTaskRecord: Compact nested task metadata inside a command record.
  * - CockpitCommandRecord: Compact recent command execution record.
@@ -17,6 +18,7 @@
  * - CockpitProjectContext: Active workspace PlatformIO context summary.
  * - CockpitOpenTabRef: Persisted UI tab reference stored in `prefs.openTabs`.
  * - CockpitPrefs: Persisted UI preferences returned by snapshot/save_prefs.
+ * - CockpitSavedLogFile: Compact descriptor for a saved workspace `.log` file.
  * - CockpitHydrationPayload: Merged payload from `pio_workbench` or `pio_app_snapshot`.
  * - CockpitLogTailResult: Redacted log tail payload from `pio_app_read_log_tail`.
  * - CockpitSavePrefsResult: Preferences save response from `pio_app_save_prefs`.
@@ -26,7 +28,10 @@
  * - CockpitInstalledLibsResult: Installed libraries list from `pio_libraries` (`installed`).
  * - CockpitLogDrawerState: UI state for the inline Full Log Tail Drawer.
  * - isCockpitFocusTab: Type guard for valid focus tab names.
+ * - normalizeCockpitFocusTab: Normalizes incoming focus values (`logs` -> `tasks`) to a {@link CockpitViewTab}.
  * - normalizeSourceFilter: Normalizes arbitrary preference strings to a CockpitSourceFilter.
+ * - normalizeSavedLogs: Normalizes saved workspace log entries safely.
+ * - parseCockpitPrefs: Validates persisted UI preferences safely.
  * - parseCockpitPayload: Extracts typed hydration fields from unknown structuredContent.
  * - parseLogTailResult: Extracts typed log tail fields from `pio_app_read_log_tail`.
  * - parseSavePrefsResult: Extracts typed preferences fields from `pio_app_save_prefs`.
@@ -41,9 +46,15 @@
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 
 /**
- * Supported Cockpit focus tabs (`tasks`, `logs`, `devices`, `config`).
+ * Supported Cockpit focus targets (`tasks`, `logs`, `devices`, `config`).
+ * Note: `"logs"` is retained for backwards compatibility and normalizes to `"tasks"`.
  */
 export type CockpitFocusTab = "tasks" | "logs" | "devices" | "config";
+
+/**
+ * Supported top-level Cockpit view tabs (`tasks`, `devices`, `config`).
+ */
+export type CockpitViewTab = "tasks" | "devices" | "config";
 
 /**
  * Supported task stream source filter modes.
@@ -188,10 +199,22 @@ export interface CockpitOpenTabRef {
 export interface CockpitPrefs {
   activeWorkspace?: string; // Persisted active workspace directory
   autoTrack?: boolean; // Whether UI automatically tracks latest workspace/task
+  hasLogsOnly?: boolean; // Whether Task Stream filters to commands/tasks with logs
   sourceFilter?: string; // Saved task stream source filter
   openTabs?: CockpitOpenTabRef[]; // Saved UI tab references
   serialFilters?: Record<string, string>; // Per-port serial filter patterns
   updatedAt?: string; // ISO-8601 timestamp of last save
+}
+
+/**
+ * Compact descriptor for a saved workspace `.log` file returned by `pio_app_snapshot`.
+ */
+export interface CockpitSavedLogFile {
+  path: string; // Absolute path to the workspace log file
+  name: string; // Log filename (e.g., build-esp32s3.log)
+  category: string; // Subdirectory category (`build`, `upload`, `test`, `serial`, or `logs`)
+  sizeBytes: number; // File size in bytes
+  mtimeMs: number; // Last modified epoch timestamp in ms
 }
 
 /**
@@ -208,6 +231,7 @@ export interface CockpitHydrationPayload {
   lockState: CockpitLockState | undefined; // Hardware lock status if provided
   prefs: CockpitPrefs | undefined; // Saved UI preferences if provided
   revision: number | undefined; // Monotonic tracker revision if provided
+  savedLogs?: CockpitSavedLogFile[]; // Recent saved workspace log files if provided
   projectContext: CockpitProjectContext | undefined; // Project summary if provided
   focus: CockpitFocusTab | undefined; // Requested tab focus from pio_workbench
   taskId: string | undefined; // Requested selected task ID from pio_workbench
@@ -352,6 +376,25 @@ export function isCockpitFocusTab(value: unknown): value is CockpitFocusTab {
 }
 
 /**
+ * Normalizes an incoming focus target (including legacy `"logs"`) to a valid
+ * top-level {@link CockpitViewTab}.
+ *
+ * @param value - Unknown focus value from tool input or structuredContent.
+ * @returns Normalized `"tasks" | "devices" | "config"` view tab, or `undefined`.
+ */
+export function normalizeCockpitFocusTab(
+  value: unknown,
+): CockpitViewTab | undefined {
+  if (value === "logs" || value === "tasks") {
+    return "tasks";
+  }
+  if (value === "devices" || value === "config") {
+    return value;
+  }
+  return undefined;
+}
+
+/**
  * Normalizes an arbitrary string preference into a supported {@link CockpitSourceFilter}.
  *
  * @param value - Raw filter string from preferences or controls.
@@ -488,11 +531,102 @@ export function normalizeLockState(raw: unknown): CockpitLockState | undefined {
   };
 }
 
-function normalizePrefs(raw: unknown): CockpitPrefs | undefined {
+/**
+ * Validates and normalizes persisted Cockpit UI preferences from snapshot or
+ * `pio_app_save_prefs` responses.
+ *
+ * @param raw - Unknown preferences object.
+ * @returns Normalized {@link CockpitPrefs} or `undefined` when invalid.
+ */
+export function parseCockpitPrefs(raw: unknown): CockpitPrefs | undefined {
   if (!isRecord(raw)) {
     return undefined;
   }
-  return raw as CockpitPrefs;
+  const serialFilters: Record<string, string> = {};
+  let hasSerialFilters = false;
+  if (isRecord(raw.serialFilters)) {
+    for (const [key, val] of Object.entries(raw.serialFilters)) {
+      if (typeof val === "string") {
+        serialFilters[key] = val;
+        hasSerialFilters = true;
+      }
+    }
+  }
+  const openTabs = Array.isArray(raw.openTabs)
+    ? raw.openTabs.filter(
+        (tab): tab is CockpitOpenTabRef =>
+          isRecord(tab) &&
+          typeof tab.id === "string" &&
+          typeof tab.title === "string" &&
+          (tab.kind === "log" ||
+            tab.kind === "serial" ||
+            tab.kind === "file" ||
+            tab.kind === "task"),
+      )
+    : undefined;
+
+  return {
+    ...(typeof raw.activeWorkspace === "string"
+      ? { activeWorkspace: raw.activeWorkspace }
+      : {}),
+    ...(typeof raw.autoTrack === "boolean"
+      ? { autoTrack: raw.autoTrack }
+      : {}),
+    ...(typeof raw.hasLogsOnly === "boolean"
+      ? { hasLogsOnly: raw.hasLogsOnly }
+      : {}),
+    ...(typeof raw.sourceFilter === "string"
+      ? { sourceFilter: raw.sourceFilter }
+      : {}),
+    ...(openTabs !== undefined ? { openTabs } : {}),
+    ...(hasSerialFilters ? { serialFilters } : {}),
+    ...(typeof raw.updatedAt === "string"
+      ? { updatedAt: raw.updatedAt }
+      : {}),
+  };
+}
+
+/**
+ * Normalizes an unknown array of saved workspace log entries safely.
+ *
+ * @param raw - Unknown array from `pio_app_snapshot` `savedLogs`.
+ * @returns Validated {@link CockpitSavedLogFile} array.
+ */
+export function normalizeSavedLogs(raw: unknown): CockpitSavedLogFile[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const entries: CockpitSavedLogFile[] = [];
+  for (const item of raw) {
+    if (
+      !isRecord(item) ||
+      typeof item.path !== "string" ||
+      item.path.trim().length === 0
+    ) {
+      continue;
+    }
+    const fallbackName = item.path.split(/[\\/]/).pop() ?? item.path;
+    entries.push({
+      path: item.path,
+      name:
+        typeof item.name === "string" && item.name.trim().length > 0
+          ? item.name
+          : fallbackName,
+      category:
+        typeof item.category === "string" && item.category.trim().length > 0
+          ? item.category
+          : "logs",
+      sizeBytes:
+        typeof item.sizeBytes === "number" && Number.isFinite(item.sizeBytes)
+          ? item.sizeBytes
+          : 0,
+      mtimeMs:
+        typeof item.mtimeMs === "number" && Number.isFinite(item.mtimeMs)
+          ? item.mtimeMs
+          : 0,
+    });
+  }
+  return entries;
 }
 
 function normalizeProjectContext(
@@ -585,8 +719,11 @@ export function parseCockpitPayload(
       ? normalizeSpoolers(raw.spoolers)
       : undefined,
     lockState: normalizeLockState(raw.lockState),
-    prefs: normalizePrefs(raw.prefs),
+    prefs: parseCockpitPrefs(raw.prefs),
     revision: typeof raw.revision === "number" ? raw.revision : undefined,
+    ...(Array.isArray(raw.savedLogs)
+      ? { savedLogs: normalizeSavedLogs(raw.savedLogs) }
+      : {}),
     projectContext: normalizeProjectContext(raw.projectContext),
     focus: isCockpitFocusTab(raw.focus) ? raw.focus : undefined,
     taskId:
@@ -630,7 +767,7 @@ export function parseSavePrefsResult(
   return {
     saved: raw.saved,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : "",
-    prefs: normalizePrefs(raw.prefs) ?? {},
+    prefs: parseCockpitPrefs(raw.prefs) ?? {},
   };
 }
 
@@ -662,7 +799,7 @@ export function parseManageWorkspacesResult(
     action: raw.action,
     workspaces,
     activeProjectDir,
-    prefs: normalizePrefs(raw.prefs),
+    prefs: parseCockpitPrefs(raw.prefs),
   };
 }
 

@@ -38,6 +38,7 @@ import { SafeAnsiLog } from "../shared/safe-ansi";
 import { useAgyHostContext } from "../shared/theme";
 import {
   isCockpitFocusTab,
+  normalizeCockpitFocusTab,
   normalizeCommands,
   normalizeDevices,
   normalizeLockState,
@@ -55,18 +56,19 @@ import {
   type CockpitAppProps,
   type CockpitCommandRecord,
   type CockpitDepsCheckResult,
-  type CockpitFocusTab,
   type CockpitInstalledLibsResult,
   type CockpitLockState,
   type CockpitLogDrawerState,
   type CockpitPrefs,
   type CockpitProjectContext,
   type CockpitProjectContextResult,
+  type CockpitSavedLogFile,
   type CockpitSerialDevice,
   type CockpitSerialSession,
   type CockpitSourceFilter,
   type CockpitSpoolerState,
   type CockpitTaskRecord,
+  type CockpitViewTab,
 } from "./types";
 
 const MAX_BUFFERED_LOG_LINES = 500;
@@ -137,6 +139,370 @@ function getStatusBadgeClass(status: string): string {
   }
 }
 
+function getStatusTone(
+  status: string,
+): "running" | "success" | "error" | "warning" | "idle" {
+  switch (status) {
+    case "running":
+      return "running";
+    case "success":
+      return "success";
+    case "error":
+      return "error";
+    case "terminated":
+      return "warning";
+    default:
+      return "idle";
+  }
+}
+
+function formatCompactBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return "0 B";
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function splitLogLines(text: string): string[] {
+  if (!text) {
+    return [];
+  }
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  if (lines.length > 1 && lines[lines.length - 1] === "") {
+    lines.pop();
+  }
+  return lines;
+}
+
+function taskHasLogSource(
+  task: CockpitTaskRecord,
+  taskLogs: Record<string, TaskLogBuffer>,
+): boolean {
+  return (
+    Boolean(task.logPaths && task.logPaths.length > 0) ||
+    Boolean(taskLogs[task.taskId]?.lines.length) ||
+    task.status === "running"
+  );
+}
+
+function commandHasLogSource(
+  cmd: CockpitCommandRecord,
+  taskLogs: Record<string, TaskLogBuffer>,
+): boolean {
+  if (cmd.tasks.length === 0) {
+    return (taskLogs[cmd.id]?.lines.length ?? 0) > 0 || cmd.status === "running";
+  }
+  return cmd.tasks.some((task) => taskHasLogSource(task, taskLogs));
+}
+
+function commandHasLogsOrRunning(
+  cmd: CockpitCommandRecord,
+  taskLogs: Record<string, TaskLogBuffer>,
+): boolean {
+  return (
+    cmd.status === "running" ||
+    (cmd.tasks.length === 0 && (taskLogs[cmd.id]?.lines.length ?? 0) > 0) ||
+    cmd.tasks.some((task) => taskHasLogSource(task, taskLogs))
+  );
+}
+
+type CockpitTaskIconKind =
+  | "build"
+  | "upload"
+  | "test"
+  | "check"
+  | "clean"
+  | "monitor"
+  | "device"
+  | "project"
+  | "package"
+  | "diagnostics"
+  | "status"
+  | "command";
+
+function resolveCommandIconKind(
+  toolName?: string,
+  commandDesc?: string,
+  taskType?: string,
+): CockpitTaskIconKind {
+  const tool = (toolName ?? "").toLowerCase();
+  const type = (taskType ?? "").toLowerCase();
+  const desc = (commandDesc ?? "").toLowerCase();
+
+  // Check explicit tool name / task type identifiers first.
+  const primary = tool || type;
+  if (primary) {
+    if (
+      primary === "pio_flash" ||
+      primary === "upload" ||
+      primary === "flash"
+    ) {
+      return "upload";
+    }
+    if (
+      primary === "pio_serial_monitor" ||
+      primary === "pio_serial_write" ||
+      primary === "start_monitor" ||
+      primary === "stop_monitor" ||
+      primary === "monitor" ||
+      primary === "serial"
+    ) {
+      return "monitor";
+    }
+    if (primary === "pio_test" || primary === "test") {
+      return "test";
+    }
+    if (primary === "pio_check" || primary === "check") {
+      return "check";
+    }
+    if (primary === "pio_clean" || primary === "clean") {
+      return "clean";
+    }
+    if (primary === "pio_build" || primary === "build") {
+      return "build";
+    }
+    if (primary === "pio_devices" || primary === "device") {
+      return "device";
+    }
+    if (
+      primary === "pio_boards" ||
+      primary === "pio_project_context" ||
+      primary === "pio_project_init" ||
+      primary === "project"
+    ) {
+      return "project";
+    }
+    if (
+      primary === "pio_libraries" ||
+      primary === "pio_manage_packages" ||
+      primary === "package"
+    ) {
+      return "package";
+    }
+    if (
+      primary === "pio_decode_backtrace" ||
+      primary === "pio_size_report" ||
+      primary === "pio_partition_table" ||
+      primary === "pio_partition_compare" ||
+      primary === "pio_pin_audit" ||
+      primary === "pio_telemetry_profile" ||
+      primary === "pio_debug" ||
+      primary === "debug" ||
+      primary === "diagnostics"
+    ) {
+      return "diagnostics";
+    }
+    if (
+      primary === "pio_task_status" ||
+      primary === "pio_task_control" ||
+      primary === "status"
+    ) {
+      return "status";
+    }
+  }
+
+  // Fall back to keyword matching across toolName, taskType, and commandDesc.
+  const combined = `${tool} ${type} ${desc}`;
+  if (/\b(upload|flash)\b|-t\s+upload/.test(combined)) {
+    return "upload";
+  }
+  if (/\b(monitor|serial)\b/.test(combined)) {
+    return "monitor";
+  }
+  if (/\b(test)\b/.test(combined)) {
+    return "test";
+  }
+  if (/\b(check)\b/.test(combined)) {
+    return "check";
+  }
+  if (/\b(clean)\b/.test(combined)) {
+    return "clean";
+  }
+  if (/\b(build|run)\b/.test(combined)) {
+    return "build";
+  }
+  if (/\b(device|devices)\b/.test(combined)) {
+    return "device";
+  }
+  if (/\b(board|boards|project|init)\b/.test(combined)) {
+    return "project";
+  }
+  if (/\b(librar|package)\b/.test(combined)) {
+    return "package";
+  }
+  if (/\b(backtrace|size|partition|pin|telemetry|debug|diag)\b/.test(combined)) {
+    return "diagnostics";
+  }
+  if (/\b(status|lock)\b/.test(combined)) {
+    return "status";
+  }
+  return "command";
+}
+
+function TaskIcon({
+  kind,
+  className,
+}: {
+  kind: CockpitTaskIconKind;
+  className?: string;
+}): JSX.Element {
+  const cls = className ? `agy-task-icon ${className}` : "agy-task-icon";
+  const shared = {
+    width: 14,
+    height: 14,
+    viewBox: "0 0 16 16",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.6,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+    "data-icon": kind,
+    className: cls,
+  };
+
+  switch (kind) {
+    case "build":
+      return (
+        <svg {...shared}>
+          <path d="M10.2 2.5a3 3 0 0 0-3.7 3.7L2.6 10.1a1.2 1.2 0 0 0 1.7 1.7l3.9-3.9a3 3 0 0 0 3.7-3.7l-1.8 1.8-1.7-1.7z" />
+        </svg>
+      );
+    case "upload":
+      return (
+        <svg {...shared}>
+          <path d="M8 11V3" />
+          <path d="M4.8 6.2 8 3l3.2 3.2" />
+          <path d="M3 13h10" />
+        </svg>
+      );
+    case "test":
+      return (
+        <svg {...shared}>
+          <path d="M6 2.5h4" />
+          <path d="M6.8 2.5v3.3L3.6 11.4a1.4 1.4 0 0 0 1.2 2.1h6.4a1.4 1.4 0 0 0 1.2-2.1L9.2 5.8V2.5" />
+          <path d="M5.2 9.8h5.6" />
+        </svg>
+      );
+    case "check":
+      return (
+        <svg {...shared}>
+          <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+          <path d="m5.2 8.2 2 2 3.6-4" />
+        </svg>
+      );
+    case "clean":
+      return (
+        <svg {...shared}>
+          <path d="M3 13h10" />
+          <path d="M5 10.5 11.5 4a1.4 1.4 0 0 1 2 2L7 12.5H4.5z" />
+        </svg>
+      );
+    case "monitor":
+      return (
+        <svg {...shared}>
+          <rect x="2" y="2.5" width="12" height="9.5" rx="1.6" />
+          <path d="m5 6 2 1.5L5 9" />
+          <path d="M8.5 9H11" />
+          <path d="M5.5 14h5" />
+        </svg>
+      );
+    case "device":
+      return (
+        <svg {...shared}>
+          <path d="M8 13.5V5" />
+          <path d="M8 9.5 5.2 7V5.5" />
+          <path d="M8 8.2 10.8 6V4.5" />
+          <path d="M6.5 4.2 8 2.5l1.5 1.7" />
+          <circle cx="8" cy="13" r="1.1" />
+        </svg>
+      );
+    case "project":
+      return (
+        <svg {...shared}>
+          <path d="M2.5 4.2a1.2 1.2 0 0 1 1.2-1.2h3l1.3 1.5h4.3a1.2 1.2 0 0 1 1.2 1.2v6.1a1.2 1.2 0 0 1-1.2 1.2H3.7a1.2 1.2 0 0 1-1.2-1.2z" />
+        </svg>
+      );
+    case "package":
+      return (
+        <svg {...shared}>
+          <path d="M8 2.2 13 4.8v6.4L8 13.8 3 11.2V4.8z" />
+          <path d="M3 4.8 8 7.4l5-2.6" />
+          <path d="M8 7.4v6.4" />
+        </svg>
+      );
+    case "diagnostics":
+      return (
+        <svg {...shared}>
+          <path d="M2 8.5h2.6l1.7-4 2.5 7 1.8-3H14" />
+        </svg>
+      );
+    case "status":
+      return (
+        <svg {...shared}>
+          <circle cx="8" cy="8" r="5.5" />
+          <path d="M8 5v3.2l2.2 1.4" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...shared}>
+          <circle cx="8" cy="8" r="2.2" />
+          <path d="M8 2.2v1.6M8 12.2v1.6M2.2 8h1.6M12.2 8h1.6M3.9 3.9l1.1 1.1M11 11l1.1 1.1M12.1 3.9 11 5M5 11l-1.1 1.1" />
+        </svg>
+      );
+  }
+}
+
+function SourceIcon({
+  source,
+  className,
+}: {
+  source?: string;
+  className?: string;
+}): JSX.Element {
+  const kind = source === "dashboard" ? "dashboard" : "agent";
+  const cls = className ? `agy-source-icon ${className}` : "agy-source-icon";
+  const shared = {
+    width: 14,
+    height: 14,
+    viewBox: "0 0 16 16",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.6,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+    "data-icon": kind,
+    className: cls,
+  };
+
+  if (kind === "dashboard") {
+    return (
+      <svg {...shared}>
+        <rect x="2" y="2.5" width="12" height="9" rx="1.5" />
+        <path d="M5.5 14h5" />
+        <path d="M8 11.5V14" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg {...shared}>
+      <rect x="3" y="4.5" width="10" height="8" rx="2" />
+      <path d="M8 2.2v2.3" />
+      <path d="M6 8.2h.2M10 8.2h.2" />
+      <path d="M6 10.5h4" />
+    </svg>
+  );
+}
+
 function formatShortTime(timestamp: number): string {
   if (!Number.isFinite(timestamp) || timestamp <= 0) {
     return "";
@@ -168,12 +534,23 @@ function collectTaskTargets(
   return targets;
 }
 
+function targetHasLogsOrRunning(
+  target: SelectableTaskTarget,
+  taskLogs: Record<string, TaskLogBuffer>,
+): boolean {
+  return target.task
+    ? taskHasLogSource(target.task, taskLogs)
+    : (taskLogs[target.command.id]?.lines.length ?? 0) > 0 ||
+        target.command.status === "running";
+}
+
 function resolveTaskSelection(
   commands: CockpitCommandRecord[],
   currentSelectedId: string | null,
   explicitTaskId: string | undefined,
   autoTrack: boolean,
   prevTopCommandId: string | null,
+  taskLogs: Record<string, TaskLogBuffer>,
 ): string | null {
   if (explicitTaskId && explicitTaskId.trim().length > 0) {
     return explicitTaskId;
@@ -184,14 +561,29 @@ function resolveTaskSelection(
     return currentSelectedId;
   }
 
-  const nextTopCommandId = commands[0]?.id ?? null;
+  const topCommand = commands[0];
+  const nextTopCommandId = topCommand?.id ?? null;
   if (
     autoTrack &&
     nextTopCommandId !== null &&
     prevTopCommandId !== null &&
     nextTopCommandId !== prevTopCommandId
   ) {
-    return targets[0].targetId;
+    if (topCommand && commandHasLogsOrRunning(topCommand, taskLogs)) {
+      const topTargets = collectTaskTargets([topCommand]);
+      const preferredTop =
+        topTargets.find((target) =>
+          targetHasLogsOrRunning(target, taskLogs),
+        ) ?? topTargets[0];
+      if (preferredTop) {
+        return preferredTop.targetId;
+      }
+    } else if (
+      currentSelectedId &&
+      targets.some((target) => target.targetId === currentSelectedId)
+    ) {
+      return currentSelectedId;
+    }
   }
 
   if (
@@ -201,7 +593,10 @@ function resolveTaskSelection(
     return currentSelectedId;
   }
 
-  return targets[0].targetId;
+  const preferred = targets.find((target) =>
+    targetHasLogsOrRunning(target, taskLogs),
+  );
+  return (preferred ?? targets[0]).targetId;
 }
 
 function formatWorkspaceLabel(dir: string): string {
@@ -242,7 +637,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     [],
   );
 
-  const [activeTab, setActiveTab] = useState<CockpitFocusTab>("tasks");
+  const [activeTab, setActiveTab] = useState<CockpitViewTab>("tasks");
   const [activeProjectDir, setActiveProjectDir] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<string[]>([]);
   const [devices, setDevices] = useState<CockpitSerialDevice[]>([]);
@@ -254,12 +649,18 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     isLocked: false,
   });
   const [prefs, setPrefs] = useState<CockpitPrefs>({});
+  const [savedLogs, setSavedLogs] = useState<CockpitSavedLogFile[]>([]);
+  const [selectedSavedLogPath, setSelectedSavedLogPath] = useState<string>("");
+  const [savedLogContents, setSavedLogContents] = useState<
+    Record<string, string[]>
+  >({});
   const [projectContext, setProjectContext] = useState<
     CockpitProjectContext | undefined
   >(undefined);
   const [revision, setRevision] = useState<number>(0);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [taskLogs, setTaskLogs] = useState<Record<string, TaskLogBuffer>>({});
+  const [revealLogTrigger, setRevealLogTrigger] = useState<number>(0);
   const [drawer, setDrawer] =
     useState<CockpitLogDrawerState>(INITIAL_DRAWER_STATE);
   const [isHydrating, setIsHydrating] = useState<boolean>(false);
@@ -308,6 +709,10 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const inFlightPolledTaskIdRef = useRef<string | undefined>(undefined);
   const lastProcessedToolResultRef = useRef<unknown>(undefined);
   const lastProcessedToolInputRef = useRef<unknown>(undefined);
+  const logsPanelRef = useRef<HTMLElement | null>(null);
+  const pendingRevealLogPanelRef = useRef<boolean>(false);
+  const inFlightTailKeysRef = useRef<Set<string>>(new Set());
+  const loadedTailKeysRef = useRef<Set<string>>(new Set());
 
   activeProjectDirRef.current = activeProjectDir;
   selectedTaskIdRef.current = selectedTaskId;
@@ -317,9 +722,33 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   taskLogsRef.current = taskLogs;
 
   const autoTrack = prefs.autoTrack ?? true;
+  const hasLogsOnly = prefs.hasLogsOnly ?? false;
   const sourceFilter: CockpitSourceFilter = normalizeSourceFilter(
     prefs.sourceFilter,
   );
+
+  const revealTaskLogPanel = useCallback(() => {
+    setActiveTab("tasks");
+    pendingRevealLogPanelRef.current = true;
+    setRevealLogTrigger((count) => count + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingRevealLogPanelRef.current || activeTab !== "tasks") {
+      return;
+    }
+    pendingRevealLogPanelRef.current = false;
+    const panelEl = logsPanelRef.current;
+    if (!panelEl) {
+      return;
+    }
+    if (typeof panelEl.scrollIntoView === "function") {
+      panelEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    if (typeof panelEl.focus === "function") {
+      panelEl.focus({ preventScroll: true });
+    }
+  }, [activeTab, revealLogTrigger]);
 
   const applyHydrationPayload = useCallback(
     (
@@ -369,16 +798,28 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       revisionRef.current = incomingRev;
       setRevision(incomingRev);
 
+      let changedDir = false;
       if (payload.hasActiveProjectDir) {
-        const changedDir =
-          payload.activeProjectDir !== activeProjectDirRef.current;
+        changedDir = payload.activeProjectDir !== activeProjectDirRef.current;
         activeProjectDirRef.current = payload.activeProjectDir;
         setActiveProjectDir(payload.activeProjectDir);
         if (changedDir) {
           setProjectContextDetails(undefined);
           setDepsCheckResult(undefined);
           setInstalledLibsResult(undefined);
+          setSelectedSavedLogPath("");
+          setSavedLogContents({});
+          loadedTailKeysRef.current.clear();
         }
+      }
+
+      if (payload.savedLogs !== undefined) {
+        setSavedLogs(payload.savedLogs);
+      } else if (
+        (options.forceApply && options.source === "snapshot") ||
+        changedDir
+      ) {
+        setSavedLogs([]);
       }
 
       if (payload.workspaces !== undefined) {
@@ -412,19 +853,29 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           payload.taskId,
           nextAutoTrack,
           prevTop,
+          taskLogsRef.current,
         );
         selectedTaskIdRef.current = nextSelected;
         setSelectedTaskId(nextSelected);
+        if (payload.taskId) {
+          setSelectedSavedLogPath("");
+        }
       } else if (payload.taskId) {
         selectedTaskIdRef.current = payload.taskId;
         setSelectedTaskId(payload.taskId);
+        setSelectedSavedLogPath("");
       }
 
       if (payload.focus) {
-        setActiveTab(payload.focus);
+        const normalizedFocus = normalizeCockpitFocusTab(payload.focus);
+        if (payload.focus === "logs") {
+          revealTaskLogPanel();
+        } else if (normalizedFocus) {
+          setActiveTab(normalizedFocus);
+        }
       }
     },
-    [],
+    [revealTaskLogPanel],
   );
 
   const fetchSerialStatus = useCallback(
@@ -608,6 +1059,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         undefined,
         currentAutoTrack,
         prevTop,
+        taskLogsRef.current,
       );
       if (nextSelected !== selectedTaskIdRef.current) {
         selectedTaskIdRef.current = nextSelected;
@@ -653,7 +1105,14 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     lastProcessedToolInputRef.current = toolInput;
     const args = toolInput.arguments as Record<string, unknown> | undefined;
     if (args && isCockpitFocusTab(args.focus)) {
-      setActiveTab(args.focus);
+      if (args.focus === "logs") {
+        revealTaskLogPanel();
+      } else {
+        const normalizedFocus = normalizeCockpitFocusTab(args.focus);
+        if (normalizedFocus) {
+          setActiveTab(normalizedFocus);
+        }
+      }
     }
     if (
       args &&
@@ -662,8 +1121,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     ) {
       selectedTaskIdRef.current = args.taskId;
       setSelectedTaskId(args.taskId);
+      setSelectedSavedLogPath("");
     }
-  }, [toolInput]);
+  }, [revealTaskLogPanel, toolInput]);
 
   // React to `ontoolresult` pushes from `pio_workbench({ projectDir, focus, taskId })`.
   useEffect(() => {
@@ -757,40 +1217,210 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   }, [activeProjectDir, workspaces]);
 
   const filteredCommands = useMemo(() => {
-    if (sourceFilter === "all") {
-      return commands;
+    const bySource =
+      sourceFilter === "all"
+        ? commands
+        : commands.filter((cmd) => cmd.source === sourceFilter);
+    if (!hasLogsOnly) {
+      return bySource;
     }
-    return commands.filter((cmd) => cmd.source === sourceFilter);
-  }, [commands, sourceFilter]);
-
-  const activeSelection = useMemo(() => {
-    const allTargets = collectTaskTargets(commands);
-    if (selectedTaskId) {
-      const match = allTargets.find(
-        (target) => target.targetId === selectedTaskId,
-      );
-      if (match) {
-        return match;
+    const filtered: CockpitCommandRecord[] = [];
+    for (const cmd of bySource) {
+      if (!commandHasLogsOrRunning(cmd, taskLogs)) {
+        continue;
+      }
+      if (cmd.tasks.length > 0) {
+        const matchingTasks = cmd.tasks.filter((task) =>
+          taskHasLogSource(task, taskLogs),
+        );
+        if (matchingTasks.length > 0) {
+          filtered.push({ ...cmd, tasks: matchingTasks });
+        } else if (cmd.status === "running") {
+          filtered.push(cmd);
+        }
+      } else {
+        filtered.push(cmd);
       }
     }
+    return filtered;
+  }, [commands, hasLogsOnly, sourceFilter, taskLogs]);
+
+  const activeSelection = useMemo(() => {
     const filteredTargets = collectTaskTargets(filteredCommands);
-    return filteredTargets[0] ?? allTargets[0] ?? null;
-  }, [commands, filteredCommands, selectedTaskId]);
+    const allTargets = collectTaskTargets(commands);
+    const isFiltered = hasLogsOnly || sourceFilter !== "all";
+    if (selectedTaskId) {
+      const filteredMatch = filteredTargets.find(
+        (target) => target.targetId === selectedTaskId,
+      );
+      if (filteredMatch) {
+        return filteredMatch;
+      }
+      if (!isFiltered) {
+        const allMatch = allTargets.find(
+          (target) => target.targetId === selectedTaskId,
+        );
+        if (allMatch) {
+          return allMatch;
+        }
+      }
+    }
+    return filteredTargets[0] ?? (isFiltered ? null : (allTargets[0] ?? null));
+  }, [commands, filteredCommands, hasLogsOnly, selectedTaskId, sourceFilter]);
 
   const selectedCommand = activeSelection?.command ?? null;
   const selectedTask = activeSelection?.task ?? null;
   const effectiveTaskId =
-    selectedTask?.taskId ?? selectedCommand?.id ?? selectedTaskId;
+    selectedTask?.taskId ?? selectedCommand?.id ?? (hasLogsOnly || sourceFilter !== "all" ? null : selectedTaskId);
   const selectedLogPath = selectedTask?.logPaths?.[0];
-  const activeLogText = effectiveTaskId
-    ? (taskLogs[effectiveTaskId]?.lines.join("\n") ?? "")
-    : "";
+
+  const isViewingSavedLog = selectedSavedLogPath.trim().length > 0;
+  const activeSavedLogEntry = isViewingSavedLog
+    ? savedLogs.find((entry) => entry.path === selectedSavedLogPath)
+    : undefined;
+  const activeLogPath = isViewingSavedLog
+    ? selectedSavedLogPath
+    : selectedLogPath;
+  const activeLogLines = isViewingSavedLog
+    ? (savedLogContents[selectedSavedLogPath] ?? [])
+    : effectiveTaskId
+      ? (taskLogs[effectiveTaskId]?.lines ?? [])
+      : [];
+  const activeLogText = activeLogLines.join("\n");
+  const hasActiveLog = Boolean(activeLogPath || activeLogLines.length > 0);
+
+  // Automatically load saved log tails inline (deduped across renders/polls).
+  useEffect(() => {
+    if (!app || !isConnected) {
+      return;
+    }
+
+    if (isViewingSavedLog) {
+      if (savedLogContents[selectedSavedLogPath] !== undefined) {
+        return;
+      }
+      const tailKey = `saved:${activeProjectDir ?? ""}:${selectedSavedLogPath}`;
+      if (
+        inFlightTailKeysRef.current.has(tailKey) ||
+        loadedTailKeysRef.current.has(tailKey)
+      ) {
+        return;
+      }
+      inFlightTailKeysRef.current.add(tailKey);
+      const args: Record<string, unknown> = { logPath: selectedSavedLogPath };
+      if (activeProjectDir) {
+        args.projectDir = activeProjectDir;
+      }
+      void queue
+        .enqueueInteractive(() =>
+          app.callServerTool({
+            name: "pio_app_read_log_tail",
+            arguments: args,
+          }),
+        )
+        .then((res) => {
+          loadedTailKeysRef.current.add(tailKey);
+          if (!isMountedRef.current || res.isError) {
+            return;
+          }
+          const parsed = parseLogTailResult(res.structuredContent);
+          if (!parsed) {
+            return;
+          }
+          const lines = splitLogLines(parsed.text);
+          setSavedLogContents((prev) => ({
+            ...prev,
+            [selectedSavedLogPath]: lines.slice(-MAX_BUFFERED_LOG_LINES),
+          }));
+        })
+        .catch(() => {
+          loadedTailKeysRef.current.add(tailKey);
+        })
+        .finally(() => {
+          inFlightTailKeysRef.current.delete(tailKey);
+        });
+      return;
+    }
+
+    if (!effectiveTaskId || !selectedLogPath) {
+      return;
+    }
+    if ((taskLogs[effectiveTaskId]?.lines.length ?? 0) > 0) {
+      return;
+    }
+    const tailKey = `task:${activeProjectDir ?? ""}:${effectiveTaskId}:${selectedLogPath}`;
+    if (
+      inFlightTailKeysRef.current.has(tailKey) ||
+      loadedTailKeysRef.current.has(tailKey)
+    ) {
+      return;
+    }
+    inFlightTailKeysRef.current.add(tailKey);
+    const args: Record<string, unknown> = {
+      logPath: selectedLogPath,
+    };
+    if (selectedTask?.taskId) args.taskId = selectedTask.taskId;
+    if (selectedCommand?.id) args.commandId = selectedCommand.id;
+    if (activeProjectDir) args.projectDir = activeProjectDir;
+
+    void queue
+      .enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_app_read_log_tail",
+          arguments: args,
+        }),
+      )
+      .then((res) => {
+        loadedTailKeysRef.current.add(tailKey);
+        if (!isMountedRef.current || res.isError) {
+          return;
+        }
+        const parsed = parseLogTailResult(res.structuredContent);
+        if (!parsed) {
+          return;
+        }
+        const loadedLines = splitLogLines(parsed.text);
+        setTaskLogs((prev) => {
+          const existing = prev[effectiveTaskId];
+          if (existing && existing.lines.length > 0) {
+            return prev;
+          }
+          return {
+            ...prev,
+            [effectiveTaskId]: {
+              lines: loadedLines.slice(-MAX_BUFFERED_LOG_LINES),
+              cursor: existing?.cursor ?? 0,
+            },
+          };
+        });
+      })
+      .catch(() => {
+        loadedTailKeysRef.current.add(tailKey);
+      })
+      .finally(() => {
+        inFlightTailKeysRef.current.delete(tailKey);
+      });
+  }, [
+    activeProjectDir,
+    app,
+    effectiveTaskId,
+    isConnected,
+    isViewingSavedLog,
+    queue,
+    savedLogContents,
+    selectedCommand?.id,
+    selectedLogPath,
+    selectedSavedLogPath,
+    selectedTask?.taskId,
+    taskLogs,
+  ]);
 
   const persistPrefsAndRefresh = useCallback(
     async (
       patch: {
         activeWorkspace?: string;
         autoTrack?: boolean;
+        hasLogsOnly?: boolean;
         sourceFilter?: CockpitSourceFilter;
       },
       targetProjectDir: string | null,
@@ -832,6 +1462,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           setActiveProjectDir(patch.activeWorkspace);
           selectedTaskIdRef.current = null;
           setSelectedTaskId(null);
+          setSelectedSavedLogPath("");
+          setSavedLogContents({});
+          loadedTailKeysRef.current.clear();
           setDrawer(INITIAL_DRAWER_STATE);
           setLogOpenNotice(null);
         }
@@ -876,6 +1509,15 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     );
   };
 
+  const handleHasLogsOnlyToggle = (event: ChangeEvent<HTMLInputElement>) => {
+    const nextHasLogsOnly = event.target.checked;
+    setPrefs((prev) => ({ ...prev, hasLogsOnly: nextHasLogsOnly }));
+    void persistPrefsAndRefresh(
+      { hasLogsOnly: nextHasLogsOnly },
+      activeProjectDir,
+    );
+  };
+
   const handleSourceFilterChange = (event: ChangeEvent<HTMLSelectElement>) => {
     const nextFilter = normalizeSourceFilter(event.target.value);
     setPrefs((prev) => ({ ...prev, sourceFilter: nextFilter }));
@@ -895,6 +1537,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const handleSelectTask = (taskTargetId: string) => {
     selectedTaskIdRef.current = taskTargetId;
     setSelectedTaskId(taskTargetId);
+    setSelectedSavedLogPath("");
     setLogOpenNotice(null);
     pollerRef.current?.notifyActivity();
   };
@@ -986,15 +1629,15 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   );
 
   const handleOpenFullLog = async () => {
-    if (!app || (!effectiveTaskId && !selectedLogPath)) {
+    if (!app || !hasActiveLog) {
       return;
     }
     setIsOpeningLog(true);
     setLogOpenNotice(null);
     setActionError(null);
     try {
-      if (selectedLogPath) {
-        const opened = await openWorkspaceFile(app, selectedLogPath);
+      if (activeLogPath) {
+        const opened = await openWorkspaceFile(app, activeLogPath);
         if (!isMountedRef.current) {
           return;
         }
@@ -1005,10 +1648,10 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       }
 
       await readTailIntoDrawer({
-        taskId: selectedTask?.taskId,
-        commandId: selectedCommand?.id,
+        taskId: isViewingSavedLog ? undefined : selectedTask?.taskId,
+        commandId: isViewingSavedLog ? undefined : selectedCommand?.id,
         projectDir: activeProjectDir ?? undefined,
-        logPath: selectedLogPath,
+        logPath: activeLogPath,
       });
     } finally {
       if (isMountedRef.current) {
@@ -1018,7 +1661,6 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   };
 
   const spoolerEntries = Object.entries(spoolers);
-  const canOpenFullLog = Boolean(effectiveTaskId || selectedLogPath);
 
   const availableEnvs = useMemo(
     () => projectContext?.environments ?? [],
@@ -1075,6 +1717,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       setActiveProjectDir(nextDir);
       selectedTaskIdRef.current = null;
       setSelectedTaskId(null);
+      setSelectedSavedLogPath("");
+      setSavedLogContents({});
+      loadedTailKeysRef.current.clear();
       setDrawer(INITIAL_DRAWER_STATE);
       setLogOpenNotice(null);
       setProjectContextDetails(undefined);
@@ -1137,6 +1782,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       setActiveProjectDir(nextDir);
       selectedTaskIdRef.current = null;
       setSelectedTaskId(null);
+      setSelectedSavedLogPath("");
+      setSavedLogContents({});
+      loadedTailKeysRef.current.clear();
       setDrawer(INITIAL_DRAWER_STATE);
       setLogOpenNotice(null);
       setProjectContextDetails(undefined);
@@ -1703,6 +2351,17 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           <label className="agy-checkbox-label">
             <input
               type="checkbox"
+              aria-label="Only show tasks with logs"
+              checked={hasLogsOnly}
+              onChange={handleHasLogsOnlyToggle}
+              disabled={!isConnected || isSavingPrefs}
+            />
+            <span>Has logs</span>
+          </label>
+
+          <label className="agy-checkbox-label">
+            <input
+              type="checkbox"
               aria-label="Auto-track active workspace and task"
               checked={autoTrack}
               onChange={handleAutoTrackToggle}
@@ -1829,7 +2488,6 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         {(
           [
             { id: "tasks", label: `Tasks (${filteredCommands.length})` },
-            { id: "logs", label: "Logs" },
             { id: "devices", label: `Devices (${devices.length})` },
             { id: "config", label: "Config" },
           ] as const
@@ -1981,10 +2639,30 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
             <ul className="agy-task-list">
               {filteredCommands.map((cmd) => {
                 const timestampLabel = formatShortTime(cmd.timestamp);
+                const commandIconKind = resolveCommandIconKind(
+                  cmd.mcpToolName,
+                  cmd.commandDesc,
+                  cmd.tasks[0]?.type,
+                );
+                const cmdTone = getStatusTone(cmd.status);
+                const showTasklessLogBtn =
+                  cmd.tasks.length === 0 && commandHasLogSource(cmd, taskLogs);
                 return (
                   <li key={cmd.id} className="agy-command-group">
                     <div className="agy-command-meta">
-                      <span className="agy-command-desc">{cmd.commandDesc}</span>
+                      <div className="agy-command-heading">
+                        <span
+                          className={`agy-status-dot agy-status-dot--${cmdTone}`}
+                          aria-hidden="true"
+                        />
+                        <TaskIcon
+                          kind={commandIconKind}
+                          className={`agy-task-icon--${commandIconKind}`}
+                        />
+                        <span className="agy-command-desc">
+                          {cmd.commandDesc}
+                        </span>
+                      </div>
                       <div className="agy-command-badges">
                         {cmd.mcpToolName ? (
                           <span className="agy-badge agy-mono">
@@ -1992,7 +2670,17 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                           </span>
                         ) : null}
                         {cmd.source ? (
-                          <span className="agy-badge">{cmd.source}</span>
+                          <span className="agy-badge agy-source-badge">
+                            <SourceIcon
+                              source={cmd.source}
+                              className={
+                                cmd.source === "dashboard"
+                                  ? "agy-source-icon--dashboard"
+                                  : "agy-source-icon--agent"
+                              }
+                            />
+                            <span>{cmd.source}</span>
+                          </span>
                         ) : null}
                         <span
                           className={`agy-badge ${getStatusBadgeClass(cmd.status)}`}
@@ -2009,6 +2697,13 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                       <ul className="agy-subtask-list">
                         {cmd.tasks.map((task) => {
                           const isSelected = effectiveTaskId === task.taskId;
+                          const taskIconKind = resolveCommandIconKind(
+                            undefined,
+                            cmd.commandDesc,
+                            task.type,
+                          );
+                          const taskTone = getStatusTone(task.status);
+                          const hasLog = taskHasLogSource(task, taskLogs);
                           return (
                             <li
                               key={task.taskId}
@@ -2022,6 +2717,14 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                                 aria-current={isSelected ? "true" : undefined}
                                 onClick={() => handleSelectTask(task.taskId)}
                               >
+                                <span
+                                  className={`agy-status-dot agy-status-dot--${taskTone}`}
+                                  aria-hidden="true"
+                                />
+                                <TaskIcon
+                                  kind={taskIconKind}
+                                  className={`agy-task-icon--${taskIconKind}`}
+                                />
                                 <span className="agy-badge agy-mono">
                                   {task.type}
                                 </span>
@@ -2046,17 +2749,19 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                                   </span>
                                 ) : null}
                               </button>
-                              <button
-                                type="button"
-                                className="agy-btn agy-btn--xs"
-                                aria-label={`Inspect log for ${task.taskId}`}
-                                onClick={() => {
-                                  handleSelectTask(task.taskId);
-                                  setActiveTab("logs");
-                                }}
-                              >
-                                Log
-                              </button>
+                              {hasLog ? (
+                                <button
+                                  type="button"
+                                  className="agy-btn agy-btn--xs"
+                                  aria-label={`Inspect log for ${task.taskId}`}
+                                  onClick={() => {
+                                    handleSelectTask(task.taskId);
+                                    revealTaskLogPanel();
+                                  }}
+                                >
+                                  Log
+                                </button>
+                              ) : null}
                             </li>
                           );
                         })}
@@ -2077,6 +2782,14 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                           }
                           onClick={() => handleSelectTask(cmd.id)}
                         >
+                          <span
+                            className={`agy-status-dot agy-status-dot--${cmdTone}`}
+                            aria-hidden="true"
+                          />
+                          <TaskIcon
+                            kind={commandIconKind}
+                            className={`agy-task-icon--${commandIconKind}`}
+                          />
                           <span className="agy-mono agy-task-id">
                             {cmd.id}
                           </span>
@@ -2088,17 +2801,19 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                             {cmd.status}
                           </span>
                         </button>
-                        <button
-                          type="button"
-                          className="agy-btn agy-btn--xs"
-                          aria-label={`Inspect log for ${cmd.id}`}
-                          onClick={() => {
-                            handleSelectTask(cmd.id);
-                            setActiveTab("logs");
-                          }}
-                        >
-                          Log
-                        </button>
+                        {showTasklessLogBtn ? (
+                          <button
+                            type="button"
+                            className="agy-btn agy-btn--xs"
+                            aria-label={`Inspect log for ${cmd.id}`}
+                            onClick={() => {
+                              handleSelectTask(cmd.id);
+                              revealTaskLogPanel();
+                            }}
+                          >
+                            Log
+                          </button>
+                        ) : null}
                       </div>
                     )}
                   </li>
@@ -2108,64 +2823,111 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           )}
         </section>
 
-        {/* Panel 2: Live Log Tail + Full Log Drawer */}
+        {/* Panel 2: Attached Task Log + Saved Log Browser */}
         <section
           id="cockpit-panel-logs"
-          role="tabpanel"
-          aria-labelledby="cockpit-tab-logs"
+          ref={logsPanelRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Task Log"
           data-panel="logs"
-          data-active={activeTab === "logs" ? "true" : "false"}
+          data-active={activeTab === "tasks" ? "true" : "false"}
           className={`agy-card agy-cockpit-panel agy-cockpit-panel--logs ${
-            activeTab === "logs" ? "agy-cockpit-panel--active" : ""
+            activeTab === "tasks" ? "agy-cockpit-panel--active" : ""
           }`}
         >
           <div className="agy-panel-header">
             <div className="agy-panel-title-group">
-              <h2 className="agy-panel-title">Live Log Tail</h2>
+              <h2 className="agy-panel-title">Task Log</h2>
               <span className="agy-badge">Last {LIVE_TAIL_MAX_LINES} lines</span>
-              {effectiveTaskId ? (
-                <span className="agy-badge agy-mono">{effectiveTaskId}</span>
-              ) : null}
-              {selectedTask?.status ? (
-                <span
-                  className={`agy-badge ${getStatusBadgeClass(selectedTask.status)}`}
+              {isViewingSavedLog ? (
+                <>
+                  {activeSavedLogEntry ? (
+                    <span className="agy-badge agy-badge--info">
+                      {activeSavedLogEntry.category}
+                    </span>
+                  ) : null}
+                  <span className="agy-badge agy-mono">
+                    {activeSavedLogEntry?.name ?? selectedSavedLogPath}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {effectiveTaskId ? (
+                    <span className="agy-badge agy-mono">{effectiveTaskId}</span>
+                  ) : null}
+                  {selectedTaskStatus ? (
+                    <span
+                      className={`agy-badge ${getStatusBadgeClass(selectedTaskStatus)}`}
+                    >
+                      {selectedTaskStatus}
+                    </span>
+                  ) : null}
+                </>
+              )}
+            </div>
+            <div className="agy-log-header-actions">
+              {savedLogs.length > 0 && (
+                <label className="agy-field agy-field--inline agy-log-browser-field">
+                  <span className="agy-field-label">Saved logs</span>
+                  <select
+                    aria-label="Saved workspace logs"
+                    className="agy-select agy-log-browser-select"
+                    value={selectedSavedLogPath}
+                    onChange={(event) => {
+                      setSelectedSavedLogPath(event.target.value);
+                      setLogOpenNotice(null);
+                    }}
+                    disabled={!isConnected}
+                  >
+                    <option value="">Follow selected task</option>
+                    {savedLogs.map((entry) => (
+                      <option key={entry.path} value={entry.path}>
+                        [{entry.category}] {entry.name} (
+                        {formatCompactBytes(entry.sizeBytes)})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {hasActiveLog ? (
+                <button
+                  type="button"
+                  className="agy-btn"
+                  onClick={() => void handleOpenFullLog()}
+                  disabled={!isConnected || isOpeningLog}
                 >
-                  {selectedTask.status}
-                </span>
+                  {isOpeningLog ? "Opening..." : "Open Full Log"}
+                </button>
               ) : null}
             </div>
-            <button
-              type="button"
-              className="agy-btn"
-              onClick={() => void handleOpenFullLog()}
-              disabled={!isConnected || !canOpenFullLog || isOpeningLog}
-            >
-              {isOpeningLog ? "Opening..." : "Open Full Log"}
-            </button>
           </div>
 
-          {selectedLogPath ? (
+          {activeLogPath ? (
             <div className="agy-log-meta-row">
-              <span className="agy-mono agy-cockpit-path" title={selectedLogPath}>
-                {selectedLogPath}
+              <span className="agy-mono agy-cockpit-path" title={activeLogPath}>
+                {activeLogPath}
               </span>
             </div>
           ) : null}
 
-          {(selectedTask?.error || selectedCommand?.error) && (
+          {!isViewingSavedLog &&
+          (selectedTask?.error || selectedCommand?.error) ? (
             <p className="agy-error-note">
               {selectedTask?.error ?? selectedCommand?.error}
             </p>
-          )}
+          ) : null}
 
           <SafeAnsiLog
             text={activeLogText}
             maxLines={LIVE_TAIL_MAX_LINES}
             className="agy-cockpit-live-log"
             emptyLabel={
-              effectiveTaskId
-                ? "No buffered log lines yet. Click Open Full Log to read saved log output."
-                : "Select a task to inspect buffered live logs."
+              hasActiveLog
+                ? "Loading saved log output..."
+                : effectiveTaskId
+                  ? "No logs recorded for this task."
+                  : "Select a task or saved log to inspect output."
             }
           />
         </section>

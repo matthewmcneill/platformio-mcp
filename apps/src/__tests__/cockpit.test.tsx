@@ -293,9 +293,12 @@ describe("CockpitApp", () => {
     expect(screen.getByText("Reason: Uploading firmware")).toBeInTheDocument();
     expect(screen.getByText("115200 baud")).toBeInTheDocument();
 
-    // Option 2 Scope: zero Policy, Approvals, Audit, or Automation panels/tabs.
+    // Option 2 Scope: zero Policy, Approvals, Audit, or Automation panels/tabs,
+    // and top-level tabs are strictly Tasks, Devices, Config (no detached Logs tab).
     const tabs = screen.getAllByRole("tab");
     const tabLabels = tabs.map((tab) => tab.textContent ?? "");
+    expect(tabLabels).toEqual(["Tasks (2)", "Devices (1)", "Config"]);
+    expect(screen.queryByRole("tab", { name: "Logs" })).toBeNull();
     expect(tabLabels.some((label) => /policy|approvals|audit|automation/i.test(label))).toBe(
       false,
     );
@@ -380,8 +383,13 @@ describe("CockpitApp", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole("tab", { name: "Logs" })).toHaveAttribute(
+      expect(screen.queryByRole("tab", { name: "Logs" })).toBeNull();
+      expect(screen.getByRole("tab", { name: "Tasks (1)" })).toHaveAttribute(
         "aria-selected",
+        "true",
+      );
+      expect(document.getElementById("cockpit-panel-logs")).toHaveAttribute(
+        "data-active",
         "true",
       );
       expect(screen.getByText("pio test -e nucleo_f401re")).toBeInTheDocument();
@@ -685,9 +693,18 @@ describe("CockpitApp", () => {
 
     await waitFor(() => {
       expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const logsPanel = document.getElementById("cockpit-panel-logs");
+      expect(logsPanel?.textContent).toContain(
+        "Linking .pio/build/esp32s3/firmware.elf",
+      );
     });
 
-    // 1. When toggle-aux-pane succeeds, opens fileView without calling pio_app_read_log_tail.
+    // Initial auto-load already fetched the saved log tail inline once (deduped).
+    expect(
+      host.toolCalls.filter((call) => call.name === "pio_app_read_log_tail"),
+    ).toHaveLength(1);
+
+    // 1. When toggle-aux-pane succeeds, opens fileView without making a duplicate pio_app_read_log_tail call.
     fireEvent.click(screen.getByRole("button", { name: "Open Full Log" }));
 
     await waitFor(() => {
@@ -700,7 +717,7 @@ describe("CockpitApp", () => {
     });
     expect(
       host.toolCalls.filter((call) => call.name === "pio_app_read_log_tail"),
-    ).toHaveLength(0);
+    ).toHaveLength(1);
 
     // 2. When toggle-aux-pane returns isError: true (e.g. global surface), opens Full Log Tail Drawer.
     auxPaneOutcome = { result: { isError: true } };
@@ -722,18 +739,19 @@ describe("CockpitApp", () => {
 
     expect(
       host.toolCalls.filter((call) => call.name === "pio_app_read_log_tail"),
-    ).toEqual([
-      {
-        name: "pio_app_read_log_tail",
-        arguments: {
-          taskId: "task-build-1",
-          commandId: "cmd-build-1",
-          projectDir: "/Users/dev/esp32-sensor",
-          logPath:
-            "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
-        },
+    ).toHaveLength(2);
+    expect(
+      host.toolCalls.filter((call) => call.name === "pio_app_read_log_tail")[1],
+    ).toEqual({
+      name: "pio_app_read_log_tail",
+      arguments: {
+        taskId: "task-build-1",
+        commandId: "cmd-build-1",
+        projectDir: "/Users/dev/esp32-sensor",
+        logPath:
+          "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
       },
-    ]);
+    });
 
     // Close drawer, then test JSON-RPC -32601 rejection fallback.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -749,30 +767,63 @@ describe("CockpitApp", () => {
     });
     expect(
       host.toolCalls.filter((call) => call.name === "pio_app_read_log_tail"),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
 
   it("opens Full Log Tail Drawer directly for buffered tasks without logPaths and supports Reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let tailReadCount = 0;
+    let deltaDelivered = false;
     const host = createMockHostTransport({
-      onToolCall: (name) => {
+      onToolCall: (name, args) => {
         if (name === "pio_app_snapshot") {
           return {
             content: [{ type: "text", text: "Snapshot ready" }],
             structuredContent: makeBaseSnapshot(),
           };
         }
-        if (name === "pio_app_read_log_tail") {
-          tailReadCount += 1;
+        if (name === "pio_app_poll_delta") {
+          if (!deltaDelivered && args.activeTaskId === "task-mon-1") {
+            deltaDelivered = true;
+            return {
+              content: [{ type: "text", text: "Delta updated" }],
+              structuredContent: {
+                unchanged: false,
+                revision: 4,
+                dirty: { logs: true },
+                buildLogDelta: ["BOOT OK", "READY"],
+                nextLogCursor: 2,
+              },
+            };
+          }
           return {
-            content: [{ type: "text", text: "Buffered tail" }],
+            content: [{ type: "text", text: "unchanged" }],
+            structuredContent: { unchanged: true, revision: deltaDelivered ? 4 : 3 },
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          if (args.taskId === "task-mon-1") {
+            tailReadCount += 1;
+            return {
+              content: [{ type: "text", text: "Buffered tail" }],
+              structuredContent: {
+                logPath: null,
+                text:
+                  tailReadCount === 1
+                    ? "BOOT OK\nREADY"
+                    : "BOOT OK\nREADY\nSENSOR 42",
+                bytesReturned: tailReadCount === 1 ? 13 : 23,
+                truncated: false,
+              },
+            };
+          }
+          return {
+            content: [{ type: "text", text: "Build tail" }],
             structuredContent: {
-              logPath: null,
-              text:
-                tailReadCount === 1
-                  ? "BOOT OK\nREADY"
-                  : "BOOT OK\nREADY\nSENSOR 42",
-              bytesReturned: tailReadCount === 1 ? 13 : 23,
+              logPath:
+                "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
+              text: "BUILD OK",
+              bytesReturned: 8,
               truncated: false,
             },
           };
@@ -788,7 +839,7 @@ describe("CockpitApp", () => {
       <CockpitApp
         transport={host.transport}
         autoResize={false}
-        pollActiveIntervalMs={60_000}
+        pollActiveIntervalMs={50}
       />,
     );
 
@@ -796,8 +847,26 @@ describe("CockpitApp", () => {
       expect(screen.getByText("task-mon-1")).toBeInTheDocument();
     });
 
-    // Select task-mon-1 (which has no logPaths) and click Open Full Log.
+    // Select task-mon-1 (which has no logPaths): Open Full Log stays hidden until buffered lines arrive.
     fireEvent.click(screen.getByText("task-mon-1"));
+    expect(screen.queryByRole("button", { name: "Open Full Log" })).toBeNull();
+    expect(screen.getByText("No logs recorded for this task.")).toBeInTheDocument();
+
+    // Deliver buffered lines for task-mon-1 via pio_app_poll_delta.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Open Full Log" })).toBeInTheDocument();
+      const logsPanel = document.getElementById("cockpit-panel-logs");
+      expect(logsPanel?.textContent).toContain("BOOT OK");
+    });
+
+    const tailCountBeforeClick = host.toolCalls.filter(
+      (call) => call.name === "pio_app_read_log_tail",
+    ).length;
+
     fireEvent.click(screen.getByRole("button", { name: "Open Full Log" }));
 
     await waitFor(() => {
@@ -811,18 +880,18 @@ describe("CockpitApp", () => {
     });
 
     expect(host.auxPaneRequests).toHaveLength(0);
-    expect(
-      host.toolCalls.filter((call) => call.name === "pio_app_read_log_tail"),
-    ).toEqual([
-      {
-        name: "pio_app_read_log_tail",
-        arguments: {
-          taskId: "task-mon-1",
-          commandId: "cmd-dash-1",
-          projectDir: "/Users/dev/esp32-sensor",
-        },
+    const tailCallsAfterOpen = host.toolCalls.filter(
+      (call) => call.name === "pio_app_read_log_tail",
+    );
+    expect(tailCallsAfterOpen).toHaveLength(tailCountBeforeClick + 1);
+    expect(tailCallsAfterOpen[tailCallsAfterOpen.length - 1]).toEqual({
+      name: "pio_app_read_log_tail",
+      arguments: {
+        taskId: "task-mon-1",
+        commandId: "cmd-dash-1",
+        projectDir: "/Users/dev/esp32-sensor",
       },
-    ]);
+    });
 
     // Click Reload inside the drawer to fetch updated buffered lines.
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
@@ -1440,5 +1509,662 @@ describe("CockpitApp", () => {
     expect(screen.queryByText(/approvals/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/audit/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/automation/i)).not.toBeInTheDocument();
+  });
+
+  it("omits Log button on logless completed tasks and keeps Log button on log-bearing tasks", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-dev-1",
+                  commandDesc: "pio device list --json-output",
+                  timestamp: 1700000002000,
+                  status: "success",
+                  mcpToolName: "pio_devices",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-dev-1",
+                      type: "device",
+                      status: "success",
+                      exitCode: 0,
+                    },
+                  ],
+                },
+                {
+                  id: "cmd-taskless-1",
+                  commandDesc: "pio project metadata",
+                  timestamp: 1700000001500,
+                  status: "success",
+                  mcpToolName: "pio_project_context",
+                  source: "agent",
+                  tasks: [],
+                },
+                {
+                  id: "cmd-build-1",
+                  commandDesc: "pio run -e esp32s3",
+                  timestamp: 1700000001000,
+                  status: "success",
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-build-1",
+                      type: "build",
+                      status: "success",
+                      exitCode: 0,
+                      logPaths: [
+                        "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
+                      ],
+                    },
+                  ],
+                },
+              ],
+            }),
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          return {
+            content: [{ type: "text", text: "Build tail" }],
+            structuredContent: {
+              logPath:
+                "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
+              text: "Compiled main.cpp",
+              bytesReturned: 17,
+              truncated: false,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("pio device list --json-output"),
+      ).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "Inspect log for task-dev-1" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Inspect log for cmd-taskless-1" }),
+    ).toBeNull();
+    const buildLogBtn = screen.getByRole("button", {
+      name: "Inspect log for task-build-1",
+    });
+    expect(buildLogBtn).toBeInTheDocument();
+
+    // Clicking Log selects task-build-1, activates Tasks view, and focuses #cockpit-panel-logs.
+    fireEvent.click(buildLogBtn);
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "Tasks (3)" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      expect(document.getElementById("cockpit-panel-logs")).toHaveAttribute(
+        "data-active",
+        "true",
+      );
+    });
+  });
+
+  it("persists Has logs filter (hasLogsOnly) and excludes logless tasks from Task Stream", async () => {
+    let savedHasLogsOnly = false;
+    const mixedCommands = [
+      {
+        id: "cmd-dev-1",
+        commandDesc: "pio device list --json-output",
+        timestamp: 1700000002000,
+        status: "success",
+        mcpToolName: "pio_devices",
+        source: "agent",
+        tasks: [
+          {
+            taskId: "task-dev-1",
+            type: "device",
+            status: "success",
+            exitCode: 0,
+          },
+        ],
+      },
+      {
+        id: "cmd-build-1",
+        commandDesc: "pio run -e esp32s3",
+        timestamp: 1700000001000,
+        status: "success",
+        mcpToolName: "pio_build",
+        source: "agent",
+        tasks: [
+          {
+            taskId: "task-build-1",
+            type: "build",
+            status: "success",
+            exitCode: 0,
+            logPaths: [
+              "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
+            ],
+          },
+        ],
+      },
+    ];
+
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: mixedCommands,
+              prefs: {
+                activeWorkspace: "/Users/dev/esp32-sensor",
+                autoTrack: true,
+                hasLogsOnly: savedHasLogsOnly,
+                sourceFilter: "all",
+              },
+            }),
+          };
+        }
+        if (name === "pio_app_save_prefs") {
+          if (typeof args.hasLogsOnly === "boolean") {
+            savedHasLogsOnly = args.hasLogsOnly;
+          }
+          return {
+            content: [{ type: "text", text: "Saved" }],
+            structuredContent: {
+              saved: true,
+              updatedAt: "2026-11-26T16:25:00.000Z",
+              prefs: {
+                activeWorkspace: "/Users/dev/esp32-sensor",
+                autoTrack: true,
+                hasLogsOnly: savedHasLogsOnly,
+                sourceFilter: "all",
+              },
+            },
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          return {
+            content: [{ type: "text", text: "Tail" }],
+            structuredContent: {
+              logPath:
+                "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
+              text: "Compiled ok",
+              bytesReturned: 11,
+              truncated: false,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("pio device list --json-output"),
+      ).toBeInTheDocument();
+      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+    });
+
+    const hasLogsCheckbox = screen.getByLabelText("Only show tasks with logs");
+    expect(hasLogsCheckbox).not.toBeChecked();
+
+    fireEvent.click(hasLogsCheckbox);
+
+    await waitFor(() => {
+      expect(hasLogsCheckbox).toBeChecked();
+      expect(
+        host.toolCalls.some(
+          (call) =>
+            call.name === "pio_app_save_prefs" &&
+            call.arguments.hasLogsOnly === true,
+        ),
+      ).toBe(true);
+      expect(
+        screen.queryByText("pio device list --json-output"),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Tasks (1)" })).toBeInTheDocument();
+    });
+  });
+
+  it("keeps Auto-track on log-bearing/running tasks when a logless completed command arrives at the top", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let pollStage = 0;
+
+    const initialCommands = [
+      {
+        id: "cmd-scan-0",
+        commandDesc: "pio device list --json-output",
+        timestamp: 1700000002000,
+        status: "success",
+        mcpToolName: "pio_devices",
+        source: "agent",
+        tasks: [
+          {
+            taskId: "task-scan-0",
+            type: "device",
+            status: "success",
+            exitCode: 0,
+          },
+        ],
+      },
+      {
+        id: "cmd-build-1",
+        commandDesc: "pio run -e esp32s3",
+        timestamp: 1700000001000,
+        status: "success",
+        mcpToolName: "pio_build",
+        source: "agent",
+        tasks: [
+          {
+            taskId: "task-build-1",
+            type: "build",
+            status: "success",
+            exitCode: 0,
+            logPaths: [
+              "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
+            ],
+          },
+        ],
+      },
+    ];
+
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: initialCommands,
+            }),
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          return {
+            content: [{ type: "text", text: "Build tail" }],
+            structuredContent: {
+              logPath:
+                "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
+              text: "Linking firmware.elf",
+              bytesReturned: 20,
+              truncated: false,
+            },
+          };
+        }
+        if (name === "pio_app_poll_delta") {
+          pollStage += 1;
+          if (pollStage === 1) {
+            return {
+              content: [{ type: "text", text: "Delta 1" }],
+              structuredContent: {
+                unchanged: false,
+                revision: 4,
+                dirty: { commands: true },
+                commands: [
+                  {
+                    id: "cmd-scan-new",
+                    commandDesc: "pio device list --json-output",
+                    timestamp: 1700000003000,
+                    status: "success",
+                    mcpToolName: "pio_devices",
+                    source: "agent",
+                    tasks: [
+                      {
+                        taskId: "task-scan-new",
+                        type: "device",
+                        status: "success",
+                        exitCode: 0,
+                      },
+                    ],
+                  },
+                  ...initialCommands,
+                ],
+              },
+            };
+          }
+          if (pollStage === 2) {
+            return {
+              content: [{ type: "text", text: "Delta 2" }],
+              structuredContent: {
+                unchanged: false,
+                revision: 5,
+                dirty: { commands: true },
+                commands: [
+                  {
+                    id: "cmd-flash-new",
+                    commandDesc: "pio run -t upload",
+                    timestamp: 1700000004000,
+                    status: "running",
+                    mcpToolName: "pio_flash",
+                    source: "dashboard",
+                    tasks: [
+                      {
+                        taskId: "task-flash-new",
+                        type: "upload",
+                        status: "running",
+                      },
+                    ],
+                  },
+                  ...initialCommands,
+                ],
+              },
+            };
+          }
+          return {
+            content: [{ type: "text", text: "unchanged" }],
+            structuredContent: { unchanged: true, revision: 5 },
+          };
+        }
+        return { content: [], structuredContent: {} };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={50}
+      />,
+    );
+
+    // Initial selection prefers log-bearing task-build-1 over top logless task-scan-0.
+    await waitFor(() => {
+      const buildBtn = screen
+        .getByText("task-build-1", { selector: ".agy-task-id" })
+        .closest("button");
+      expect(buildBtn).toHaveAttribute("aria-current", "true");
+    });
+
+    // Delta 1 brings logless completed cmd-scan-new -> selection stays on task-build-1.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(70);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("task-scan-new")).toBeInTheDocument();
+      const buildBtn = screen
+        .getByText("task-build-1", { selector: ".agy-task-id" })
+        .closest("button");
+      expect(buildBtn).toHaveAttribute("aria-current", "true");
+    });
+
+    // Delta 2 brings running cmd-flash-new -> Auto-track jumps to task-flash-new.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(70);
+    });
+
+    await waitFor(() => {
+      const flashBtn = screen
+        .getByText("task-flash-new", { selector: ".agy-task-id" })
+        .closest("button");
+      expect(flashBtn).toHaveAttribute("aria-current", "true");
+    });
+  });
+
+  it("auto-loads task logs, supports Saved workspace logs browser, and gates Open Full Log on actual logs", async () => {
+    const savedBuildPath =
+      "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build/old-build.log";
+    const taskBuildPath =
+      "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log";
+
+    const host = createMockHostTransport({
+      onToggleAuxPane: () => ({ result: { isError: false } }),
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-build-1",
+                  commandDesc: "pio run -e esp32s3",
+                  timestamp: 1700000002000,
+                  status: "success",
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-build-1",
+                      type: "build",
+                      status: "success",
+                      exitCode: 0,
+                      logPaths: [taskBuildPath],
+                    },
+                  ],
+                },
+                {
+                  id: "cmd-dev-1",
+                  commandDesc: "pio device list --json-output",
+                  timestamp: 1700000001000,
+                  status: "success",
+                  mcpToolName: "pio_devices",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-dev-1",
+                      type: "device",
+                      status: "success",
+                      exitCode: 0,
+                    },
+                  ],
+                },
+              ],
+              savedLogs: [
+                {
+                  path: savedBuildPath,
+                  name: "old-build.log",
+                  category: "build",
+                  sizeBytes: 1536,
+                  mtimeMs: 1700000000500,
+                },
+              ],
+            }),
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          if (args.logPath === savedBuildPath) {
+            return {
+              content: [{ type: "text", text: "Saved tail" }],
+              structuredContent: {
+                logPath: savedBuildPath,
+                text: "SAVED_BUILD_OK\nRAM: 14.2%",
+                bytesReturned: 25,
+                truncated: false,
+              },
+            };
+          }
+          return {
+            content: [{ type: "text", text: "Task tail" }],
+            structuredContent: {
+              logPath: taskBuildPath,
+              text: "CURRENT_BUILD_OK",
+              bytesReturned: 16,
+              truncated: false,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    // Task with logPaths auto-loads inline on hydration.
+    await waitFor(() => {
+      const logsPanel = document.getElementById("cockpit-panel-logs");
+      expect(logsPanel?.textContent).toContain("CURRENT_BUILD_OK");
+    });
+
+    // Selecting logless completed task hides Open Full Log and renders empty state.
+    fireEvent.click(screen.getByText("task-dev-1"));
+    expect(screen.queryByRole("button", { name: "Open Full Log" })).toBeNull();
+    expect(
+      screen.getByText("No logs recorded for this task."),
+    ).toBeInTheDocument();
+
+    // Choose a saved workspace log -> auto-loads inline and enables Open Full Log for that path.
+    const savedSelect = screen.getByLabelText("Saved workspace logs");
+    expect(
+      within(savedSelect).getByText("[build] old-build.log (1.5 KB)"),
+    ).toBeInTheDocument();
+    fireEvent.change(savedSelect, { target: { value: savedBuildPath } });
+
+    await waitFor(() => {
+      const logsPanel = document.getElementById("cockpit-panel-logs");
+      expect(logsPanel?.textContent).toContain("SAVED_BUILD_OK");
+      expect(logsPanel?.textContent).toContain("RAM: 14.2%");
+    });
+
+    const openBtn = screen.getByRole("button", { name: "Open Full Log" });
+    fireEvent.click(openBtn);
+
+    await waitFor(() => {
+      expect(host.auxPaneRequests).toContainEqual({
+        tabType: "fileView",
+        uri: `file://${savedBuildPath}`,
+      });
+    });
+  });
+
+  it("renders pure inline SVG task-type and source icons without dangerouslySetInnerHTML", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-build-1",
+                  commandDesc: "pio run -e esp32s3",
+                  timestamp: 1700000004000,
+                  status: "success",
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-build-1",
+                      type: "build",
+                      status: "success",
+                    },
+                  ],
+                },
+                {
+                  id: "cmd-flash-1",
+                  commandDesc: "pio run -t upload",
+                  timestamp: 1700000003000,
+                  status: "success",
+                  mcpToolName: "pio_flash",
+                  source: "dashboard",
+                  tasks: [
+                    {
+                      taskId: "task-flash-1",
+                      type: "upload",
+                      status: "success",
+                    },
+                  ],
+                },
+                {
+                  id: "cmd-mon-1",
+                  commandDesc: "pio device monitor",
+                  timestamp: 1700000002000,
+                  status: "running",
+                  mcpToolName: "pio_serial_monitor",
+                  source: "dashboard",
+                  tasks: [
+                    {
+                      taskId: "task-mon-1",
+                      type: "monitor",
+                      status: "running",
+                    },
+                  ],
+                },
+                {
+                  id: "cmd-dev-1",
+                  commandDesc: "pio device list --json-output",
+                  timestamp: 1700000001000,
+                  status: "success",
+                  mcpToolName: "pio_devices",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-dev-1",
+                      type: "device",
+                      status: "success",
+                    },
+                  ],
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+    });
+
+    for (const kind of [
+      "build",
+      "upload",
+      "monitor",
+      "device",
+      "agent",
+      "dashboard",
+    ]) {
+      const svgs = container.querySelectorAll(`svg[data-icon="${kind}"]`);
+      expect(svgs.length).toBeGreaterThan(0);
+      expect(svgs[0]).toHaveAttribute("aria-hidden", "true");
+    }
   });
 });

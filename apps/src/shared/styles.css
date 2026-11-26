@@ -582,6 +582,14 @@ body {
   flex-wrap: wrap;
 }
 
+.agy-command-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .agy-command-desc {
   font-size: 12px;
   font-weight: 600;
@@ -594,6 +602,79 @@ body {
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
+}
+
+.agy-task-icon,
+.agy-source-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--agy-text-secondary);
+}
+
+.agy-task-icon--build {
+  color: var(--agy-text-info);
+}
+
+.agy-task-icon--upload {
+  color: var(--agy-text-warning);
+}
+
+.agy-task-icon--test,
+.agy-task-icon--check {
+  color: var(--agy-text-success);
+}
+
+.agy-task-icon--monitor,
+.agy-task-icon--diagnostics {
+  color: var(--agy-text-info);
+}
+
+.agy-task-icon--clean {
+  color: var(--agy-text-tertiary);
+}
+
+.agy-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.agy-source-icon--agent {
+  color: var(--agy-text-info);
+}
+
+.agy-source-icon--dashboard {
+  color: var(--agy-text-secondary);
+}
+
+.agy-status-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--agy-text-tertiary);
+}
+
+.agy-status-dot--running {
+  background: var(--agy-text-info);
+  box-shadow: 0 0 0 2px var(--agy-bg-info);
+}
+
+.agy-status-dot--success {
+  background: var(--agy-text-success);
+}
+
+.agy-status-dot--error {
+  background: var(--agy-text-danger);
+}
+
+.agy-status-dot--warning {
+  background: var(--agy-text-warning);
+}
+
+.agy-status-dot--idle {
+  background: var(--agy-text-tertiary);
 }
 
 .agy-muted-time {
@@ -637,6 +718,32 @@ body {
   font-size: 11.5px;
   color: var(--agy-text-primary);
   overflow-wrap: anywhere;
+}
+
+.agy-cockpit-panel--logs:focus {
+  outline: none;
+}
+
+.agy-cockpit-panel--logs:focus-visible {
+  outline: 2px solid var(--agy-ring-primary);
+  outline-offset: 1px;
+}
+
+.agy-log-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.agy-log-browser-field {
+  min-width: 0;
+}
+
+.agy-log-browser-select {
+  max-width: 240px;
+  min-width: 140px;
 }
 
 .agy-log-meta-row {

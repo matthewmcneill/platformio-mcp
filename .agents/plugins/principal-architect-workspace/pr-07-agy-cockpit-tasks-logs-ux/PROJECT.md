@@ -45,9 +45,9 @@ work_orders:
   title: Overhaul Cockpit Tasks & Logs UX with attached logs, Has logs filter, smart
     Auto-track, and saved log browser
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 3
+  commit_sha: 797b7d97688780599c682b912222af0ddb0e3839
 ---
 
 # PR-07 — Overhaul Cockpit Tasks & Logs UX: attach logs to tasks, hide logless Log buttons, add Has logs filter & saved log browser

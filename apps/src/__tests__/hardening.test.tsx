@@ -640,6 +640,8 @@ describe("Global surface capability gating & toggle-aux-pane fallbacks across al
     await waitFor(() => {
       expect(screen.getByText("Global")).toBeInTheDocument();
       expect(screen.getByText("MCP Tool: pio_build")).toBeInTheDocument();
+      const logsPanel = document.getElementById("cockpit-panel-logs");
+      expect(logsPanel?.textContent).toContain("Build tail line 1");
     });
 
     expect(container.querySelector("main")).toHaveAttribute(
@@ -649,6 +651,9 @@ describe("Global surface capability gating & toggle-aux-pane fallbacks across al
     expect(
       screen.queryByRole("button", { name: /Attach|Ask Agent|Investigate|Bind Target/i }),
     ).toBeNull();
+    expect(
+      host.toolCalls.filter((c) => c.name === "pio_app_read_log_tail"),
+    ).toHaveLength(1);
 
     // 1. Open Full Log when toggle-aux-pane returns isError: true -> drawer fallback.
     fireEvent.click(screen.getByRole("button", { name: "Open Full Log" }));
@@ -659,7 +664,7 @@ describe("Global surface capability gating & toggle-aux-pane fallbacks across al
     expect(host.auxPaneRequests).toHaveLength(1);
     expect(
       host.toolCalls.filter((c) => c.name === "pio_app_read_log_tail"),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
@@ -673,7 +678,7 @@ describe("Global surface capability gating & toggle-aux-pane fallbacks across al
     expect(host.auxPaneRequests).toHaveLength(2);
     expect(
       host.toolCalls.filter((c) => c.name === "pio_app_read_log_tail"),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(host.messageRequests).toHaveLength(0);
     expect(host.modelContextRequests).toHaveLength(0);
   });
@@ -1163,6 +1168,97 @@ describe("XSS injection resistance across Cockpit, Serial, and Diagnostics", () 
       expect(drawer.textContent).toContain(XSS_SCRIPT);
       expect(drawer.textContent).toContain(XSS_IMG);
       expect(drawer.textContent).toContain(XSS_JS_URI);
+    });
+
+    assertNoDomXss(container);
+  });
+
+  it("renders saved workspace logs and inline SVG task/source icons without DOM XSS", async () => {
+    const savedXssPath =
+      "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build/xss-saved.log";
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot" }],
+            structuredContent: {
+              activeProjectDir: "/Users/dev/esp32-sensor",
+              workspaces: ["/Users/dev/esp32-sensor"],
+              devices: [],
+              commands: [
+                {
+                  id: "cmd-build-xss",
+                  commandDesc: `Build ${XSS_SCRIPT}`,
+                  timestamp: 1700000000000,
+                  status: "success",
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-build-xss",
+                      type: "build",
+                      status: "success",
+                    },
+                  ],
+                },
+              ],
+              savedLogs: [
+                {
+                  path: savedXssPath,
+                  name: `${XSS_SCRIPT}-saved.log`,
+                  category: XSS_IMG,
+                  sizeBytes: 256,
+                  mtimeMs: 1700000000000,
+                },
+              ],
+              spoolers: {},
+              lockState: { isLocked: false },
+              prefs: { activeWorkspace: "/Users/dev/esp32-sensor", autoTrack: true },
+              revision: 1,
+            },
+          };
+        }
+        if (name === "pio_app_read_log_tail" && args.logPath === savedXssPath) {
+          return {
+            content: [{ type: "text", text: "Saved tail" }],
+            structuredContent: {
+              logPath: savedXssPath,
+              text: `${XSS_SCRIPT}\n${XSS_IMG}\n${XSS_JS_URI}`,
+              bytesReturned: 64,
+              truncated: false,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 1 },
+        };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Saved workspace logs")).toBeInTheDocument();
+    });
+    expect(container.querySelector('svg[data-icon="build"]')).not.toBeNull();
+    expect(container.querySelector('svg[data-icon="agent"]')).not.toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Saved workspace logs"), {
+      target: { value: savedXssPath },
+    });
+
+    await waitFor(() => {
+      const logsPanel = document.getElementById("cockpit-panel-logs");
+      expect(logsPanel?.textContent).toContain(XSS_SCRIPT);
+      expect(logsPanel?.textContent).toContain(XSS_IMG);
+      expect(logsPanel?.textContent).toContain(XSS_JS_URI);
     });
 
     assertNoDomXss(container);
