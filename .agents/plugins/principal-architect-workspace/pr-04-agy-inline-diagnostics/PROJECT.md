@@ -1,0 +1,102 @@
+---
+schema_version: 1
+charter:
+  pr_id: PR-04
+  programme_id: prog-pio-antigravity
+  slug: pr-04-agy-inline-diagnostics
+  title: Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline,
+    devices)
+  branch: feat/pr-04-agy-inline-diagnostics
+  base_branch: feat/pr-03-agy-full-tools-serial
+  depends_on:
+  - PR-03
+  allowed_modules:
+  - apps/src/diagnostics/**
+  - apps/src/__tests__/**
+  - src/agy/tools/diagnostics.ts
+  - src/agy/tools/build.ts
+  - src/agy/tools/flash.ts
+  - src/agy/tools/devices.ts
+  - tests/agy/**
+  required_skills:
+  - mcp-app-development
+  - embedded-systems
+  - house-style-docs
+  verification_floor:
+  - npm run agy:build
+  - npx tsc --noEmit
+  - npx eslint "src/agy/**/*.ts"
+  - npm run agy:test
+  - npx vitest run tests --exclude tests/mcp.test.ts --exclude tests/mcp-agent-smoke.test.ts
+    --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts
+    --exclude tests/codex-plugin-skills.test.ts
+  charter_locked: true
+  charter_hash: 611eb3f3a050fb4f421437e184519dcfb59b282955d018231239a658e73af707
+status: PLANNED
+approved_at: null
+github_pr: null
+work_orders: []
+---
+
+# PR-04 — Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline, devices)
+
+## 1. PR Charter: Scope, Goals, & Non-Goals
+
+### Scope & Goals
+Deliver **`PR-04` (`pr-04-agy-inline-diagnostics`)** on stacked branch `feat/pr-04-agy-inline-diagnostics` from `feat/pr-03-agy-full-tools-serial`, implementing the **5 remaining inline diagnostic views** inside the single `ui://pio-agy/diagnostics/v1.html` bundle (`apps/src/diagnostics/**`, raw ceiling **`< 950 KB`**, gzip `< 200 KB`) and wiring `UI_URIS.diagnostics` + `structuredContent.widget` routing across `pio_build`, `pio_test`, `pio_flash`, and `pio_devices`:
+
+1. **Partition Map & Diff + GPIO Pin Safety Views (`WO-04.1`, `complexity: standard`)**:
+   - `apps/src/diagnostics/PartitionView.tsx` (`widget === "partition"`): renders `pio_partition_table` (`mode: "offline"`) and `pio_partition_compare` (`mode: "compare"`, `port`) payloads with a proportional flash partition SVG bar, structured partition table (`name`, `type`, `subtype`, `offset`, `size`), highlighted expected-vs-device diff rows when `mode === "compare"`, and `PartitionIssue` remediation actions (`openWorkspaceFile` on CSV/table paths and capability-gated *"Ask Agent to Fix Partition"* via `sendChatMessage`).
+   - `apps/src/diagnostics/PinAuditView.tsx` (`widget === "pin-audit"`): renders `pio_pin_audit` (`boardId`, `findings`, `boardReport`, `esp32Profile`) with a color-coded ESP32 GPIO safety matrix (`dangerousPins`, `flashSpiPins`, `inputOnlyPins`, strapping pins, `saferAlternatives`), clickable finding file links (`openWorkspaceFile`), and capability-gated *"Swap to Safe GPIO"* (`sendChatMessage`).
+2. **Power & Heap Telemetry View (`WO-04.2`, `complexity: architect`)**:
+   - `apps/src/diagnostics/TelemetryView.tsx` (`widget === "telemetry"`): renders `pio_telemetry_profile` across both modes inside compact inline host-themed SVGs (`<= 420 px` tall):
+     - `mode === "power"` (`ppk2` passive `ampere` / `serial` / `lines`): SVG current waveform/bucket chart, min/avg/max/sleep current stats, and client-side interactive **sleep-threshold (mA)** and **battery-capacity (mAh)** sliders computing live projected battery runtime with zero server round-trips.
+     - `mode === "memory"` (`lines` / `session` / `serial`): `free_heap` & `largest_free_block` SVG sparklines, heap fragmentation indicators, and per-task stack high-water mark horizontal bars (`bytes`/`words` unit clarity), plus capability-gated `attachModelContext` / `sendChatMessage`.
+3. **Build/Flash/HIL Pipeline + Connected Devices Matrix Views (`WO-04.3`, `complexity: standard`)**:
+   - `apps/src/diagnostics/PipelineView.tsx` (`widget === "pipeline"`): handles `pio_build`, `pio_flash`, and `pio_test` payloads with a 4-stage stepper (`Validate / Cache` -> `Compile` -> `Flash / OTA` -> `Verify / Test`), SHA-256 build-cache hit badge (`cacheHit`), RAM/Flash usage bars, clickable compiler error diagnostics (`openWorkspaceFile`), HIL `pio_flash({ verify })` regex assertion checklist, and unit test suite pass/fail results.
+   - `apps/src/diagnostics/DevicesView.tsx` (`widget === "devices"`): handles `pio_devices` payloads with USB VID/PID & `detectedBoard` cards, active monitor spooler & lock custody badges, macOS `/dev/cu.*` drift hints + `diagnosePort` output (`portDiagnosis`), `targetResolution` status, and capability-gated *"Bind Target to Chat"* (`attachModelContext`) / *"Investigate Port"* (`sendChatMessage`).
+   - Add scoped styles inside `apps/src/diagnostics/` (keeping `apps/src/shared/` untouched) and update `apps/src/diagnostics/DiagnosticsApp.tsx` + `apps/src/diagnostics/types.ts` + React `jsdom` tests under `apps/src/__tests__/`.
+4. **Tool `_meta.ui` Binding & Node Protocol/Bundle Gate (`WO-04.4`, `complexity: mechanical`)**:
+   - Update `src/agy/tools/build.ts` (`pio_build`, `pio_test`), `src/agy/tools/flash.ts` (`pio_flash`), and `src/agy/tools/devices.ts` (`pio_devices`) to register via `registerAppTool` with `_meta: { ui: { resourceUri: UI_URIS.diagnostics } }` and return `structuredContent.widget` (`"pipeline"` / `"devices"`) via `buildAgyToolResult`. Ensure `diagnostics.ts` remains consistent across all 6 diagnostic/telemetry tools.
+   - Update Node-only tests under `tests/agy/` to assert `_meta.ui.resourceUri === UI_URIS.diagnostics` on all 10 inline-diagnostic-bound tools, exact `structuredContent.widget` discriminators, and built `apps/dist/diagnostics.html` remaining strictly `< 950 KB` raw / `< 200 KB` gzip.
+
+### Non-Goals (Deferred to `PR-05` or Forbidden)
+- **Zero edits** to `src/core/**`, `src/tools/**`, `src/utils/**`, `src/boards/**`, `src/api/**`, `src/index.ts`, `web/**`, `plugins/**`, `apps/src/shared/**`, `apps/src/cockpit/**`, `apps/src/serial/**`, or `package.json`.
+- **Zero new `src/adapters/*` imports** in any modified `src/agy/tools/*.ts` file.
+- **Do not** add concurrency/stress CI hardening suites or update design docs — those belong to `PR-05`.
+
+## 2. Architectural Requirements, Cross-PR Interfaces, & Required Skills/Tools
+
+### Cross-PR & Internal Contracts
+1. **Minimal-Core-Mutation Invariant**:
+   - `git diff --name-only feat/pr-03-agy-full-tools-serial..HEAD -- src/core src/tools src/utils src/boards src/api src/index.ts web` MUST be empty (`0` files).
+2. **Unified `diagnostics.html` Routing Matrix (7 Total Views in 1 Bundle)**:
+   - `widget === "backtrace"` (`pio_decode_backtrace` — already landed in `PR-02`)
+   - `widget === "size"` (`pio_size_report` — already landed in `PR-02`)
+   - `widget === "partition"` (`pio_partition_table`, `pio_partition_compare`)
+   - `widget === "pin-audit"` (`pio_pin_audit`)
+   - `widget === "telemetry"` (`pio_telemetry_profile`)
+   - `widget === "pipeline"` (`pio_build`, `pio_flash`, `pio_test`)
+   - `widget === "devices"` (`pio_devices`)
+   - Defensive payload parsing: every view normalizes partial/legacy/background-pending `structuredContent` safely without throwing on optional/missing fields (`agentBuildDiagnose`, `buildProject`, `uploadFirmwareCore`, `agentFlashMonitorVerify`, `executeOtaUpload`, `runTests`).
+3. **Security, CSP & Bundle Ceilings (`B1`, `B5`, `R1`)**:
+   - **Zero `dangerouslySetInnerHTML`**, **zero `eval(` / `new Function(`**, **zero `http(s)://` URLs** in `apps/src/diagnostics/**` and compiled `apps/dist/diagnostics.html`.
+   - `diagnostics.html` MUST remain `< 950,000` bytes raw and `< 200 KiB` gzip (also verify `apps/scripts/build-apps.mjs` succeeds cleanly).
+   - `tests/agy/*.test.ts` stays **strictly Node-only**; all React/SVG/DOM tests live in `apps/src/__tests__/`.
+   - Capability gating: `openWorkspaceFile` (`toggle-aux-pane`), `attachModelContext` (`updateModelContext`), and `sendChatMessage` (`sendMessage`) gracefully hide/fallback when `isGlobalSurface` or capability flags are absent.
+4. **Governance Rules (`B2` & `B3`)**:
+   - ZERO `{a,b}` brace globs anywhere in `WORKORDER.md` `allowed_files` or `PROJECT.md`. WO directories MUST match `^wo\d+[a-z]?-[a-z0-9-]+$`.
+   - Tier 2 PA MUST commit `PROJECT.md` + `wo*/WORKORDER.md` (and any `.memory/` / `GEMINI.md` updates) BEFORE spawning each `pa-tier3-engineer` worker (`B3`).
+
+### Required Skills & Verification Floor
+- **Required Skills (`PR-04`)**: `mcp-app-development`, `embedded-systems`, `house-style-docs`.
+- **Verification Floor**:
+  - `npm run agy:build`
+  - `npx tsc --noEmit`
+  - `npx eslint "src/agy/**/*.ts"`
+  - `npm run agy:test`
+  - `npx vitest run tests --exclude tests/mcp.test.ts --exclude tests/mcp-agent-smoke.test.ts --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts --exclude tests/codex-plugin-skills.test.ts`
+
+## 3. Implementation Plan & Work Order Breakdown
+
+## 4. Outcome & Session Log

@@ -44,7 +44,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 1568a4f2487c72ffec34e6956fb26bc121528e9c
+  commit_sha: 37130cd18dbb27fd43a5b385d48977616ce5ace8
 - id: WO-03.2
   slug: wo2-serial-diag-tools
   title: Unified PolicySerialSessionService, serial/diagnostics/telemetry tools, and
@@ -52,7 +52,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 1
-  commit_sha: 7a74952edbdf294a3e3d944d276c392d7e154af4
+  commit_sha: b98448fd9af22a7be4a2e918063b20e212da76d5
 - id: WO-03.3
   slug: wo3-cockpit-full-controls
   title: App-only pio_app_manage_workspaces and full Cockpit controls (launcher, rack,
@@ -60,7 +60,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 1720bc3944d02c6259346e5ddeb2c15b97c517dd
+  commit_sha: bf6367dead77e808c749f2d03584e08acdc563d2
 - id: WO-03.4
   slug: wo4-serial-workbench-app
   title: Serial Monitor Workbench single-file MCP App, placeholder test fix, and 3-bundle
@@ -68,7 +68,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 1
-  commit_sha: bf6367dead77e808c749f2d03584e08acdc563d2
+  commit_sha: 9bb01c51e5ebe917307210b22eb26fc07b2fbd6a
 - id: WO-03.5
   slug: wo5-audit-fixes
   title: Audit Round 1 fixes for serial dispatch flags, activeSession cloning, spool
@@ -76,7 +76,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 1e2a8b0f4612b480e96c150a6e7190d29bf3117f
+  commit_sha: 9fa6a6ec7117b54064ea5816f2269db6d557efbb
 ---
 
 # PR-03 — Complete 22 Model + 6 App-Only Tools, Unified Serial Service & Serial Workbench App
