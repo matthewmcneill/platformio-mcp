@@ -25,6 +25,8 @@ const hoistedMocks = vi.hoisted(() => ({
   diagnoseTargetPortFailure: vi.fn(),
   buildProject: vi.fn(),
   cleanProject: vi.fn(),
+  checkProject: vi.fn(),
+  runTests: vi.fn(),
   checkTaskStatusSummaryCore: vi.fn(),
   listTaskHistoryCore: vi.fn(),
   cancelTaskCore: vi.fn(),
@@ -37,6 +39,7 @@ const hoistedMocks = vi.hoisted(() => ({
   executeCoredump: vi.fn(),
   collectBuildMetadata: vi.fn(),
   getWorkspaces: vi.fn(),
+  addWorkspace: vi.fn(),
   getCommandHistory: vi.fn(),
   registerCommand: vi.fn(),
   updateCommandStatus: vi.fn(),
@@ -73,6 +76,8 @@ vi.mock("../../src/tools/run-target.js", () => ({
 vi.mock("../../src/tools/build.js", () => ({
   buildProject: hoistedMocks.buildProject,
   cleanProject: hoistedMocks.cleanProject,
+  checkProject: hoistedMocks.checkProject,
+  runTests: hoistedMocks.runTests,
 }));
 
 vi.mock("../../src/core/tasks.js", () => ({
@@ -112,6 +117,7 @@ vi.mock("../../src/core/analysis/collect-build-context.js", () => ({
 
 vi.mock("../../src/utils/workspace-registry.js", () => ({
   getWorkspaces: hoistedMocks.getWorkspaces,
+  addWorkspace: hoistedMocks.addWorkspace,
 }));
 
 vi.mock("../../src/utils/command-registry.js", () => ({
@@ -127,19 +133,25 @@ import { disablePolicyBypassMode } from "../../src/core/policy/bypass.js";
 import { hardwareLockManager } from "../../src/utils/lock-manager.js";
 
 const EXPECTED_TOOL_NAMES = [
+  "pio_boards",
   "pio_build",
+  "pio_check",
   "pio_clean",
   "pio_decode_backtrace",
   "pio_devices",
   "pio_flash",
+  "pio_libraries",
+  "pio_manage_packages",
   "pio_project_context",
+  "pio_project_init",
   "pio_size_report",
   "pio_task_control",
   "pio_task_status",
+  "pio_test",
   "pio_workbench",
 ];
 
-describe("Antigravity 10 MVP model-facing tools", () => {
+describe("Antigravity 16 model-facing tools", () => {
   let tempRoot: string;
   let pluginDataDir: string;
   let projectDir: string;
@@ -240,6 +252,7 @@ describe("Antigravity 10 MVP model-facing tools", () => {
       "pio_workbench",
       "pio_project_context",
       "pio_devices",
+      "pio_boards",
       "pio_task_status",
       "pio_decode_backtrace",
       "pio_size_report",
@@ -251,6 +264,37 @@ describe("Antigravity 10 MVP model-facing tools", () => {
         openWorldHint: false,
       });
     }
+
+    expect(byName.get("pio_libraries")?.annotations).toMatchObject({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+    expect(byName.get("pio_project_init")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    });
+    expect(byName.get("pio_manage_packages")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    });
+    expect(byName.get("pio_check")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    });
+    expect(byName.get("pio_test")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
 
     // Verify write/destructive annotations.
     expect(byName.get("pio_build")?.annotations).toMatchObject({

@@ -18,6 +18,7 @@ const hoistedMocks = vi.hoisted(() => ({
   listDevices: vi.fn(),
   getSpoolerStates: vi.fn(),
   getWorkspaces: vi.fn(),
+  addWorkspace: vi.fn(),
   getCommandHistory: vi.fn(),
   findCommandAcrossWorkspaces: vi.fn(),
   registerCommand: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock("../../src/tools/monitor.js", () => ({
 
 vi.mock("../../src/utils/workspace-registry.js", () => ({
   getWorkspaces: hoistedMocks.getWorkspaces,
+  addWorkspace: hoistedMocks.addWorkspace,
 }));
 
 vi.mock("../../src/utils/command-registry.js", () => ({
@@ -63,15 +65,21 @@ const EXPECTED_ALL_TOOL_NAMES = [
   "pio_app_read_log_tail",
   "pio_app_save_prefs",
   "pio_app_snapshot",
+  "pio_boards",
   "pio_build",
+  "pio_check",
   "pio_clean",
   "pio_decode_backtrace",
   "pio_devices",
   "pio_flash",
+  "pio_libraries",
+  "pio_manage_packages",
   "pio_project_context",
+  "pio_project_init",
   "pio_size_report",
   "pio_task_control",
   "pio_task_status",
+  "pio_test",
   "pio_workbench",
 ];
 
@@ -167,7 +175,7 @@ describe("Antigravity 5 MVP app-only tools", () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it("exposes all 15 tools on raw tools/list with visibility:['app'] strictly on the 5 app-only tools", async () => {
+  it("exposes all 21 tools on raw tools/list with visibility:['app'] strictly on the 5 app-only tools", async () => {
     const listed = await client.listTools();
     expect(listed.tools.map((t) => t.name).sort()).toEqual(
       EXPECTED_ALL_TOOL_NAMES,

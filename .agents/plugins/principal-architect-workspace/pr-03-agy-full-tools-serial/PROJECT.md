@@ -42,9 +42,9 @@ work_orders:
   slug: wo1-project-build-tools
   title: Project, board/library discovery, static check, and unit test model tools
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 1568a4f2487c72ffec34e6956fb26bc121528e9c
 - id: WO-03.2
   slug: wo2-serial-diag-tools
   title: Unified PolicySerialSessionService, serial/diagnostics/telemetry tools, and

@@ -1,15 +1,18 @@
 /**
- * Antigravity Build, Clean & Task Control Tools
- * Exposes `pio_build`, `pio_clean`, `pio_task_status`, and `pio_task_control`
- * for compiling firmware, cleaning build artifacts, querying task status/history,
+ * Antigravity Build, Clean, Check, Test & Task Control Tools
+ * Exposes `pio_build`, `pio_clean`, `pio_check`, `pio_test`, `pio_task_status`,
+ * and `pio_task_control` for compiling firmware, cleaning build artifacts,
+ * running static analysis, executing unit tests, querying task status/history,
  * and cancelling tasks or resetting hardware locks/processes.
  *
  * Provides:
  * - PioBuildInputSchema: Zod raw input shape for pio_build.
  * - PioCleanInputSchema: Zod raw input shape for pio_clean.
+ * - PioCheckInputSchema: Zod raw input shape for pio_check.
+ * - PioTestInputSchema: Zod raw input shape for pio_test.
  * - PioTaskStatusInputSchema: Zod raw input shape for pio_task_status.
  * - PioTaskControlInputSchema: Zod raw input shape for pio_task_control.
- * - registerBuildTools: Registers all 4 build and task lifecycle tools on McpServer.
+ * - registerBuildTools: Registers all 6 build, quality, and task lifecycle tools on McpServer.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -21,7 +24,12 @@ import {
   type TaskHistoryItem,
 } from "../../core/tasks.js";
 import { agentBuildDiagnose } from "../../tools/agent.js";
-import { buildProject, cleanProject } from "../../tools/build.js";
+import {
+  buildProject,
+  checkProject,
+  cleanProject,
+  runTests,
+} from "../../tools/build.js";
 import {
   getCommandHistory,
   type CommandRecord,
@@ -54,6 +62,36 @@ export const PioCleanInputSchema = {
   projectDir: z.string().min(1),
   environment: z.string().optional(),
   full: z.boolean().optional(),
+  background: z.boolean().optional(),
+};
+
+/**
+ * Zod raw input shape accepted by `pio_check`.
+ */
+export const PioCheckInputSchema = {
+  projectDir: z.string().min(1),
+  environment: z.string().optional(),
+  severity: z.enum(["low", "medium", "high"]).optional(),
+  pattern: z.string().optional(),
+  tool: z.string().optional(),
+  skipPackages: z.boolean().optional(),
+  jsonOutput: z.boolean().optional(),
+  background: z.boolean().optional(),
+};
+
+/**
+ * Zod raw input shape accepted by `pio_test`.
+ */
+export const PioTestInputSchema = {
+  projectDir: z.string().min(1),
+  environment: z.string().optional(),
+  filter: z.string().optional(),
+  ignore: z.string().optional(),
+  compileOnly: z.boolean().optional(),
+  withoutBuilding: z.boolean().optional(),
+  withoutUploading: z.boolean().optional(),
+  port: z.string().optional(),
+  verbose: z.boolean().optional(),
   background: z.boolean().optional(),
 };
 
@@ -99,7 +137,8 @@ function commandsToHistoryItems(
 }
 
 /**
- * Registers `pio_build`, `pio_clean`, `pio_task_status`, and `pio_task_control`.
+ * Registers `pio_build`, `pio_clean`, `pio_check`, `pio_test`,
+ * `pio_task_status`, and `pio_task_control`.
  *
  * @param server - High-level McpServer instance.
  */
@@ -460,5 +499,147 @@ export function registerBuildTools(server: McpServer): void {
         },
       );
     },
+  );
+
+  server.registerTool(
+    "pio_check",
+    {
+      title: "Static Code Analysis",
+      description:
+        "Run PlatformIO static code analysis (cppcheck/clang-tidy) on a project and return structured defect reports.",
+      inputSchema: PioCheckInputSchema,
+      annotations: {
+        title: "Static Code Analysis",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (args) =>
+      dispatchAgyTool(
+        "pio_check",
+        args.projectDir,
+        async (ctx) => {
+          const projectDir = ctx.projectDir!;
+          const result = await checkProject(
+            projectDir,
+            args.environment,
+            args.background,
+            {
+              severity: args.severity,
+              pattern: args.pattern,
+              tool: args.tool,
+              skipPackages: args.skipPackages,
+              jsonOutput: args.jsonOutput ?? true,
+            },
+          );
+
+          const summary =
+            result.status === "running"
+              ? `Static analysis started in background (taskId: ${result.taskId ?? "unknown"}).`
+              : `Static check ${result.success ? "passed" : "found issues"} (${result.environment ?? args.environment ?? "default"}).`;
+
+          return buildAgyToolResult({
+            text: summary,
+            structuredContent: {
+              projectDir,
+              ...result,
+            },
+          });
+        },
+        {
+          argsSummary: {
+            projectDir: args.projectDir,
+            ...(args.environment ? { environment: args.environment } : {}),
+            ...(args.severity ? { severity: args.severity } : {}),
+            ...(args.pattern ? { pattern: args.pattern } : {}),
+            ...(args.tool ? { tool: args.tool } : {}),
+            ...(args.skipPackages !== undefined
+              ? { skipPackages: args.skipPackages }
+              : {}),
+            ...(args.jsonOutput !== undefined
+              ? { jsonOutput: args.jsonOutput }
+              : {}),
+            ...(args.background !== undefined
+              ? { background: args.background }
+              : {}),
+          },
+        },
+      ),
+  );
+
+  server.registerTool(
+    "pio_test",
+    {
+      title: "Run Firmware Unit Tests",
+      description:
+        "Compile and run PlatformIO native or on-device unit tests, with optional compile-only, filter, ignore, and port controls.",
+      inputSchema: PioTestInputSchema,
+      annotations: {
+        title: "Run Firmware Unit Tests",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (args) =>
+      dispatchAgyTool(
+        "pio_test",
+        args.projectDir,
+        async (ctx) => {
+          const projectDir = ctx.projectDir!;
+          const result = await runTests(
+            projectDir,
+            args.environment,
+            args.background,
+            args.compileOnly,
+            {
+              filter: args.filter,
+              ignore: args.ignore,
+              withoutUploading: args.withoutUploading,
+              withoutBuilding: args.withoutBuilding,
+              uploadPort: args.port,
+              verbose: args.verbose,
+            },
+          );
+
+          const summary =
+            result.status === "running"
+              ? `Unit tests started in background (taskId: ${result.taskId ?? "unknown"}).`
+              : `Tests ${result.success ? "passed" : "failed"} (${result.environment ?? args.environment ?? "default"}).`;
+
+          return buildAgyToolResult({
+            text: summary,
+            structuredContent: {
+              projectDir,
+              ...result,
+            },
+          });
+        },
+        {
+          argsSummary: {
+            projectDir: args.projectDir,
+            ...(args.environment ? { environment: args.environment } : {}),
+            ...(args.filter ? { filter: args.filter } : {}),
+            ...(args.ignore ? { ignore: args.ignore } : {}),
+            ...(args.compileOnly !== undefined
+              ? { compileOnly: args.compileOnly }
+              : {}),
+            ...(args.withoutBuilding !== undefined
+              ? { withoutBuilding: args.withoutBuilding }
+              : {}),
+            ...(args.withoutUploading !== undefined
+              ? { withoutUploading: args.withoutUploading }
+              : {}),
+            ...(args.port ? { port: args.port } : {}),
+            ...(args.verbose !== undefined ? { verbose: args.verbose } : {}),
+            ...(args.background !== undefined
+              ? { background: args.background }
+              : {}),
+          },
+        },
+      ),
   );
 }
