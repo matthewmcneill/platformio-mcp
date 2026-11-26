@@ -42,7 +42,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 1
-  commit_sha: f18eaf8021e2716e31b0efb1821e12a8127bba9a
+  commit_sha: 45c3659d4d70dac6e9e2aaaaa818ccd2eafc93b2
 - id: WO-05.2
   slug: wo2-plugin-docs-polish
   title: Update plugin SKILL.md and AGENTS.md (<4KB) to 28-tool / 3-app surface and
@@ -50,14 +50,14 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 45c3659d4d70dac6e9e2aaaaa818ccd2eafc93b2
+  commit_sha: bd3abba68721ff0a08ba19a23974f76a8ff7a193
 - id: WO-05.3
   slug: wo3-minimal-core-diff-cutover
   title: Minimal-Core-Mutation CI test gate and final design specification cutover
   complexity: mechanical
   status: COMPLETED
   attempts: 1
-  commit_sha: bd3abba68721ff0a08ba19a23974f76a8ff7a193
+  commit_sha: 35820b82c47d0666aaa3111c50b7b826a92a0e26
 - id: WO-05.4
   slug: wo4-audit-fixes
   title: Remediate Audit Round 1 BLOCKING-1 multiline import extraction in minimal-core-mutation
@@ -65,7 +65,7 @@ work_orders:
   complexity: mechanical
   status: COMPLETED
   attempts: 1
-  commit_sha: eba44fe7d321cc03eb768404eb88121e7523c31f
+  commit_sha: a8dc9fa43615a8eb9a1c3b0b7d24d47cb77c67c5
 ---
 
 # PR-05 — Concurrency & CSP Hardening, Full Regression Gate & Parallel Plugin Cutover
