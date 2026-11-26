@@ -26,7 +26,7 @@ prs:
   - house-style-docs
   - mcp-app-development
   - plugin
-  status: PLANNED
+  status: GRADUATED
   github_pr: null
 - id: PR-02
   slug: pr-02-agy-cockpit-mvp

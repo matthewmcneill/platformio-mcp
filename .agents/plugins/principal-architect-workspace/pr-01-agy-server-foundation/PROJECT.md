@@ -33,7 +33,7 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 8d965c055ec585590ddef49098f1bf604949a3c682130a2bb8d364ad7e685203
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-26T14:19:37.720288Z'
 github_pr: null
 work_orders:
@@ -155,3 +155,18 @@ Deliver `PR-01` (`feat/pr-01-agy-server-foundation`), the isolated foundation of
 Sequential single-writer stacked Work Order branches (`pr-01-agy-server-foundation/wo1-policy-bypass-server-core` -> `wo2-mvp-model-tools` -> `wo3-mvp-app-tools` -> `wo4-plugin-launcher-docs`), fast-forwarding `feat/pr-01-agy-server-foundation` on completion before Cold-Firewall Audit (`Step 6A`) and PR Graduation (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-01` / `pr-01-agy-server-foundation` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-26
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`b47580daa3e3`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-01.1 | COMPLETED | 1 | `16d484b188ae` |
+| WO-01.2 | COMPLETED | 1 | `311d9f4f02ae` |
+| WO-01.3 | COMPLETED | 1 | `5bd6792f076f` |
+| WO-01.4 | COMPLETED | 1 | `28ab92a4dbaa` |
+<!-- pa:graduation-summary end -->
