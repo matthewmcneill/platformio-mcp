@@ -72,6 +72,19 @@ const EXPECTED_UI_URIS = [
   "ui://pio-agy/serial/v1.html",
 ];
 
+const EXPECTED_DIAGNOSTICS_BOUND_TOOLS = [
+  "pio_decode_backtrace",
+  "pio_size_report",
+  "pio_partition_table",
+  "pio_partition_compare",
+  "pio_pin_audit",
+  "pio_telemetry_profile",
+  "pio_build",
+  "pio_test",
+  "pio_flash",
+  "pio_devices",
+];
+
 const ALLOWED_PLUGIN_JSON_KEYS = new Set([
   "name",
   "displayName",
@@ -170,6 +183,28 @@ async function assertServerProtocolSurface(
   expect(serialMonitorResult.structuredContent).toMatchObject({
     widget: "serial",
     action: "status",
+  });
+
+  for (const diagToolName of EXPECTED_DIAGNOSTICS_BOUND_TOOLS) {
+    const diagTool = toolsResult.tools.find(
+      (item) => item.name === diagToolName,
+    );
+    expect(diagTool, `Missing diagnostic tool ${diagToolName}`).toBeDefined();
+    expect(diagTool?._meta?.ui).toEqual({
+      resourceUri: "ui://pio-agy/diagnostics/v1.html",
+    });
+    expect(diagTool?._meta?.["ui/resourceUri"]).toBe(
+      "ui://pio-agy/diagnostics/v1.html",
+    );
+  }
+
+  const devicesResult = await client.callTool({
+    name: "pio_devices",
+    arguments: {},
+  });
+  expect(devicesResult.isError).not.toBe(true);
+  expect(devicesResult.structuredContent).toMatchObject({
+    widget: "devices",
   });
 
   const savePrefsResult = await client.callTool({

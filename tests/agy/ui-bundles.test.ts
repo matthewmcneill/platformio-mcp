@@ -25,6 +25,30 @@ import {
 } from "../../src/agy/resources.js";
 
 const SERIAL_BUILD_MAX_GZIP_BYTES = 190 * 1024;
+const DIAGNOSTICS_WIDGET_DISCRIMINATORS = [
+  "backtrace",
+  "size",
+  "partition",
+  "pin-audit",
+  "telemetry",
+  "pipeline",
+  "devices",
+] as const;
+
+function collectDiagnosticsSourceFiles(dir: string): string[] {
+  const files: string[] = [];
+  if (!fs.existsSync(dir)) return files;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "__tests__") continue;
+      files.push(...collectDiagnosticsSourceFiles(fullPath));
+    } else if (/\.(?:ts|tsx|css|html)$/.test(entry.name)) {
+      files.push(fullPath);
+    }
+  }
+  return files;
+}
 
 describe("UI Resource Bundles & CI Bundle Gate", () => {
   const requireBundles = process.env.PIO_AGY_REQUIRE_BUNDLES === "1";
@@ -145,6 +169,25 @@ describe("UI Resource Bundles & CI Bundle Gate", () => {
         expect(loaded.html).not.toMatch(
           /<(?:script|link)\b[^>]*(?:\bsrc|\bhref)\s*=\s*["']https?:\/\//i,
         );
+
+        if (bundle.name === "diagnostics") {
+          for (const discriminator of DIAGNOSTICS_WIDGET_DISCRIMINATORS) {
+            expect(
+              loaded.html,
+              `diagnostics.html missing widget discriminator '${discriminator}'`,
+            ).toContain(discriminator);
+          }
+
+          for (const sourceFile of collectDiagnosticsSourceFiles(
+            path.resolve("apps/src/diagnostics"),
+          )) {
+            const sourceText = fs.readFileSync(sourceFile, "utf8");
+            expect(
+              sourceText,
+              `dangerouslySetInnerHTML forbidden in ${sourceFile}`,
+            ).not.toMatch(/\bdangerouslySetInnerHTML\b/);
+          }
+        }
       }
 
       // Verify MCP Resource Server readResource integration across all 3 resources

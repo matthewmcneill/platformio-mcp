@@ -10,6 +10,7 @@
  * - registerDevicesTool: Registers `pio_devices` on an McpServer instance.
  */
 
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { resolveTarget } from "../../core/target-resolution.js";
@@ -20,6 +21,7 @@ import type { SerialDevice } from "../../types.js";
 import { hardwareLockManager } from "../../utils/lock-manager.js";
 import { getWorkspaces } from "../../utils/workspace-registry.js";
 import { dispatchAgyTool } from "../dispatch.js";
+import { UI_URIS } from "../resources.js";
 import { buildAgyToolResult } from "../result.js";
 import type { EventTracker } from "../state/event-tracker.js";
 import type { PrefsStore } from "../state/prefs-store.js";
@@ -70,7 +72,8 @@ export function registerDevicesTool(
   server: McpServer,
   deps?: PioDevicesDeps,
 ): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "pio_devices",
     {
       title: "Connected Serial Devices",
@@ -83,6 +86,9 @@ export function registerDevicesTool(
         destructiveHint: false,
         idempotentHint: true,
         openWorldHint: false,
+      },
+      _meta: {
+        ui: { resourceUri: UI_URIS.diagnostics },
       },
     },
     async (args) => {
@@ -131,8 +137,12 @@ export function registerDevicesTool(
           ];
 
           return buildAgyToolResult({
+            widget: "devices",
             text: summaryLines.join("\n"),
             structuredContent: {
+              widget: "devices",
+              ...(ctx.projectDir ? { projectDir: ctx.projectDir } : {}),
+              ...(args?.environment ? { environment: args.environment } : {}),
               devices,
               count: devices.length,
               ...(targetResolution !== undefined ? { targetResolution } : {}),

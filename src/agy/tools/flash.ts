@@ -9,6 +9,7 @@
  * - registerFlashTool: Registers `pio_flash` on an McpServer instance.
  */
 
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { uploadFirmwareCore } from "../../core/flash.js";
@@ -18,6 +19,7 @@ import { uploadFilesystem } from "../../tools/upload.js";
 import { PlatformIOError } from "../../utils/errors.js";
 import { hardwareLockManager } from "../../utils/lock-manager.js";
 import { dispatchAgyTool } from "../dispatch.js";
+import { UI_URIS } from "../resources.js";
 import { buildAgyToolResult } from "../result.js";
 
 /**
@@ -67,7 +69,8 @@ export const PioFlashInputSchema = {
  * @param server - High-level McpServer instance.
  */
 export function registerFlashTool(server: McpServer): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "pio_flash",
     {
       title: "Flash Firmware / Filesystem / OTA",
@@ -80,6 +83,9 @@ export function registerFlashTool(server: McpServer): void {
         destructiveHint: true,
         idempotentHint: false,
         openWorldHint: false,
+      },
+      _meta: {
+        ui: { resourceUri: UI_URIS.diagnostics },
       },
     },
     async (args) =>
@@ -111,8 +117,10 @@ export function registerFlashTool(server: McpServer): void {
               { actor: "agent" },
             );
             return buildAgyToolResult({
+              widget: "pipeline",
               text: `OTA flash to ${host} ${result.ok ? "succeeded" : "failed"}.`,
               structuredContent: {
+                widget: "pipeline",
                 target: "ota",
                 projectDir,
                 ...result,
@@ -136,8 +144,10 @@ export function registerFlashTool(server: McpServer): void {
                 ? `Filesystem upload started in background (taskId: ${result.taskId ?? "unknown"}).`
                 : `Filesystem upload ${result.success ? "succeeded" : "failed"}${result.port ? ` on ${result.port}` : ""}.`;
             return buildAgyToolResult({
+              widget: "pipeline",
               text: summary,
               structuredContent: {
+                widget: "pipeline",
                 target: "filesystem",
                 projectDir,
                 ...result,
@@ -157,8 +167,10 @@ export function registerFlashTool(server: McpServer): void {
               autoBuild: args.verify.autoBuild ?? !(args.noBuild === true),
             });
             return buildAgyToolResult({
+              widget: "pipeline",
               text: `Flash & verify ${result.verificationStatus} (${result.environment}${args.port ? ` on ${args.port}` : ""}): ${result.recommendedNextAction}`,
               structuredContent: {
+                widget: "pipeline",
                 target: "firmware",
                 verified: true,
                 ...result,
@@ -186,8 +198,10 @@ export function registerFlashTool(server: McpServer): void {
               : `Firmware upload ${result.success ? "succeeded" : "failed"}${result.port ? ` on ${result.port}` : ""}.`;
 
           return buildAgyToolResult({
+            widget: "pipeline",
             text: summary,
             structuredContent: {
+              widget: "pipeline",
               target: "firmware",
               projectDir,
               ...result,

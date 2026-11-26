@@ -15,6 +15,7 @@
  * - registerBuildTools: Registers all 6 build, quality, and task lifecycle tools on McpServer.
  */
 
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
@@ -39,6 +40,7 @@ import { hardwareLockManager } from "../../utils/lock-manager.js";
 import { killAllTrackedProcesses } from "../../utils/process-manager.js";
 import { getWorkspaces } from "../../utils/workspace-registry.js";
 import { dispatchAgyTool } from "../dispatch.js";
+import { UI_URIS } from "../resources.js";
 import { buildAgyToolResult } from "../result.js";
 
 const MAX_GLOBAL_WORKSPACES = 10;
@@ -143,7 +145,8 @@ function commandsToHistoryItems(
  * @param server - High-level McpServer instance.
  */
 export function registerBuildTools(server: McpServer): void {
-  server.registerTool(
+  registerAppTool(
+    server,
     "pio_build",
     {
       title: "Build Project",
@@ -156,6 +159,9 @@ export function registerBuildTools(server: McpServer): void {
         destructiveHint: false,
         idempotentHint: false,
         openWorldHint: true,
+      },
+      _meta: {
+        ui: { resourceUri: UI_URIS.diagnostics },
       },
     },
     async (args) =>
@@ -186,8 +192,10 @@ export function registerBuildTools(server: McpServer): void {
                 : `Build ${result.success ? "succeeded" : "failed"} (${result.environment ?? args.environment ?? "default"}).`;
 
             return buildAgyToolResult({
+              widget: "pipeline",
               text: summary,
               structuredContent: {
+                widget: "pipeline",
                 projectDir,
                 ...result,
               },
@@ -201,8 +209,10 @@ export function registerBuildTools(server: McpServer): void {
             false,
           );
           return buildAgyToolResult({
+            widget: "pipeline",
             text: `Build ${result.success ? "succeeded" : "failed"} (${result.environment}): ${result.diagnostic.summary}`,
             structuredContent: {
+              widget: "pipeline",
               ...result,
             },
           });
@@ -569,7 +579,8 @@ export function registerBuildTools(server: McpServer): void {
       ),
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "pio_test",
     {
       title: "Run Firmware Unit Tests",
@@ -582,6 +593,9 @@ export function registerBuildTools(server: McpServer): void {
         destructiveHint: true,
         idempotentHint: false,
         openWorldHint: false,
+      },
+      _meta: {
+        ui: { resourceUri: UI_URIS.diagnostics },
       },
     },
     async (args) =>
@@ -611,8 +625,10 @@ export function registerBuildTools(server: McpServer): void {
               : `Tests ${result.success ? "passed" : "failed"} (${result.environment ?? args.environment ?? "default"}).`;
 
           return buildAgyToolResult({
+            widget: "pipeline",
             text: summary,
             structuredContent: {
+              widget: "pipeline",
               projectDir,
               ...result,
             },

@@ -74,6 +74,7 @@ vi.mock("../../src/utils/workspace-registry.js", () => ({
 }));
 
 import { createAgyServer, type AgyServerContext } from "../../src/agy/index.js";
+import { UI_URIS } from "../../src/agy/resources.js";
 import { portalEvents } from "../../src/api/events.js";
 import { disablePolicyBypassMode } from "../../src/core/policy/bypass.js";
 
@@ -183,6 +184,11 @@ describe("PR-03 project, discovery, package, check, and test model tools", () =>
       idempotentHint: false,
       openWorldHint: false,
     });
+    const testMeta = byName.get("pio_test")?._meta as
+      | Record<string, unknown>
+      | undefined;
+    expect(testMeta?.ui).toEqual({ resourceUri: UI_URIS.diagnostics });
+    expect(testMeta?.["ui/resourceUri"]).toBe(UI_URIS.diagnostics);
   });
 
   it("routes pio_boards across detail, filtered search, and list modes with limit slicing", async () => {
@@ -595,6 +601,9 @@ describe("PR-03 project, discovery, package, check, and test model tools", () =>
       },
     });
     expect(testRes.isError).toBeUndefined();
+    expect((testRes.structuredContent as Record<string, unknown>).widget).toBe(
+      "pipeline",
+    );
     expect(hoistedMocks.runTests).toHaveBeenCalledWith(
       projectDir,
       "native",
@@ -620,6 +629,9 @@ describe("PR-03 project, discovery, package, check, and test model tools", () =>
       arguments: { projectDir, background: true },
     });
     expect(bgTestRes.isError).toBeUndefined();
+    expect(
+      (bgTestRes.structuredContent as Record<string, unknown>).widget,
+    ).toBe("pipeline");
     expect((bgTestRes.content[0] as { text: string }).text).toContain(
       "test-task-99",
     );

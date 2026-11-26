@@ -5,7 +5,7 @@ pr_id: PR-04
 title: Implement UI_URIS.diagnostics bindings, widget discriminators, and Node protocol
   and bundle gates
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/build.ts
 - src/agy/tools/flash.ts
@@ -47,7 +47,26 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: eaca237bf9bae35313fe4759b75c0b9601677579956345ba7890a5ccf671daed
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_92002d03f321
+  commit_sha: ab9d17ea7b77e38b04de276c5c3fffe77f8d8ae0
+  files_modified:
+  - src/agy/tools/build.ts
+  - src/agy/tools/devices.ts
+  - src/agy/tools/flash.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/pr03-project-build-tools.test.ts
+  - tests/agy/server-protocol.test.ts
+  - tests/agy/ui-bundles.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  1.56s (transform 817ms, setup 0ms, import 1.64s,
+    tests 2.23s, environment 1.47s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-04.5 — Implement Inline Diagnostics URI Bindings & Node Protocol/Bundle Gates

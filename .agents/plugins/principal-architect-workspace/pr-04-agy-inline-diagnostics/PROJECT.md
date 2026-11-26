@@ -72,9 +72,9 @@ work_orders:
   title: Implement UI_URIS.diagnostics bindings, widget discriminators, and Node protocol
     and bundle gates
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: ab9d17ea7b77e38b04de276c5c3fffe77f8d8ae0
 ---
 
 # PR-04 — Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline, devices)

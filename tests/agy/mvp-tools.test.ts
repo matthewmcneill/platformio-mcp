@@ -395,10 +395,21 @@ describe("Antigravity 22 model-facing tools", () => {
       "pio_partition_compare",
       "pio_pin_audit",
       "pio_telemetry_profile",
+      "pio_build",
+      "pio_test",
+      "pio_flash",
+      "pio_devices",
     ]) {
+      const diagMeta = byName.get(diagName)?._meta as
+        | Record<string, unknown>
+        | undefined;
+      expect(diagMeta?.ui, `Expected _meta.ui on ${diagName}`).toEqual({
+        resourceUri: UI_URIS.diagnostics,
+      });
       expect(
-        (byName.get(diagName)?._meta as Record<string, unknown>)?.ui,
-      ).toEqual({ resourceUri: UI_URIS.diagnostics });
+        diagMeta?.["ui/resourceUri"],
+        `Expected _meta["ui/resourceUri"] on ${diagName}`,
+      ).toBe(UI_URIS.diagnostics);
     }
   });
 
@@ -568,6 +579,9 @@ describe("Antigravity 22 model-facing tools", () => {
     );
 
     const sc = res.structuredContent as Record<string, unknown>;
+    expect(sc.widget).toBe("devices");
+    expect(sc.projectDir).toBe(projectDir);
+    expect(sc.environment).toBe("esp32s3");
     expect(sc.count).toBe(1);
     expect(sc.targetResolution).toMatchObject({ status: "resolved" });
     expect(sc.portDiagnosis).toMatchObject({ diagnosis_status: "observed" });
@@ -597,6 +611,9 @@ describe("Antigravity 22 model-facing tools", () => {
       arguments: { projectDir, environment: "esp32s3", verbose: true },
     });
     expect(fgBuild.isError).toBeUndefined();
+    expect((fgBuild.structuredContent as Record<string, unknown>).widget).toBe(
+      "pipeline",
+    );
     expect(hoistedMocks.agentBuildDiagnose).toHaveBeenCalledWith(
       projectDir,
       "esp32s3",
@@ -617,6 +634,9 @@ describe("Antigravity 22 model-facing tools", () => {
       },
     });
     expect(bgBuild.isError).toBeUndefined();
+    expect((bgBuild.structuredContent as Record<string, unknown>).widget).toBe(
+      "pipeline",
+    );
     expect(hoistedMocks.buildProject).toHaveBeenCalledWith(
       projectDir,
       "esp32s3",
@@ -775,6 +795,9 @@ describe("Antigravity 22 model-facing tools", () => {
       },
     });
     expect(usbRes.isError).toBeUndefined();
+    expect((usbRes.structuredContent as Record<string, unknown>).widget).toBe(
+      "pipeline",
+    );
     expect(hoistedMocks.uploadFirmwareCore).toHaveBeenCalledWith({
       projectDir,
       port: "/dev/cu.usbmodem101",
@@ -789,7 +812,7 @@ describe("Antigravity 22 model-facing tools", () => {
     });
 
     // 2. fastDirect USB firmware with esptool options.
-    await client.callTool({
+    const fastDirectRes = await client.callTool({
       name: "pio_flash",
       arguments: {
         projectDir,
@@ -801,6 +824,10 @@ describe("Antigravity 22 model-facing tools", () => {
         bootloopRetryTimeoutMs: 4000,
       },
     });
+    expect(fastDirectRes.isError).toBeUndefined();
+    expect(
+      (fastDirectRes.structuredContent as Record<string, unknown>).widget,
+    ).toBe("pipeline");
     expect(hoistedMocks.uploadFirmwareCore).toHaveBeenLastCalledWith({
       projectDir,
       port: "/dev/cu.usbmodem101",
@@ -825,6 +852,9 @@ describe("Antigravity 22 model-facing tools", () => {
       },
     });
     expect(fsRes.isError).toBeUndefined();
+    expect((fsRes.structuredContent as Record<string, unknown>).widget).toBe(
+      "pipeline",
+    );
     expect(hoistedMocks.uploadFilesystem).toHaveBeenCalledWith(
       projectDir,
       "/dev/cu.usbmodem101",
@@ -857,6 +887,9 @@ describe("Antigravity 22 model-facing tools", () => {
       },
     });
     expect(otaRes.isError).toBeUndefined();
+    expect((otaRes.structuredContent as Record<string, unknown>).widget).toBe(
+      "pipeline",
+    );
     expect(hoistedMocks.executeOtaUpload).toHaveBeenCalledWith(
       {
         projectDir,
@@ -886,6 +919,9 @@ describe("Antigravity 22 model-facing tools", () => {
       },
     });
     expect(verifyRes.isError).toBeUndefined();
+    expect((verifyRes.structuredContent as Record<string, unknown>).widget).toBe(
+      "pipeline",
+    );
     expect(hoistedMocks.agentFlashMonitorVerify).toHaveBeenCalledWith({
       projectDir,
       environment: "esp32s3",
