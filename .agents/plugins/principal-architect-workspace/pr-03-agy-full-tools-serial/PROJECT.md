@@ -34,10 +34,41 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 47c9b4c50399754845fed9175f3bdecde746196442bebf0706afd8baec355b7d
-status: PLANNED
-approved_at: null
+status: APPROVED
+approved_at: '2026-11-26T17:10:02.185918Z'
 github_pr: null
-work_orders: []
+work_orders:
+- id: WO-03.1
+  slug: wo1-project-build-tools
+  title: Project, board/library discovery, static check, and unit test model tools
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-03.2
+  slug: wo2-serial-diag-tools
+  title: Unified PolicySerialSessionService, serial/diagnostics/telemetry tools, and
+    advanced tools gate
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-03.3
+  slug: wo3-cockpit-full-controls
+  title: App-only pio_app_manage_workspaces and full Cockpit controls (launcher, rack,
+    workspaces, config/deps)
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-03.4
+  slug: wo4-serial-workbench-app
+  title: Serial Monitor Workbench single-file MCP App, placeholder test fix, and 3-bundle
+    gate
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-03 — Complete 22 Model + 6 App-Only Tools, Unified Serial Service & Serial Workbench App
@@ -101,5 +132,32 @@ Deliver **`PR-03` (`pr-03-agy-full-tools-serial`)** on stacked branch `feat/pr-0
   - `npx vitest run tests --exclude tests/mcp.test.ts --exclude tests/mcp-agent-smoke.test.ts --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts --exclude tests/codex-plugin-skills.test.ts`
 
 ## 3. Implementation Plan & Work Order Breakdown
+
+### Goal Description
+Deliver `PR-03` (`feat/pr-03-agy-full-tools-serial`) stacked cleanly on `feat/pr-02-agy-cockpit-mvp`, completing the entire **28-tool Option-2 surface (`22` model-facing + `6` app-only)**, adding the unified single-owner `PolicySerialSessionService` (`src/agy/state/serial-service.ts`), upgrading **PIO Workbench Cockpit (`cockpit.html`)** with full launcher, hardware rack, workspace management, and config/deps controls, and shipping the **Serial Monitor Workbench (`serial.html`)** single-file MCP App (`< 950 KB` raw / `< 190 KB` gzip).
+
+### User Review Required
+> [!IMPORTANT]
+> - **Option 2 Scope Preserved**: `pio_app_safety_overview` and `pio_app_clear_automation` remain permanently omitted; Cockpit contains zero Policy, Approvals, Audit, or Automation panels.
+> - **Telemetry Safety Invariant**: `pio_telemetry_profile` (`mode: "power"`, `source: "ppk2"`) enforces strictly passive `ampere` mode only (zero `power_source` actuation), and `pio_partition_table` enforces strictly offline `readDevice: false` (live reads require `pio_partition_compare` with `destructiveHint: true`).
+> - **Optional Advanced Tools Gate**: `pio_debug` (`src/core/debug/*`) and `pio_run_target` (`buildTarget` + `src/core/target-effects.ts`) remain hidden by default unless `PIO_AGY_ENABLE_ADVANCED_TOOLS=true`, with zero `src/adapters/*` or `src/tools/run-target.ts` imports.
+
+### Proposed Changes & Work Order Breakdown
+
+| WO ID | Slug | Complexity | Scope Summary | Required Skills |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-03.1` | `wo1-project-build-tools` | `standard` | `[MODIFY]` [project.ts](src/agy/tools/project.ts) (`pio_boards`, `pio_libraries`, `pio_project_init`, `pio_manage_packages`), [build.ts](src/agy/tools/build.ts) (`pio_check`, `pio_test`), [index.ts](src/agy/index.ts); `[NEW]` [pr03-project-build-tools.test.ts](tests/agy/pr03-project-build-tools.test.ts); `[MODIFY]` [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts) (`21` tools) | `house-style-docs`, `embedded-systems` |
+| `WO-03.2` | `wo2-serial-diag-tools` | `architect` | `[NEW]` [serial-service.ts](src/agy/state/serial-service.ts) (single-owner `PolicySerialSessionService`, `service.run({ caller: { actor: "agent" } })`, redacted spool teeing), [serial.ts](src/agy/tools/serial.ts) (`pio_serial_monitor`, `pio_serial_write`), [advanced.ts](src/agy/tools/advanced.ts) (`PIO_AGY_ENABLE_ADVANCED_TOOLS` gate for `pio_debug` + `pio_run_target`); `[MODIFY]` [diagnostics.ts](src/agy/tools/diagnostics.ts) (`pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`, `pio_telemetry_profile`), [index.ts](src/agy/index.ts) (session cleanup on `dispose()`); `[NEW]` [pr03-serial-diag-tools.test.ts](tests/agy/pr03-serial-diag-tools.test.ts); `[MODIFY]` [server-core.test.ts](tests/agy/server-core.test.ts), [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts) (`27` tools) | `house-style-docs`, `mcp-app-development`, `embedded-systems` |
+| `WO-03.3` | `wo3-cockpit-full-controls` | `standard` | `[MODIFY]` [app-only.ts](src/agy/tools/app-only.ts) (`pio_app_manage_workspaces` with `{ recordCommand: false, emitActivity: false }`), [index.ts](src/agy/index.ts), [CockpitApp.tsx](apps/src/cockpit/CockpitApp.tsx), [types.ts](apps/src/cockpit/types.ts), [styles.css](apps/src/shared/styles.css) (Command Launcher, Hardware Rack serial/spool controls, Workspace Add/Remove, Config & Deps); `[MODIFY]` [cockpit.test.tsx](apps/src/__tests__/cockpit.test.tsx), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts) (`28` tools) | `house-style-docs`, `mcp-app-development` |
+| `WO-03.4` | `wo4-serial-workbench-app` | `architect` | `[NEW]` [serial.html](apps/serial.html), [SerialApp.tsx](apps/src/serial/SerialApp.tsx), [main.tsx](apps/src/serial/main.tsx), [types.ts](apps/src/serial/types.ts), [serial.test.tsx](apps/src/__tests__/serial.test.tsx); `[MODIFY]` [styles.css](apps/src/shared/styles.css), [build-apps.mjs](apps/scripts/build-apps.mjs), [vite.config.ts](apps/vite.config.ts), [server-core.test.ts](tests/agy/server-core.test.ts) (placeholder fallback isolation), [ui-bundles.test.ts](tests/agy/ui-bundles.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts) (`3` built bundles + `28` tools) | `house-style-docs`, `mcp-app-development`, `embedded-systems` |
+
+### Resource Impact Assessment
+- **Memory & Payload Budgets**: Every MCP tool `structuredContent` envelope stays strictly `< 512 KB` via `buildAgyToolResult`/`enforceStructuredContentCeiling`; serial session buffers are bounded (`SerialSessionBuffer` defaults + `EventTracker` 500-line/256 KiB ring buffers), and UI bundles stay `< 1.2 MB` (`cockpit.html`) and `< 950 KB` / `< 190 KB` gzip (`serial.html`, `diagnostics.html`).
+- **Hardware Power & Custody**: One process-wide `PolicySerialSessionService` + `SerialSessionOwner` prevents `DeviceLeaseStore` contention; `pio_telemetry_profile` (`ppk2`) permits passive `ampere` mode only; destructive device operations (`pio_test`, `pio_manage_packages`, `pio_serial_write`, `pio_partition_compare`, `pio_run_target`) declare `destructiveHint: true`.
+- **Security & CSP**: Single-file bundles enforce `default-src 'none'`, zero `dangerouslySetInnerHTML`, zero `eval`/`new Function`, zero external `http(s)://` URLs, secret redaction in spool logs (`redactSecretsInText`), and zero `src/adapters/*` imports in `src/agy/`.
+
+### Verification Plan
+1. Execute `WO-03.1` -> `WO-03.2` -> `WO-03.3` -> `WO-03.4` sequentially on stacked branches (`pr-03-agy-full-tools-serial/wo1-project-build-tools` .. `wo4-serial-workbench-app`), verifying each via `~/.local/bin/pa wo verify <WO-ID>` (`npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts" && npm run agy:test`).
+2. Fast-forward `feat/pr-03-agy-full-tools-serial`, execute the complete `charter.verification_floor` (including the legacy Vitest suite and Minimal-Core-Mutation diff check), and pass Cold-Firewall Audit (`Step 6A`) prior to `pa pr graduate PR-03` (`Step 6B`).
 
 ## 4. Outcome & Session Log
