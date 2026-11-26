@@ -112,7 +112,7 @@ prs:
   - plugin
   - mcp-app-development
   - house-style-docs
-  status: PLANNED
+  status: GRADUATED
   github_pr: null
 ---
 

@@ -31,7 +31,7 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: baab9aaf4c4cf8ad3da30e9cc926b3f37571814eed10d46268ab6c4fee8da46f
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-26T20:04:54.393896Z'
 github_pr: null
 work_orders:
@@ -156,3 +156,18 @@ Deliver `PR-05` (`feat/pr-05-agy-hardening-cutover`) stacked cleanly on `feat/pr
 2. Fast-forward `feat/pr-05-agy-hardening-cutover`, verify empty `feat/pr-04-agy-inline-diagnostics..HEAD` and strictly 4-file `feat/fast-direct-upload-bootloop-catch..HEAD` core diff, execute the full `charter.verification_floor`, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-05` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-05` / `pr-05-agy-hardening-cutover` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-26
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 2 — `APPROVED` (`a8dc9fa43615`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-05.1 | COMPLETED | 1 | `f18eaf8021e2` |
+| WO-05.2 | COMPLETED | 1 | `45c3659d4d70` |
+| WO-05.3 | COMPLETED | 1 | `bd3abba68721` |
+| WO-05.4 | COMPLETED | 1 | `eba44fe7d321` |
+<!-- pa:graduation-summary end -->
