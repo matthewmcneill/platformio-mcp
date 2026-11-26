@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: ACTIVE
+status: COMPLETED
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -196,3 +196,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-26T16:55Z | `PR-02` Graduated | `feat/pr-02-agy-cockpit-mvp` (`675fba0f` / `b7b554bb`) | Audit Round 1 `APPROVED`; 4/4 WOs completed on Attempt 1; `cockpit.html` `635.2 KiB` & `diagnostics.html` `635.9 KiB` built cleanly; `vitest.config.ts` excludes `apps/**`; `pio_app_query_size_symbols` landed (15 total tools). Locking `PR-03` Charter. |
 | 2026-11-26T19:07Z | `PR-03` Graduated | `feat/pr-03-agy-full-tools-serial` (`def85b39`) | Audit Round 2 `APPROVED` (`f4510c8c`); 5/5 WOs completed; all 28 tools (22 model + 6 app-only) + unified `PolicySerialSessionService` + `serial.html` (`649K`) + full Cockpit (`657K`) + `diagnostics.html` (`638K`) verified with 4-file Option-2 `src/core/` diff. Locking `PR-04` Charter. |
 | 2026-11-26T19:58Z | `PR-04` Graduated | `feat/pr-04-agy-inline-diagnostics` (`1bb9d0ed`) | Audit Round 1 `APPROVED` (`73ddc249`); all 7 inline diagnostic views landed inside `diagnostics.html` (`734K` raw, `< 950 KB`); `pio_build`/`pio_test`/`pio_flash`/`pio_devices` bound to `UI_URIS.diagnostics`; Option-2 4-file `src/core/` diff intact. Locking `PR-05` Charter. |
+| 2026-11-26T20:38Z | `PR-05` Graduated & Programme `COMPLETED` | `feat/pr-05-agy-hardening-cutover` (`858712f3` / `bba99754`) | Audit Round 2 `APPROVED` (`a028a567`); 4/4 WOs completed (`WO-05.4` `ts.preProcessFile` AST import scan); `cockpit.html` `657.1 KiB`, `diagnostics.html` `734.1 KiB`, `serial.html` `648.5 KiB`; `tests/agy` 65/65, `apps` 60/60, legacy `vitest` 260/260 files (`2,135` passed, `3` skipped); strictly 4-file Option-2 `src/core/` diff verified. |
