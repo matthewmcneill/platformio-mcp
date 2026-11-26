@@ -67,6 +67,14 @@ work_orders:
   status: COMPLETED
   attempts: 1
   commit_sha: eaa00898ed3bc6a9e11fd72f692a27aac72e62b9
+- id: WO-04.5
+  slug: wo5-bind-inline-uris-exec
+  title: Implement UI_URIS.diagnostics bindings, widget discriminators, and Node protocol
+    and bundle gates
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-04 — Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline, devices)
@@ -146,7 +154,8 @@ Deliver `PR-04` (`feat/pr-04-agy-inline-diagnostics`) stacked cleanly on `feat/p
 | `WO-04.1` | `wo1-partition-pinaudit-views` | `standard` | `[NEW]` [diagnostics.css](apps/src/diagnostics/diagnostics.css), [PartitionView.tsx](apps/src/diagnostics/PartitionView.tsx), [PinAuditView.tsx](apps/src/diagnostics/PinAuditView.tsx); `[MODIFY]` [main.tsx](apps/src/diagnostics/main.tsx), [types.ts](apps/src/diagnostics/types.ts), [DiagnosticsApp.tsx](apps/src/diagnostics/DiagnosticsApp.tsx), [diagnostics.test.tsx](apps/src/__tests__/diagnostics.test.tsx): proportional flash partition SVG bar, expected-vs-device compare diffs, `PartitionIssue` file jumps & chat fix, ESP32 GPIO safety matrix & *"Swap to Safe GPIO"* | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
 | `WO-04.2` | `wo2-telemetry-view` | `architect` | `[NEW]` [TelemetryView.tsx](apps/src/diagnostics/TelemetryView.tsx); `[MODIFY]` [types.ts](apps/src/diagnostics/types.ts), [DiagnosticsApp.tsx](apps/src/diagnostics/DiagnosticsApp.tsx), [diagnostics.css](apps/src/diagnostics/diagnostics.css), [diagnostics.test.tsx](apps/src/__tests__/diagnostics.test.tsx): compact `<= 420px` host-themed SVG power waveform + client-side sleep-threshold/battery-capacity sliders (zero RPCs), plus `free_heap` / `largest_free_block` SVG sparklines, fragmentation & per-task stack bars (`bytes`/`words` unit clarity) | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
 | `WO-04.3` | `wo3-pipeline-devices-views` | `standard` | `[NEW]` [PipelineView.tsx](apps/src/diagnostics/PipelineView.tsx), [DevicesView.tsx](apps/src/diagnostics/DevicesView.tsx); `[MODIFY]` [types.ts](apps/src/diagnostics/types.ts), [DiagnosticsApp.tsx](apps/src/diagnostics/DiagnosticsApp.tsx), [diagnostics.css](apps/src/diagnostics/diagnostics.css), [diagnostics.test.tsx](apps/src/__tests__/diagnostics.test.tsx): 4-stage Build/Flash/HIL/Test stepper (`cacheHit`, RAM/Flash bars, clickable compiler errors, HIL assertions, unit test suites) and Connected Devices VID/PID cards, spooler/lock custody, macOS `/dev/cu.*` drift & `portDiagnosis`, `targetResolution`, capability-gated *"Bind Target to Chat"* / *"Investigate Port"* | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
-| `WO-04.4` | `wo4-bind-inline-uris` | `mechanical` | `[MODIFY]` [build.ts](src/agy/tools/build.ts) (`pio_build`, `pio_test` -> `UI_URIS.diagnostics`, `widget: "pipeline"`), [flash.ts](src/agy/tools/flash.ts) (`pio_flash` -> `UI_URIS.diagnostics`, `widget: "pipeline"`), [devices.ts](src/agy/tools/devices.ts) (`pio_devices` -> `UI_URIS.diagnostics`, `widget: "devices"`), [diagnostics.ts](src/agy/tools/diagnostics.ts) (consistency audit); `[MODIFY]` [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [pr03-project-build-tools.test.ts](tests/agy/pr03-project-build-tools.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts), [ui-bundles.test.ts](tests/agy/ui-bundles.test.ts) (strictly Node-only 10-tool URI/widget + bundle ceiling gate) | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
+| `WO-04.4` | `wo4-bind-inline-uris` | `mechanical` | Initial `WO-04.4` spec pass (no-op code diff superseded by `WO-04.5`) | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
+| `WO-04.5` | `wo5-bind-inline-uris-exec` | `standard` | `[MODIFY]` [build.ts](src/agy/tools/build.ts) (`pio_build`, `pio_test` -> `UI_URIS.diagnostics`, `widget: "pipeline"`), [flash.ts](src/agy/tools/flash.ts) (`pio_flash` -> `UI_URIS.diagnostics`, `widget: "pipeline"`), [devices.ts](src/agy/tools/devices.ts) (`pio_devices` -> `UI_URIS.diagnostics`, `widget: "devices"`), [diagnostics.ts](src/agy/tools/diagnostics.ts) (consistency audit); `[MODIFY]` [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [pr03-project-build-tools.test.ts](tests/agy/pr03-project-build-tools.test.ts), [server-protocol.test.ts](tests/agy/server-protocol.test.ts), [ui-bundles.test.ts](tests/agy/ui-bundles.test.ts) (strictly Node-only 10-tool URI/widget + bundle ceiling gate) | `mcp-app-development`, `embedded-systems`, `house-style-docs` |
 
 ### Resource Impact Assessment
 - **Memory & Bundle Budgets**: All 5 new views compile into the existing single-file `apps/dist/diagnostics.html` using pure React inline SVGs (zero third-party charting dependencies), keeping raw HTML `< 950,000` bytes and gzip `< 200 KiB`. Tool `structuredContent` envelopes stay strictly `< 512 KB` via `buildAgyToolResult`.
