@@ -297,6 +297,7 @@ describe("src/agy/resources.ts", () => {
 
   afterEach(() => {
     disablePolicyBypassMode();
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
@@ -308,21 +309,41 @@ describe("src/agy/resources.ts", () => {
       diagnostics: "ui://pio-agy/diagnostics/v1.html",
     });
 
-    const placeholder = loadAppHtml("serial");
-    expect(placeholder.fromBundle).toBe(false);
-    expect(placeholder.html).toMatch(/^<!doctype html>/i);
-    expect(placeholder.html).not.toMatch(/https?:\/\//i);
-    expect(placeholder.html).not.toMatch(/<script/i);
+    const originalStatSync = fs.statSync.bind(fs);
+    const distSerialPath = path.resolve("apps", "dist", "serial.html");
+    const statSpy = vi.spyOn(fs, "statSync").mockImplementation(((
+      targetPath: fs.PathLike,
+      options?: fs.StatSyncOptions,
+    ) => {
+      if (path.resolve(String(targetPath)) === distSerialPath) {
+        const err = new Error(
+          `ENOENT: no such file or directory, stat '${String(targetPath)}'`,
+        ) as NodeJS.ErrnoException;
+        err.code = "ENOENT";
+        throw err;
+      }
+      return originalStatSync(targetPath, options as never);
+    }) as typeof fs.statSync);
 
     const overrideDir = path.join(tempRoot, "apps-dist");
-    fs.mkdirSync(overrideDir, { recursive: true });
-    vi.stubEnv("PIO_AGY_APP_HTML_DIR", overrideDir);
+    try {
+      const placeholder = loadAppHtml("serial");
+      expect(placeholder.fromBundle).toBe(false);
+      expect(placeholder.html).toMatch(/^<!doctype html>/i);
+      expect(placeholder.html).not.toMatch(/https?:\/\//i);
+      expect(placeholder.html).not.toMatch(/<script/i);
 
-    // Empty bundle file falls back cleanly to placeholder HTML.
-    fs.writeFileSync(path.join(overrideDir, "serial.html"), "   ", "utf8");
-    const emptySerial = loadAppHtml("serial");
-    expect(emptySerial.fromBundle).toBe(false);
-    expect(emptySerial.html).toContain("PIO Serial Monitor Workbench");
+      fs.mkdirSync(overrideDir, { recursive: true });
+      vi.stubEnv("PIO_AGY_APP_HTML_DIR", overrideDir);
+
+      // Empty bundle file falls back cleanly to placeholder HTML.
+      fs.writeFileSync(path.join(overrideDir, "serial.html"), "   ", "utf8");
+      const emptySerial = loadAppHtml("serial");
+      expect(emptySerial.fromBundle).toBe(false);
+      expect(emptySerial.html).toContain("PIO Serial Monitor Workbench");
+    } finally {
+      statSpy.mockRestore();
+    }
 
     fs.writeFileSync(
       path.join(overrideDir, "serial.html"),
@@ -333,11 +354,14 @@ describe("src/agy/resources.ts", () => {
     expect(liveSerial.fromBundle).toBe(true);
     expect(liveSerial.html).toContain("Live Serial Bundle");
 
-    // Prebuilt cockpit bundle resolves when present on disk.
-    const cockpitDist = path.resolve("apps", "dist", "cockpit.html");
-    const cockpitResult = loadAppHtml("cockpit");
-    expect(cockpitResult.fromBundle).toBe(fs.existsSync(cockpitDist));
-    expect(cockpitResult.html).toMatch(/^<!doctype html>/i);
+    // Prebuilt bundles resolve from disk when present without an active override.
+    vi.unstubAllEnvs();
+    for (const bundleName of ["cockpit", "diagnostics", "serial"] as const) {
+      const distPath = path.resolve("apps", "dist", `${bundleName}.html`);
+      const bundleResult = loadAppHtml(bundleName);
+      expect(bundleResult.fromBundle).toBe(fs.existsSync(distPath));
+      expect(bundleResult.html).toMatch(/^<!doctype html>/i);
+    }
   });
 
   it("registers all 3 UI resources on McpServer with MCP App MIME type and strict CSP metadata", async () => {

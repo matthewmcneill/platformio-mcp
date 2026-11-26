@@ -1233,3 +1233,113 @@ body {
   gap: 8px;
   padding: 6px 10px;
 }
+
+/* ============================================================================
+ * Serial Monitor Workbench Layout & Line Stream
+ * ============================================================================ */
+
+.agy-serial {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.agy-serial-topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agy-serial-brand,
+.agy-serial-meta,
+.agy-serial-controls,
+.agy-serial-btn-group,
+.agy-serial-filter-row,
+.agy-serial-selection-bar,
+.agy-serial-selection-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.agy-serial-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agy-serial-filter-input,
+.agy-serial-tx-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.agy-serial-selection-actions {
+  margin-left: auto;
+}
+
+.agy-serial-filter-warning {
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-text-warning);
+  background: var(--agy-bg-warning);
+  color: var(--agy-text-warning);
+  font-size: 12px;
+}
+
+.agy-serial-log {
+  margin-top: 8px;
+  max-height: 400px;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agy-serial-line-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 1px 4px;
+  border-radius: var(--agy-radius-sm);
+}
+
+.agy-serial-line-row--selected {
+  background: var(--agy-bg-info);
+}
+
+.agy-serial-line-check {
+  margin-top: 2px;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.agy-serial-line-num {
+  flex: 0 0 auto;
+  min-width: 34px;
+  text-align: right;
+  color: var(--agy-text-tertiary);
+  user-select: none;
+}
+
+.agy-serial-line-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.agy-serial-tx {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agy-serial-tx-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

@@ -5,7 +5,7 @@ pr_id: PR-03
 title: Serial Monitor Workbench single-file MCP App, placeholder test fix, and 3-bundle
   gate
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/serial.html
 - apps/src/serial/**
@@ -38,7 +38,30 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 2fa7779bda04e3483fd7faeb091d7a1d892b1924d2e0e49dd0420e44c95c5ac7
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_4a091e29df30
+  commit_sha: bf6367dead77e808c749f2d03584e08acdc563d2
+  files_modified:
+  - apps/scripts/build-apps.mjs
+  - apps/serial.html
+  - apps/src/__tests__/serial.test.tsx
+  - apps/src/serial/SerialApp.tsx
+  - apps/src/serial/main.tsx
+  - apps/src/serial/types.ts
+  - apps/src/shared/styles.css
+  - apps/vite.config.ts
+  - tests/agy/server-core.test.ts
+  - tests/agy/server-protocol.test.ts
+  - tests/agy/ui-bundles.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  1.65s (transform 891ms, setup 0ms, import 1.99s,
+    tests 1.88s, environment 1.72s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-03.4 — Serial Monitor Workbench Single-File App & Protocol/Bundle Gate

@@ -210,6 +210,19 @@ async function assertServerProtocolSurface(
     expect(typeof entry?.text).toBe("string");
     expect(entry?.text).toContain("<!doctype html>");
     expect(entry?.text).toContain("</html>");
+
+    const bundleSlug = uri.split("/")[3];
+    const bundlePath = path.join(
+      REPO_ROOT,
+      "apps",
+      "dist",
+      `${bundleSlug}.html`,
+    );
+    if (process.env.PIO_AGY_REQUIRE_BUNDLES === "1" || fs.existsSync(bundlePath)) {
+      expect(fs.existsSync(bundlePath)).toBe(true);
+      expect(entry?.text).not.toContain("Bundle pending");
+      expect(entry?.text).toContain("<script");
+    }
   }
 }
 

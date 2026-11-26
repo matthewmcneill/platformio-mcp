@@ -2,15 +2,16 @@
  * Strictly Node-only CI bundle gate and resource ceiling verification tests for Antigravity MCP Apps.
  *
  * Provides:
- * - Validates APP_BUNDLE_MAX_BYTES and APP_BUNDLE_MAX_GZIP_BYTES budgets.
- * - Verifies loadAppHtml resolution and resource server MIME/CSP metadata.
- * - Enforces zero external network requests, valid HTML5 single-file output, and security hygiene.
+ * - Validates APP_BUNDLE_MAX_BYTES and APP_BUNDLE_MAX_GZIP_BYTES budgets across all 3 apps.
+ * - Verifies loadAppHtml placeholder fallback (isolated via fs.statSync spy) and disk resolution.
+ * - Enforces zero external network script/link tags, valid HTML5 single-file output, zero "Bundle pending"
+ *   placeholders, strict MIME `text/html;profile=mcp-app`, and CSP `{}`.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -23,12 +24,21 @@ import {
   registerAgyResources,
 } from "../../src/agy/resources.js";
 
+const SERIAL_BUILD_MAX_GZIP_BYTES = 190 * 1024;
+
 describe("UI Resource Bundles & CI Bundle Gate", () => {
   const requireBundles = process.env.PIO_AGY_REQUIRE_BUNDLES === "1";
   const cockpitPath = path.resolve("apps/dist/cockpit.html");
   const diagnosticsPath = path.resolve("apps/dist/diagnostics.html");
+  const serialPath = path.resolve("apps/dist/serial.html");
   const hasCockpit = fs.existsSync(cockpitPath);
   const hasDiagnostics = fs.existsSync(diagnosticsPath);
+  const hasSerial = fs.existsSync(serialPath);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
 
   it("exports budget constants correctly", () => {
     expect(APP_BUNDLE_MAX_BYTES.cockpit).toBe(1_200_000);
@@ -41,102 +51,140 @@ describe("UI Resource Bundles & CI Bundle Gate", () => {
   });
 
   it("falls back to CSP-clean placeholder HTML for serial when absent", () => {
-    const res = loadAppHtml("serial");
-    expect(res.fromBundle).toBe(false);
-    expect(res.html).toContain("<!doctype html>");
-    expect(res.html).toContain("</html>");
-    expect(res.html).not.toContain("http://");
-    expect(res.html).not.toContain("https://");
+    vi.stubEnv("PIO_AGY_APP_HTML_DIR", "");
+    const originalStatSync = fs.statSync.bind(fs);
+    const statSpy = vi.spyOn(fs, "statSync").mockImplementation(((
+      targetPath: fs.PathLike,
+      options?: fs.StatSyncOptions,
+    ) => {
+      if (path.resolve(String(targetPath)) === serialPath) {
+        const err = new Error(
+          `ENOENT: no such file or directory, stat '${String(targetPath)}'`,
+        ) as NodeJS.ErrnoException;
+        err.code = "ENOENT";
+        throw err;
+      }
+      return originalStatSync(targetPath, options as never);
+    }) as typeof fs.statSync);
+
+    try {
+      const res = loadAppHtml("serial");
+      expect(res.fromBundle).toBe(false);
+      expect(res.html).toContain("<!doctype html>");
+      expect(res.html).toContain("</html>");
+      expect(res.html).toContain("Bundle pending (serial.html)");
+      expect(res.html).not.toContain("http://");
+      expect(res.html).not.toContain("https://");
+    } finally {
+      statSpy.mockRestore();
+    }
   });
 
-  it.skipIf(!requireBundles && (!hasCockpit || !hasDiagnostics))(
-    "verifies built app bundle existence, size ceilings, MIME type, and CSP metadata",
+  it.skipIf(
+    !requireBundles && (!hasCockpit || !hasDiagnostics || !hasSerial),
+  )(
+    "verifies all 3 built app bundles existence, size ceilings, MIME type, and CSP metadata",
     async () => {
       if (requireBundles) {
         expect(hasCockpit).toBe(true);
         expect(hasDiagnostics).toBe(true);
+        expect(hasSerial).toBe(true);
       }
 
-      if (hasCockpit) {
-        const cockpitResult = loadAppHtml("cockpit");
-        expect(cockpitResult.fromBundle).toBe(true);
-        expect(cockpitResult.sourcePath).toBe(cockpitPath);
+      const bundles = [
+        {
+          name: "cockpit" as const,
+          exists: hasCockpit,
+          expectedPath: cockpitPath,
+          uri: UI_URIS.cockpit,
+          maxRawBytes: APP_BUNDLE_MAX_BYTES.cockpit,
+          maxGzipBytes: APP_BUNDLE_MAX_GZIP_BYTES.cockpit,
+        },
+        {
+          name: "diagnostics" as const,
+          exists: hasDiagnostics,
+          expectedPath: diagnosticsPath,
+          uri: UI_URIS.diagnostics,
+          maxRawBytes: APP_BUNDLE_MAX_BYTES.diagnostics,
+          maxGzipBytes: APP_BUNDLE_MAX_GZIP_BYTES.diagnostics,
+        },
+        {
+          name: "serial" as const,
+          exists: hasSerial,
+          expectedPath: serialPath,
+          uri: UI_URIS.serial,
+          maxRawBytes: APP_BUNDLE_MAX_BYTES.serial,
+          maxGzipBytes: Math.min(
+            APP_BUNDLE_MAX_GZIP_BYTES.serial,
+            SERIAL_BUILD_MAX_GZIP_BYTES,
+          ),
+        },
+      ];
 
-        const rawBuffer = Buffer.from(cockpitResult.html, "utf8");
-        expect(rawBuffer.byteLength).toBeLessThan(APP_BUNDLE_MAX_BYTES.cockpit);
+      for (const bundle of bundles) {
+        if (!bundle.exists) {
+          continue;
+        }
+        const loaded = loadAppHtml(bundle.name);
+        expect(loaded.fromBundle).toBe(true);
+        expect(loaded.sourcePath).toBe(bundle.expectedPath);
+
+        const rawBuffer = Buffer.from(loaded.html, "utf8");
+        expect(rawBuffer.byteLength).toBeLessThan(bundle.maxRawBytes);
 
         const gzipped = zlib.gzipSync(rawBuffer);
-        expect(gzipped.byteLength).toBeLessThan(APP_BUNDLE_MAX_GZIP_BYTES.cockpit);
+        expect(gzipped.byteLength).toBeLessThan(bundle.maxGzipBytes);
+        expect(gzipped.byteLength).toBeLessThan(
+          APP_BUNDLE_MAX_GZIP_BYTES[bundle.name],
+        );
 
-        // HTML5 structure & security hygiene
-        expect(cockpitResult.html).toMatch(/<!doctype html>/i);
-        expect(cockpitResult.html).toMatch(/<\/html>/i);
-        expect(cockpitResult.html).not.toContain("<script src=\"http");
-        expect(cockpitResult.html).not.toContain("<script src=\"https");
-        expect(cockpitResult.html).not.toContain("<link href=\"http");
-        expect(cockpitResult.html).not.toContain("<link href=\"https");
+        // HTML5 structure & CSP/security hygiene
+        expect(loaded.html).toMatch(/<!doctype html>/i);
+        expect(loaded.html).toMatch(/<\/html>/i);
+        expect(loaded.html).not.toContain("Bundle pending");
+        expect(loaded.html).not.toMatch(
+          /<(?:script|link)\b[^>]*(?:\bsrc|\bhref)\s*=\s*["']https?:\/\//i,
+        );
       }
 
-      if (hasDiagnostics) {
-        const diagResult = loadAppHtml("diagnostics");
-        expect(diagResult.fromBundle).toBe(true);
-        expect(diagResult.sourcePath).toBe(diagnosticsPath);
-
-        const rawBuffer = Buffer.from(diagResult.html, "utf8");
-        expect(rawBuffer.byteLength).toBeLessThan(APP_BUNDLE_MAX_BYTES.diagnostics);
-
-        const gzipped = zlib.gzipSync(rawBuffer);
-        expect(gzipped.byteLength).toBeLessThan(APP_BUNDLE_MAX_GZIP_BYTES.diagnostics);
-
-        // HTML5 structure & security hygiene
-        expect(diagResult.html).toMatch(/<!doctype html>/i);
-        expect(diagResult.html).toMatch(/<\/html>/i);
-        expect(diagResult.html).not.toContain("<script src=\"http");
-        expect(diagResult.html).not.toContain("<script src=\"https");
-        expect(diagResult.html).not.toContain("<link href=\"http");
-        expect(diagResult.html).not.toContain("<link href=\"https");
-      }
-
-      // Verify MCP Resource Server readResource integration
+      // Verify MCP Resource Server readResource integration across all 3 resources
       const server = new McpServer({ name: "agy-test", version: "1.0.0" });
       registerAgyResources(server);
 
-      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-      const client = new Client({ name: "test-client", version: "1.0.0" }, { capabilities: {} });
+      const [clientTransport, serverTransport] =
+        InMemoryTransport.createLinkedPair();
+      const client = new Client(
+        { name: "test-client", version: "1.0.0" },
+        { capabilities: {} },
+      );
 
       await Promise.all([
         server.connect(serverTransport),
         client.connect(clientTransport),
       ]);
 
-      if (hasCockpit) {
-        const res = await client.readResource({ uri: UI_URIS.cockpit });
-        expect(res.contents).toHaveLength(1);
-        expect(res.contents[0].mimeType).toBe(RESOURCE_MIME_TYPE);
-        expect(res.contents[0]._meta).toEqual({
-          ui: {
-            csp: {},
-            prefersBorder: false,
-          },
-        });
-        expect(res.contents[0].text).toContain("<!doctype html>");
+      try {
+        for (const bundle of bundles) {
+          if (!bundle.exists) {
+            continue;
+          }
+          const res = await client.readResource({ uri: bundle.uri });
+          expect(res.contents).toHaveLength(1);
+          expect(res.contents[0].mimeType).toBe(RESOURCE_MIME_TYPE);
+          expect(res.contents[0].mimeType).toBe("text/html;profile=mcp-app");
+          expect(res.contents[0]._meta).toEqual({
+            ui: {
+              csp: {},
+              prefersBorder: false,
+            },
+          });
+          expect(res.contents[0].text).toContain("<!doctype html>");
+          expect(res.contents[0].text).not.toContain("Bundle pending");
+        }
+      } finally {
+        await client.close();
+        await server.close();
       }
-
-      if (hasDiagnostics) {
-        const res = await client.readResource({ uri: UI_URIS.diagnostics });
-        expect(res.contents).toHaveLength(1);
-        expect(res.contents[0].mimeType).toBe(RESOURCE_MIME_TYPE);
-        expect(res.contents[0]._meta).toEqual({
-          ui: {
-            csp: {},
-            prefersBorder: false,
-          },
-        });
-        expect(res.contents[0].text).toContain("<!doctype html>");
-      }
-
-      await client.close();
-      await server.close();
     },
   );
 });

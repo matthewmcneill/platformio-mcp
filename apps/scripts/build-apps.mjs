@@ -1,5 +1,5 @@
 /**
- * Sequential single-file Vite builder for Antigravity MCP Apps (`cockpit.html`, `diagnostics.html`).
+ * Sequential single-file Vite builder for Antigravity MCP Apps (`cockpit.html`, `diagnostics.html`, `serial.html`).
  * Clears `apps/dist/` once, runs Vite + `vite-plugin-singlefile` per HTML entry, validates
  * bundle budgets (raw + gzip), and enforces CSP/security hygiene on sources and outputs.
  */
@@ -31,6 +31,13 @@ const BUNDLES = [
     outputHtml: path.join(DIST_DIR, "diagnostics.html"),
     maxRawBytes: 950_000,
     maxGzipBytes: 200 * 1024,
+  },
+  {
+    name: "serial",
+    entryHtml: path.join(APPS_ROOT, "serial.html"),
+    outputHtml: path.join(DIST_DIR, "serial.html"),
+    maxRawBytes: 950_000,
+    maxGzipBytes: 190 * 1024,
   },
 ];
 
