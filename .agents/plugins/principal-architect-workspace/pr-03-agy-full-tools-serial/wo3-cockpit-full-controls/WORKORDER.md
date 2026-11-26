@@ -16,6 +16,9 @@ allowed_files:
 - tests/agy/app-only-mvp.test.ts
 - tests/agy/mvp-tools.test.ts
 - tests/agy/server-protocol.test.ts
+- tests/agy/size-symbols.test.ts
+- tests/agy/pr03-project-build-tools.test.ts
+- tests/agy/pr03-serial-diag-tools.test.ts
 forbidden_files:
 - src/core/**
 - src/tools/**
@@ -44,7 +47,7 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
   && npm run agy:test
 max_attempts: 5
 max_structural_failures: 2
-spec_hash: 211a425a0f708a633884ff534a9f5c3fcddc155257754d638dce141e1aa4a589
+spec_hash: ba42f7aef92a5695eea774ef0b75e5680343e20d522266dec01740165b42330e
 completion: null
 ---
 
@@ -87,7 +90,7 @@ Upgrade `CockpitApp.tsx`, `types.ts`, and `styles.css` while preserving all exis
    - Keep existing `projectContext` fields and add interactive **"Refresh Config"** (`pio_project_context({ projectDir, includeConfig: true, validate: true })`) and **"Check Deps"** (`pio_libraries({ mode: "deps_check", projectDir })`) + **"List Installed Libs"** (`pio_libraries({ mode: "installed", projectDir })`) buttons displaying resolved config summary, dependency issues/counts, and installed libraries cleanly inside the Config & Deps panel.
 
 ### 2.4 Tests (`apps/src/__tests__/cockpit.test.tsx` & `tests/agy/**`)
-- Update `tests/agy/app-only-mvp.test.ts`, `tests/agy/mvp-tools.test.ts`, and `tests/agy/server-protocol.test.ts` to assert all **28 tools (`22` model + `6` app-only)**, and thoroughly test `pio_app_manage_workspaces` (`list`, `add` valid/invalid/root, `remove`, `{ recordCommand: false, emitActivity: false }`).
+- Update `tests/agy/app-only-mvp.test.ts`, `tests/agy/mvp-tools.test.ts`, and `tests/agy/server-protocol.test.ts` to assert all **28 tools (`22` model + `6` app-only)**, and thoroughly test `pio_app_manage_workspaces` (`list`, `add` valid/invalid/root, `remove`, `{ recordCommand: false, emitActivity: false }`). Also update `vi.mock` stubs in `tests/agy/size-symbols.test.ts`, `tests/agy/pr03-project-build-tools.test.ts`, and `tests/agy/pr03-serial-diag-tools.test.ts` so `src/tools/projects.js` (`isValidProject`) and `src/utils/workspace-registry.js` (`addWorkspace`, `rewriteRegistry`) are properly exported when mocked.
 - Expand `apps/src/__tests__/cockpit.test.tsx` to verify Workspace Manager (`add`/`remove`), Command Launcher (`pio_build`, `pio_clean`, `pio_check`, `pio_test`, `pio_flash`), Task/Lock controls, Hardware Rack (Start/Stop Serial + Inspect Spool Log fallback), Config & Deps buttons (`pio_project_context`, `pio_libraries`), and zero Policy/Approvals/Audit UI.
 
 ## 3. Verification & Acceptance
