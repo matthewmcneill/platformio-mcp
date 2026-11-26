@@ -62,9 +62,9 @@ work_orders:
   slug: wo4-plugin-launcher-docs
   title: Antigravity plugin, symlink launcher, npm scripts & design spec v3 sync
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 28ab92a4dbaadc747fff7f337d408bb6d5e997a3
 ---
 
 # PR-01 — Core Antigravity MCP Server, Option-2 Policy Bypass, Symlink Launcher & MVP Tools

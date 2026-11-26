@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "pio": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/launch-pio-agy.mjs",
+        "--plugin-data=${PLUGIN_DATA}"
+      ],
+      "env": {
+        "PIO_MCP_DISABLE_DASHBOARD": "true",
+        "PIO_MCP_NO_BROWSER": "true"
+      }
+    }
+  }
+}

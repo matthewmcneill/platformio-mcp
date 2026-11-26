@@ -1,0 +1,19 @@
+{
+  "name": "pio-antigravity",
+  "displayName": "PIO Antigravity",
+  "version": "0.1.0",
+  "description": "Antigravity-native PlatformIO workbench with interactive MCP Apps for building, flashing, serial monitoring, and firmware diagnostics.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the PIO Workbench and inspect this PlatformIO project",
+    "Build firmware, flash the connected board, and verify serial boot output",
+    "Decode a crash backtrace or inspect firmware flash and RAM size usage"
+  ],
+  "author": {
+    "name": "PIO Agent Contributors"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jl-codes/platformio-mcp"
+  }
+}

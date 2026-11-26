@@ -60,7 +60,10 @@
     "aliases:sync": "node scripts/sync-npm-aliases.mjs",
     "aliases:check": "node scripts/sync-npm-aliases.mjs --check",
     "namespace:coverage": "node scripts/namespace-coverage.mjs docs/reviews/platformio-namespace-coverage.json",
-    "accept:npm": "node scripts/accept-npm-release.mjs"
+    "accept:npm": "node scripts/accept-npm-release.mjs",
+    "agy:build": "tsc",
+    "agy:test": "vitest run tests/agy",
+    "agy:install:dev": "node plugins/pio-antigravity/scripts/install-dev-symlink.mjs"
   },
   "keywords": [
     "mcp",
