@@ -66,7 +66,7 @@ work_orders:
   complexity: mechanical
   status: COMPLETED
   attempts: 1
-  commit_sha: 71a59307e4bd3ba44b8dd0f77cc4a854c463fa46
+  commit_sha: eaa00898ed3bc6a9e11fd72f692a27aac72e62b9
 ---
 
 # PR-04 — Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline, devices)
