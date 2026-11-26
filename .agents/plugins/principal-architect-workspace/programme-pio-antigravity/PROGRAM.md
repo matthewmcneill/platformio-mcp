@@ -59,6 +59,8 @@ prs:
   - PR-02
   allowed_modules:
   - src/agy/**
+  - apps/serial.html
+  - apps/src/shared/**
   - apps/src/cockpit/**
   - apps/src/serial/**
   - apps/src/__tests__/**
@@ -191,3 +193,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 |---|---|---|---|
 | 2026-11-26T13:52Z | Programme Initialized (`prog-pio-antigravity`) | Base: `feat/fast-direct-upload-bootloop-catch` (`9a9f22d0`) | Enrolled `local_git` / `external` (`repo-memory`) / `autonomous`. Approved Option 2 (4-file surgical policy bypass) + 28-tool / 3-bundle architecture. Ready to lock `PR-01` Charter. |
 | 2026-11-26T15:37Z | `PR-01` Graduated | `feat/pr-01-agy-server-foundation` (`d1c04716`) | Audit Round 1 `APPROVED`; 4/4 WOs completed on Attempt 1; 4-file Option-2 `src/core/` diff verified; 14 MVP tools + 3 UI URIs + parallel `plugins/pio-antigravity/` landed. Locking `PR-02` Charter. |
+| 2026-11-26T16:55Z | `PR-02` Graduated | `feat/pr-02-agy-cockpit-mvp` (`675fba0f` / `b7b554bb`) | Audit Round 1 `APPROVED`; 4/4 WOs completed on Attempt 1; `cockpit.html` `635.2 KiB` & `diagnostics.html` `635.9 KiB` built cleanly; `vitest.config.ts` excludes `apps/**`; `pio_app_query_size_symbols` landed (15 total tools). Locking `PR-03` Charter. |

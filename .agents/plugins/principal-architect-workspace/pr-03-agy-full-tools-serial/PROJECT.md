@@ -1,0 +1,105 @@
+---
+schema_version: 1
+charter:
+  pr_id: PR-03
+  programme_id: prog-pio-antigravity
+  slug: pr-03-agy-full-tools-serial
+  title: Complete 22 Model + 6 App-Only Tools, Unified Serial Service & Serial Workbench
+    App
+  branch: feat/pr-03-agy-full-tools-serial
+  base_branch: feat/pr-02-agy-cockpit-mvp
+  depends_on:
+  - PR-02
+  allowed_modules:
+  - src/agy/**
+  - apps/serial.html
+  - apps/src/shared/**
+  - apps/src/cockpit/**
+  - apps/src/serial/**
+  - apps/src/__tests__/**
+  - apps/scripts/**
+  - apps/vite.config.ts
+  - tests/agy/**
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  - embedded-systems
+  verification_floor:
+  - npm run agy:build
+  - npx tsc --noEmit
+  - npx eslint "src/agy/**/*.ts"
+  - npm run agy:test
+  - npx vitest run tests --exclude tests/mcp.test.ts --exclude tests/mcp-agent-smoke.test.ts
+    --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts
+    --exclude tests/codex-plugin-skills.test.ts
+  charter_locked: true
+  charter_hash: 47c9b4c50399754845fed9175f3bdecde746196442bebf0706afd8baec355b7d
+status: PLANNED
+approved_at: null
+github_pr: null
+work_orders: []
+---
+
+# PR-03 — Complete 22 Model + 6 App-Only Tools, Unified Serial Service & Serial Workbench App
+
+## 1. PR Charter: Scope, Goals, & Non-Goals
+
+### Scope & Goals
+Deliver **`PR-03` (`pr-03-agy-full-tools-serial`)** on stacked branch `feat/pr-03-agy-full-tools-serial` from `feat/pr-02-agy-cockpit-mvp`, completing the entire **28-tool surface (22 model-facing + 6 app-only)**, introducing the unified single-owner **`PolicySerialSessionService` (`src/agy/state/serial-service.ts`)**, upgrading **PIO Workbench Cockpit (`cockpit.html`)** with full launcher/workspace/hardware controls, and shipping the **Serial Monitor Workbench (`serial.html`)** single-file MCP App:
+
+1. **Project, Discovery, Check & Test Model Tools (`WO-03.1`, `complexity: standard`)**:
+   - Implement `pio_boards`, `pio_libraries`, `pio_project_init`, `pio_manage_packages` in `src/agy/tools/project.ts`, plus `pio_check` and `pio_test` in `src/agy/tools/build.ts`, and wire into `src/agy/index.ts`.
+   - Maintain strict annotations: read-only discovery (`pio_boards`, `pio_libraries` with `readOnlyHint: true, destructiveHint: false`), non-destructive quality/init (`pio_project_init`, `pio_check` with `readOnlyHint: false, destructiveHint: false`), and destructive/hardware-affecting (`pio_test`, `pio_manage_packages` with `destructiveHint: true`).
+2. **Unified Serial Service, Serial Tools, & Diagnostics/Telemetry Backend Tools (`WO-03.2`, `complexity: architect`)**:
+   - Create `src/agy/state/serial-service.ts`: process-wide `PolicySerialSessionService` singleton + single unforgeable `SerialSessionOwner`, executing every serial operation inside `service.run({ caller: { actor: "agent" } }, ...)`, teeing redacted output lines cleanly to `<projectDir>/.pio-mcp-workspace/logs/serial/<sessionId>.log` (for `fileView` + `pio_app_read_log_tail`), and cleaning up active sessions during server shutdown (`src/agy/index.ts`).
+   - Create `src/agy/tools/serial.ts`: **`pio_serial_monitor`** (`_meta.ui.resourceUri = UI_URIS.serial`, `aux_pane` entrypoint `"PIO Serial"`, `readOnlyHint: false, destructiveHint: false`) and **`pio_serial_write`** (`destructiveHint: true` — `R3`), both backed by the unified serial service singleton.
+   - Extend `src/agy/tools/diagnostics.ts`: **`pio_partition_table`** (strictly offline `readDevice: false`, `readOnlyHint: true`, `widget: "partition"`), **`pio_partition_compare`** (live flash read diff `readDevice: true, port`, `destructiveHint: true` — `R3`, `widget: "partition"`), **`pio_pin_audit`** (`readOnlyHint: true`, `widget: "pin-audit"`), and **`pio_telemetry_profile`** (`mode: "memory" | "power"`, passive serial + PPK2 `ampere` mode only — zero `power_source` actuation — `widget: "telemetry"` — `R3`). Attach `UI_URIS.diagnostics` on these diagnostic tools (in `PR-03`, `DiagnosticsApp` shows structured fallback/preview until `PR-04` renders the 5 inline visual views).
+   - Add optional **`PIO_AGY_ENABLE_ADVANCED_TOOLS === "true"`** gate in `src/agy/` registering `pio_debug` (`src/core/debug/*`) and `pio_run_target` (`buildTarget` + `src/core/target-effects.ts` — ZERO `src/tools/run-target.ts` or `src/adapters/*` imports!). Default `false` so standard `tools/list` exposes `22` model tools + `6` app-only = `28` tools.
+3. **`pio_app_manage_workspaces` + Full Cockpit Controls (`WO-03.3`, `complexity: standard`)**:
+   - Implement **`pio_app_manage_workspaces`** (`_meta.ui.visibility: ["app"]`) in `src/agy/tools/app-only.ts` (bringing app-only count to **6 / 6** — `pio_app_safety_overview` and `pio_app_clear_automation` are permanently omitted under Option 2) using `validateProjectPath` + `getWorkspaces`/`addWorkspace`/`rewriteRegistry` + `PrefsStore` (`switch`/`add`) and `{ recordCommand: false, emitActivity: false }` so workspace UI calls never pollute build command history.
+   - Upgrade `apps/src/cockpit/**` (and `apps/src/shared/styles.css` as needed) with Command Launcher (`pio_build`, `pio_clean`, `pio_check`, `pio_test`, `pio_flash`), Hardware Rack (start/stop serial session, lease status, inspect spool log), Workspace Switch/Add/Remove (`pio_app_manage_workspaces`), and Config & Deps view (`pio_project_context`, `pio_libraries`). Strictly NO Policy/Approvals/Audit/Automation UI (`cockpit.html` stays `< 1.2 MB` raw / `< 220 KB` gzip).
+4. **Serial Monitor Workbench Single-File App & Protocol/Bundle Tests (`WO-03.4`, `complexity: architect`)**:
+   - Create `apps/serial.html` & `apps/src/serial/**` and register `"serial"` in `apps/scripts/build-apps.mjs` (`apps/dist/serial.html`, raw ceiling `< 950 KB`, gzip `< 190 KB`), using `useAgyHostContext`, `RpcQueue` + `createDeltaPoller`, `SafeAnsiLog` (zero `dangerouslySetInnerHTML`), monotonic line-cursor streaming, regex filter persisted per port via `pio_app_save_prefs`, line selection → *"Attach Lines"* (`attachModelContext`) & *"Decode Backtrace"* (`pio_decode_backtrace` / `sendChatMessage`), collapsible TX console (`pio_serial_write`), and **"Open Spool File"** (`openWorkspaceFile` on `.pio-mcp-workspace/logs/serial/<sessionId>.log` with `pio_app_read_log_tail` fallback).
+   - Update `tests/agy/server-core.test.ts` (mock missing bundle dir/statSync for placeholder fallback tests now that all 3 HTML bundles build cleanly on disk), `tests/agy/server-protocol.test.ts`, `tests/agy/app-only-mvp.test.ts`, and `tests/agy/ui-bundles.test.ts` for all **28 tools (22 model + 6 app-only)** and **all 3 built single-file bundles**.
+
+### Non-Goals (Deferred to `PR-04`–`PR-05` or Forbidden)
+- **Zero edits** to `src/core/**`, `src/tools/**`, `src/utils/**`, `src/boards/**`, `src/api/**`, `src/index.ts`, `web/**`, or `plugins/platformio-mcp/**`.
+- **Zero new imports from `src/adapters/*`** anywhere in `src/agy/` (in particular, never import `src/tools/run-target.ts`, `src/tools/flash-verification.ts`, or `src/tools/manifest-upload.ts`).
+- **Do not** implement the 5 new inline views (`partition`, `pin-audit`, `telemetry`, `pipeline`, `devices`) inside `apps/src/diagnostics/**` yet — those belong to `PR-04`.
+- **Do not** re-introduce `pio_app_safety_overview`, `pio_app_clear_automation`, `default-policy.yaml`, or Cockpit Safety/Approvals/Audit panels.
+
+## 2. Architectural Requirements, Cross-PR Interfaces, & Required Skills/Tools
+
+### Cross-PR & Internal Contracts
+1. **Minimal-Core-Mutation Invariant**:
+   - `git diff --name-only feat/pr-02-agy-cockpit-mvp..HEAD -- src/core src/tools src/utils src/boards src/api src/index.ts web` MUST be empty (`0` files).
+2. **Complete 28-Tool Catalog Contract (`22` Model + `6` App-Only)**:
+   - **Model Tools (`22`, omitting `visibility`)**:
+     - Discovery/WS (6): `pio_workbench`, `pio_project_context`, `pio_devices`, `pio_boards`, `pio_libraries`, `pio_task_status`
+     - Build/Quality/Init (6): `pio_project_init`, `pio_build`, `pio_clean`, `pio_check`, `pio_test`, `pio_manage_packages`
+     - Hardware/Serial/Control (4): `pio_flash`, `pio_serial_monitor`, `pio_serial_write`, `pio_task_control`
+     - Diagnostics/Telemetry (6): `pio_decode_backtrace`, `pio_size_report`, `pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`, `pio_telemetry_profile`
+   - **App-Only Tools (`6`, `_meta: { ui: { visibility: ["app"] } }`)**:
+     `pio_app_snapshot`, `pio_app_poll_delta`, `pio_app_read_log_tail`, `pio_app_save_prefs`, `pio_app_query_size_symbols`, `pio_app_manage_workspaces`.
+3. **Unified `PolicySerialSessionService` & Telemetry Contract (`src/agy/state/serial-service.ts`)**:
+   - One singleton `PolicySerialSessionService` + owner per server process so `pio_serial_monitor`, `pio_serial_write`, `pio_telemetry_profile`, and Cockpit never contend on separate `DeviceLeaseStore` owners (`B9`).
+   - Every service method call MUST execute inside `service.run({ caller: { actor: "agent" } }, ...)` so `PolicySerialSessionService`'s `AsyncLocalStorage` context is always populated while Option-2 `enablePolicyBypassMode()` handles underlying policy checks in memory.
+   - Every tool `structuredContent` payload stays strictly `< 512 KB`; every bundle stays `< 1.2 MB` (`cockpit.html`) or `< 950 KB` (`serial.html`, `diagnostics.html`) raw with zero `dangerouslySetInnerHTML`, zero `eval(`/`new Function(`, and zero external `http(s)://` URLs.
+4. **Placeholder Bundle Test Update Note (`PR-02` Carryover)**:
+   - Remember `tests/agy/server-core.test.ts` (lines 311–325) previously asserted unbuilt `serial` returned `fromBundle: false`. Once `apps/dist/serial.html` is built by `PR-03`, isolate placeholder/empty-override fallback tests by passing/mocking missing dist checks (or testing with `fs.statSync` spy) cleanly while keeping `tests/agy/**` strictly Node-only (`B5`).
+5. **Governance Rules (`B2` & `B3`)**:
+   - ZERO `{a,b}` brace globs in any `WORKORDER.md` `allowed_files` or `PROJECT.md`. WO directories MUST match `^wo\d+[a-z]?-[a-z0-9-]+$`.
+   - Tier 2 PA MUST commit `PROJECT.md` + `wo*/WORKORDER.md` (and any `.memory/` / `GEMINI.md` updates) BEFORE spawning each `pa-tier3-engineer` worker (`B3`).
+
+### Required Skills & Verification Floor
+- **Required Skills (`PR-03`)**: `house-style-docs`, `mcp-app-development`, `embedded-systems`.
+- **Verification Floor**:
+  - `npm run agy:build`
+  - `npx tsc --noEmit`
+  - `npx eslint "src/agy/**/*.ts"`
+  - `npm run agy:test`
+  - `npx vitest run tests --exclude tests/mcp.test.ts --exclude tests/mcp-agent-smoke.test.ts --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts --exclude tests/codex-plugin-skills.test.ts`
+
+## 3. Implementation Plan & Work Order Breakdown
+
+## 4. Outcome & Session Log

@@ -42,7 +42,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 1
-  commit_sha: 44f80cbc511b4679ab4fc65e5b47654ef637ecc1
+  commit_sha: 6836620b41c9f44b0960444fdd9eb58dfaa93ac6
 - id: WO-02.2
   slug: wo2-cockpit-app
   title: PIO Workbench Cockpit MVP with responsive layout, live log tail, device rack
@@ -50,21 +50,21 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 1
-  commit_sha: 6836620b41c9f44b0960444fdd9eb58dfaa93ac6
+  commit_sha: 2e14a76bbfaa821c559953fdbb4266b09b0e812c
 - id: WO-02.3
   slug: wo3-diagnostics-mvp
   title: Unified Inline Diagnostics MVP (backtrace and size) plus pio_app_query_size_symbols
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 2e14a76bbfaa821c559953fdbb4266b09b0e812c
+  commit_sha: e1d1c6f1d8ed5e022aedac3b2b7f731aa69d4f34
 - id: WO-02.4
   slug: wo4-resource-bundle-gate
   title: UI resource bundle budget constants and strictly Node-only CI bundle gate
   complexity: mechanical
   status: COMPLETED
   attempts: 1
-  commit_sha: e1d1c6f1d8ed5e022aedac3b2b7f731aa69d4f34
+  commit_sha: a36e00d32baed75db6d355990cd31e5c10e6e1ef
 ---
 
 # PR-02 — Apps Single-File Build, Shared Bridge, Cockpit MVP & Unified Diagnostics (backtrace + size)
