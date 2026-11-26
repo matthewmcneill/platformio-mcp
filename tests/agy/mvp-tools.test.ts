@@ -213,12 +213,24 @@ describe("Antigravity 10 MVP model-facing tools", () => {
 
   it("advertises all 10 MVP model tools with exact annotations, zero app-only visibility, and workbench UI entrypoints", async () => {
     const listed = await client.listTools();
-    const names = listed.tools.map((t) => t.name).sort();
+    const modelTools = listed.tools.filter((t) => {
+      const vis = (t._meta?.ui as { visibility?: unknown } | undefined)
+        ?.visibility;
+      return !Array.isArray(vis) || !vis.includes("app");
+    });
+    const appOnlyTools = listed.tools.filter((t) => {
+      const vis = (t._meta?.ui as { visibility?: unknown } | undefined)
+        ?.visibility;
+      return Array.isArray(vis) && vis.includes("app");
+    });
+    expect(appOnlyTools).toHaveLength(4);
+
+    const names = modelTools.map((t) => t.name).sort();
     expect(names).toEqual(EXPECTED_TOOL_NAMES);
 
-    const byName = new Map(listed.tools.map((t) => [t.name, t]));
+    const byName = new Map(modelTools.map((t) => [t.name, t]));
 
-    for (const tool of listed.tools) {
+    for (const tool of modelTools) {
       const uiMeta = tool._meta?.ui as { visibility?: unknown } | undefined;
       expect(uiMeta?.visibility).toBeUndefined();
     }

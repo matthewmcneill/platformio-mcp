@@ -32,6 +32,7 @@ import {
 import { registerAgyResources } from "./resources.js";
 import { createEventTracker, type EventTracker } from "./state/event-tracker.js";
 import { PrefsStore, resolvePluginDataDir } from "./state/prefs-store.js";
+import { registerMvpAppTools } from "./tools/app-only.js";
 import { registerBuildTools } from "./tools/build.js";
 import { registerDevicesTool } from "./tools/devices.js";
 import { registerDiagnosticsTools } from "./tools/diagnostics.js";
@@ -183,6 +184,11 @@ export function createAgyServer(
 
   registerAgyResources(server);
   registerMvpModelTools(server, {
+    tracker,
+    prefsStore,
+    deviceLister: options.deviceLister,
+  });
+  registerMvpAppTools(server, {
     tracker,
     prefsStore,
     deviceLister: options.deviceLister,

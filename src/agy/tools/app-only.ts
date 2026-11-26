@@ -1,0 +1,847 @@
+/**
+ * Antigravity App-Only UI Plumbing Tools
+ * Registers the 4 MVP app-only MCP tools (`_meta.ui.visibility: ["app"]`) for
+ * single-flight workbench hydration, coalesced delta polling, bounded secret-redacted
+ * log tail reading, and atomic UI preferences persistence.
+ *
+ * Provides:
+ * - MAX_APP_LOG_TAIL_BYTES: Strict 128 KB ceiling for log tail reads.
+ * - PioAppOnlyDeps: Dependencies injected into registerMvpAppTools.
+ * - PioAppSnapshotInputSchema: Zod raw input shape for pio_app_snapshot.
+ * - PioAppPollDeltaInputSchema: Zod raw input shape for pio_app_poll_delta.
+ * - PioAppReadLogTailInputSchema: Zod raw input shape for pio_app_read_log_tail.
+ * - PioAppSavePrefsInputSchema: Zod raw input shape for pio_app_save_prefs.
+ * - registerMvpAppTools: Registers all 4 MVP app-only tools on McpServer.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { listDevices } from "../../tools/devices.js";
+import { getSpoolerStates } from "../../tools/monitor.js";
+import { getProjectContext } from "../../tools/projects.js";
+import { redactSecretsInText } from "../../core/policy/redact.js";
+import type { ProjectContext, SerialDevice } from "../../types.js";
+import {
+  findCommandAcrossWorkspaces,
+  getCommandHistory,
+  type CommandRecord,
+} from "../../utils/command-registry.js";
+import { PlatformIOError } from "../../utils/errors.js";
+import { hardwareLockManager } from "../../utils/lock-manager.js";
+import { SERVER_DATA_DIR } from "../../utils/paths.js";
+import { validateProjectPath } from "../../utils/validation.js";
+import { getWorkspaces } from "../../utils/workspace-registry.js";
+import { dispatchAgyTool } from "../dispatch.js";
+import {
+  buildAgyToolResult,
+  enforceStructuredContentCeiling,
+} from "../result.js";
+import type { EventTracker, LogBufferSlice } from "../state/event-tracker.js";
+import type { PrefsStore, UiPrefs, UiTabRef } from "../state/prefs-store.js";
+
+/** Maximum byte budget for `pio_app_read_log_tail` responses (128 KiB). */
+export const MAX_APP_LOG_TAIL_BYTES = 128 * 1024;
+
+const DEFAULT_LOG_TAIL_BYTES = 64 * 1024;
+const MAX_APP_SNAPSHOT_BYTES = 256 * 1024;
+const MAX_APP_DELTA_BYTES = 128 * 1024;
+const MAX_APP_IDLE_DELTA_BYTES = 2 * 1024;
+const MAX_APP_PREFS_BYTES = 4 * 1024;
+const MAX_SNAPSHOT_COMMANDS = 25;
+const MAX_SNAPSHOT_WORKSPACES = 50;
+const WORKSPACE_METADATA_DIR = ".pio-mcp-workspace";
+
+/**
+ * Dependencies required by the MVP app-only tool registrar.
+ */
+export interface PioAppOnlyDeps {
+  tracker: EventTracker; // Started portalEvents tracker for revision and buffered logs
+  prefsStore: PrefsStore; // Atomic UI preferences store inside --plugin-data
+  deviceLister?: () => Promise<SerialDevice[]>; // Optional device scanner override
+}
+
+/**
+ * Zod raw input shape accepted by `pio_app_snapshot`.
+ */
+export const PioAppSnapshotInputSchema = {
+  projectDir: z.string().optional(),
+};
+
+/**
+ * Zod raw input shape accepted by `pio_app_poll_delta`.
+ */
+export const PioAppPollDeltaInputSchema = {
+  projectDir: z.string().optional(),
+  sinceRevision: z.number().int().min(0),
+  activeTaskId: z.string().optional(),
+  logCursor: z.number().int().min(0).optional(),
+  serialCursors: z.record(z.string(), z.number().int().min(0)).optional(),
+};
+
+/**
+ * Zod raw input shape accepted by `pio_app_read_log_tail`.
+ */
+export const PioAppReadLogTailInputSchema = {
+  taskId: z.string().optional(),
+  commandId: z.string().optional(),
+  projectDir: z.string().optional(),
+  logPath: z.string().optional(),
+  maxBytes: z.number().int().min(128).max(MAX_APP_LOG_TAIL_BYTES).optional(),
+};
+
+const AppOpenTabInputSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  kind: z.enum(["log", "serial", "file", "task"]).optional(),
+  type: z.string().optional(),
+  taskId: z.string().optional(),
+  port: z.string().optional(),
+  projectDir: z.string().optional(),
+});
+
+/**
+ * Zod raw input shape accepted by `pio_app_save_prefs`.
+ */
+export const PioAppSavePrefsInputSchema = {
+  activeWorkspace: z.string().optional(),
+  autoTrack: z.boolean().optional(),
+  sourceFilter: z.string().optional(),
+  openTabs: z.array(AppOpenTabInputSchema).max(50).optional(),
+  serialFilters: z.record(z.string(), z.string()).optional(),
+};
+
+function compactCommandRecord(record: CommandRecord): Record<string, unknown> {
+  return {
+    id: record.id,
+    commandDesc: record.commandDesc,
+    timestamp: record.timestamp,
+    status: record.status,
+    mcpToolName: record.mcpToolName,
+    source: record.source,
+    ...(record.error ? { error: record.error } : {}),
+    tasks: (record.tasks ?? []).map((task) => ({
+      taskId: task.taskId,
+      type: task.type,
+      status: task.status,
+      ...(task.port ? { port: task.port } : {}),
+      ...(task.exitCode !== undefined ? { exitCode: task.exitCode } : {}),
+      ...(task.logPaths ? { logPaths: task.logPaths } : {}),
+      ...(task.error ? { error: task.error } : {}),
+    })),
+  };
+}
+
+async function listWorkspacesBounded(): Promise<string[]> {
+  try {
+    return (await getWorkspaces()).slice(0, MAX_SNAPSHOT_WORKSPACES);
+  } catch {
+    return [];
+  }
+}
+
+async function resolveSnapshotDevices(
+  tracker: EventTracker,
+  deviceLister?: () => Promise<SerialDevice[]>,
+): Promise<SerialDevice[]> {
+  const cached = tracker.getDevices();
+  if (cached.length > 0) {
+    return cached;
+  }
+
+  try {
+    const scan = deviceLister ?? listDevices;
+    return await scan();
+  } catch {
+    return cached;
+  }
+}
+
+function resolveSpoolerSnapshot(tracker: EventTracker): Record<string, unknown> {
+  const live = getSpoolerStates();
+  return Object.keys(live).length > 0 ? live : tracker.getSpoolerStates();
+}
+
+function canonicalizeExistingOrNearest(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  if (fs.existsSync(resolved)) {
+    return fs.realpathSync(resolved);
+  }
+
+  const missingSegments: string[] = [];
+  let cursor = resolved;
+  while (!fs.existsSync(cursor)) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) {
+      return resolved;
+    }
+    missingSegments.unshift(path.basename(cursor));
+    cursor = parent;
+  }
+
+  return path.join(fs.realpathSync(cursor), ...missingSegments);
+}
+
+function isStrictlyInsideDir(candidatePath: string, rootDir: string): boolean {
+  const rel = path.relative(rootDir, candidatePath);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+function collectAllowedLogRoots(projectDir?: string): string[] {
+  const roots: string[] = [];
+  const pushRoot = (dirPath: string) => {
+    const canonical = canonicalizeExistingOrNearest(dirPath);
+    if (!roots.includes(canonical)) {
+      roots.push(canonical);
+    }
+  };
+
+  pushRoot(SERVER_DATA_DIR);
+  const envDataDir = process.env.PIO_MCP_DATA_DIR?.trim();
+  if (envDataDir) {
+    pushRoot(envDataDir);
+  }
+  if (projectDir) {
+    pushRoot(path.join(projectDir, WORKSPACE_METADATA_DIR));
+  }
+
+  return roots;
+}
+
+function resolveValidatedExplicitLogPath(
+  rawLogPath: string,
+  projectDir?: string,
+): string {
+  const trimmed = rawLogPath.trim();
+  if (trimmed.length === 0 || trimmed.includes("\0")) {
+    throw new PlatformIOError(
+      "Log path is invalid or empty.",
+      "INVALID_LOG_PATH",
+      { logPath: rawLogPath },
+    );
+  }
+
+  const candidate = path.isAbsolute(trimmed)
+    ? path.resolve(trimmed)
+    : projectDir
+      ? path.resolve(projectDir, trimmed)
+      : path.resolve(trimmed);
+
+  const canonicalTarget = canonicalizeExistingOrNearest(candidate);
+  const allowedRoots = collectAllowedLogRoots(projectDir);
+  const allowed = allowedRoots.some((root) =>
+    isStrictlyInsideDir(canonicalTarget, root),
+  );
+
+  if (!allowed) {
+    throw new PlatformIOError(
+      "Log path must reside inside <projectDir>/.pio-mcp-workspace/ or <SERVER_DATA_DIR>/.",
+      "INVALID_LOG_PATH",
+      { logPath: candidate },
+    );
+  }
+
+  if (!fs.existsSync(canonicalTarget)) {
+    throw new PlatformIOError(
+      `Log file does not exist: ${canonicalTarget}`,
+      "LOG_FILE_NOT_FOUND",
+      { logPath: canonicalTarget },
+    );
+  }
+
+  const stat = fs.statSync(canonicalTarget);
+  if (!stat.isFile()) {
+    throw new PlatformIOError(
+      "Log path must point to a regular file.",
+      "INVALID_LOG_PATH",
+      { logPath: canonicalTarget },
+    );
+  }
+
+  return canonicalTarget;
+}
+
+function extractTaskLogCandidates(
+  command: CommandRecord,
+  taskId?: string,
+): string[] {
+  const paths: string[] = [];
+  for (const task of command.tasks ?? []) {
+    if (taskId && task.taskId !== taskId && command.id !== taskId) {
+      continue;
+    }
+    for (const candidate of task.logPaths ?? []) {
+      if (typeof candidate === "string" && candidate.trim().length > 0) {
+        paths.push(candidate.trim());
+      }
+    }
+  }
+  return paths;
+}
+
+async function resolveLogPathFromHistory(
+  taskId: string | undefined,
+  commandId: string | undefined,
+  projectDir: string | undefined,
+): Promise<{ logPath?: string; resolvedProjectDir?: string }> {
+  const matchTask = (cmd: CommandRecord) =>
+    (commandId !== undefined && cmd.id === commandId) ||
+    (taskId !== undefined &&
+      (cmd.id === taskId || cmd.tasks.some((t) => t.taskId === taskId)));
+
+  if (projectDir) {
+    const history = getCommandHistory(projectDir);
+    const matched = history.find(matchTask);
+    if (matched) {
+      const candidates = extractTaskLogCandidates(matched, taskId);
+      const existing = candidates.find((p) => fs.existsSync(p));
+      if (existing) {
+        return { logPath: existing, resolvedProjectDir: projectDir };
+      }
+    }
+  }
+
+  const lookupKey = taskId ?? commandId;
+  if (!lookupKey) {
+    return {};
+  }
+
+  const crossMatch = await findCommandAcrossWorkspaces(lookupKey);
+  if (!crossMatch) {
+    return {};
+  }
+
+  const candidates = extractTaskLogCandidates(crossMatch.command, taskId);
+  const existing = candidates.find((p) => fs.existsSync(p));
+  return {
+    logPath: existing,
+    resolvedProjectDir: crossMatch.projectDir ?? projectDir,
+  };
+}
+
+function stripLeadingContinuationBytes(buf: Buffer): Buffer {
+  let offset = 0;
+  while (offset < buf.length && (buf[offset] & 0xc0) === 0x80) {
+    offset += 1;
+  }
+  return offset > 0 ? buf.subarray(offset) : buf;
+}
+
+function readAndRedactTail(
+  filePath: string,
+  byteLimit: number,
+): { text: string; bytesReturned: number; truncated: boolean } {
+  const stat = fs.statSync(filePath);
+  if (stat.size === 0) {
+    return { text: "", bytesReturned: 0, truncated: false };
+  }
+
+  const bytesToRead = Math.min(stat.size, byteLimit);
+  const startOffset = stat.size - bytesToRead;
+  const buffer = Buffer.allocUnsafe(bytesToRead);
+  const fd = fs.openSync(filePath, "r");
+
+  let bytesRead = 0;
+  try {
+    while (bytesRead < bytesToRead) {
+      const n = fs.readSync(
+        fd,
+        buffer,
+        bytesRead,
+        bytesToRead - bytesRead,
+        startOffset + bytesRead,
+      );
+      if (n <= 0) break;
+      bytesRead += n;
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+
+  let slice: Buffer =
+    bytesRead === bytesToRead ? buffer : buffer.subarray(0, bytesRead);
+  if (startOffset > 0) {
+    slice = stripLeadingContinuationBytes(slice);
+  }
+
+  return clampAndRedactText(slice.toString("utf8"), byteLimit, startOffset > 0);
+}
+
+function clampAndRedactText(
+  rawText: string,
+  byteLimit: number,
+  initiallyTruncated: boolean,
+): { text: string; bytesReturned: number; truncated: boolean } {
+  let safeText = redactSecretsInText(rawText);
+  let truncated = initiallyTruncated;
+
+  if (Buffer.byteLength(safeText, "utf8") > byteLimit) {
+    const encoded = Buffer.from(safeText, "utf8");
+    const sliced = stripLeadingContinuationBytes(
+      encoded.subarray(encoded.length - byteLimit),
+    );
+    safeText = sliced.toString("utf8");
+    truncated = true;
+  }
+
+  return {
+    text: safeText,
+    bytesReturned: Buffer.byteLength(safeText, "utf8"),
+    truncated,
+  };
+}
+
+function normalizeTabKind(raw?: string): UiTabRef["kind"] {
+  if (raw === "log" || raw === "serial" || raw === "file" || raw === "task") {
+    return raw;
+  }
+  return "log";
+}
+
+function normalizeOpenTab(
+  tab: z.infer<typeof AppOpenTabInputSchema>,
+): UiTabRef {
+  return {
+    id: tab.id,
+    kind: tab.kind ?? normalizeTabKind(tab.type),
+    title: tab.title,
+    ...(tab.taskId !== undefined ? { taskId: tab.taskId } : {}),
+    ...(tab.port !== undefined ? { port: tab.port } : {}),
+    ...(tab.projectDir !== undefined ? { projectDir: tab.projectDir } : {}),
+  };
+}
+
+function validateNonRootWorkspace(workspacePath: string): string {
+  let validated: string;
+  try {
+    validated = validateProjectPath(workspacePath);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Invalid activeWorkspace path.";
+    throw new PlatformIOError(message, "INVALID_PROJECT_DIR", {
+      activeWorkspace: workspacePath,
+    });
+  }
+
+  const resolved = path.resolve(validated);
+  if (resolved === path.parse(resolved).root) {
+    throw new PlatformIOError(
+      "Filesystem root directory is not allowed as activeWorkspace.",
+      "INVALID_PROJECT_DIR",
+      { activeWorkspace: resolved },
+    );
+  }
+
+  return validated;
+}
+
+/**
+ * Registers the 4 MVP app-only UI plumbing tools (`_meta.ui.visibility: ["app"]`)
+ * on an Antigravity McpServer instance.
+ *
+ * @param server - High-level McpServer instance.
+ * @param deps - Shared EventTracker, PrefsStore, and optional device scanner.
+ */
+export function registerMvpAppTools(
+  server: McpServer,
+  deps: PioAppOnlyDeps,
+): void {
+  // 1. pio_app_snapshot
+  registerAppTool(
+    server,
+    "pio_app_snapshot",
+    {
+      title: "App Workbench Snapshot",
+      description:
+        "App-only single-flight snapshot hydrating active workspace, workspaces, devices, recent commands, spoolers, lock state, UI preferences, and tracker revision.",
+      inputSchema: PioAppSnapshotInputSchema,
+      annotations: {
+        title: "App Workbench Snapshot",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { visibility: ["app"] },
+      },
+    },
+    async (args) => {
+      const explicitDir =
+        args?.projectDir && args.projectDir.trim().length > 0
+          ? args.projectDir
+          : undefined;
+
+      return dispatchAgyTool(
+        "pio_app_snapshot",
+        explicitDir,
+        async (ctx) => {
+          deps.tracker.markUiPollActive();
+
+          const prefs = deps.prefsStore.get();
+          const workspaces = await listWorkspacesBounded();
+          const activeProjectDir =
+            ctx.projectDir ??
+            prefs.activeWorkspace ??
+            deps.tracker.getLastWorkspaceDir() ??
+            workspaces[0];
+
+          const rawCommands = getCommandHistory(activeProjectDir);
+          const commands = rawCommands
+            .slice(-MAX_SNAPSHOT_COMMANDS)
+            .reverse()
+            .map(compactCommandRecord);
+
+          const devices = await resolveSnapshotDevices(
+            deps.tracker,
+            deps.deviceLister,
+          );
+          const spoolers = resolveSpoolerSnapshot(deps.tracker);
+          const lockState = hardwareLockManager.getLockStatus();
+          const revision = deps.tracker.getRevision();
+
+          let projectContext: ProjectContext | undefined;
+          if (activeProjectDir && fs.existsSync(activeProjectDir)) {
+            try {
+              projectContext = await getProjectContext(activeProjectDir, false);
+            } catch {
+              projectContext = undefined;
+            }
+          }
+
+          const payload = enforceStructuredContentCeiling(
+            {
+              activeProjectDir: activeProjectDir ?? null,
+              workspaces,
+              devices,
+              commands,
+              spoolers,
+              lockState,
+              prefs,
+              revision,
+              ...(projectContext !== undefined ? { projectContext } : {}),
+            },
+            MAX_APP_SNAPSHOT_BYTES,
+          );
+
+          return buildAgyToolResult({
+            text: `Snapshot ready (rev ${revision}, workspace: ${activeProjectDir ?? "none"})`,
+            structuredContent: payload,
+          });
+        },
+        { recordCommand: false, emitActivity: false },
+      );
+    },
+  );
+
+  // 2. pio_app_poll_delta
+  registerAppTool(
+    server,
+    "pio_app_poll_delta",
+    {
+      title: "App Delta Poll",
+      description:
+        "App-only incremental state delta poller returning unchanged:true when idle or coalesced dirty state and log slices under 128 KB.",
+      inputSchema: PioAppPollDeltaInputSchema,
+      annotations: {
+        title: "App Delta Poll",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { visibility: ["app"] },
+      },
+    },
+    async (args) => {
+      const explicitDir =
+        args.projectDir && args.projectDir.trim().length > 0
+          ? args.projectDir
+          : undefined;
+
+      return dispatchAgyTool(
+        "pio_app_poll_delta",
+        explicitDir,
+        async (ctx) => {
+          deps.tracker.markUiPollActive();
+
+          const delta = deps.tracker.getDelta(args.sinceRevision);
+          const buildLogSlice = args.activeTaskId
+            ? deps.tracker.getLogLines(args.activeTaskId, args.logCursor ?? 0)
+            : undefined;
+          const hasBuildLogChanges =
+            buildLogSlice !== undefined &&
+            (buildLogSlice.lines.length > 0 || buildLogSlice.truncated);
+
+          const serialLogDeltas: Record<string, LogBufferSlice> = {};
+          for (const [portKey, cursor] of Object.entries(
+            args.serialCursors ?? {},
+          )) {
+            const slice = deps.tracker.getLogLines(portKey, cursor);
+            if (slice.lines.length > 0 || slice.truncated) {
+              serialLogDeltas[portKey] = slice;
+            }
+          }
+          const hasSerialLogChanges = Object.keys(serialLogDeltas).length > 0;
+
+          if (delta.unchanged && !hasBuildLogChanges && !hasSerialLogChanges) {
+            const idlePayload = enforceStructuredContentCeiling(
+              {
+                unchanged: true,
+                revision: delta.revision,
+              },
+              MAX_APP_IDLE_DELTA_BYTES,
+            );
+            return buildAgyToolResult({
+              text: `unchanged (rev ${delta.revision})`,
+              structuredContent: idlePayload,
+            });
+          }
+
+          const prefs = deps.prefsStore.get();
+          const workspaces = delta.dirty.workspaces
+            ? await listWorkspacesBounded()
+            : undefined;
+          const activeProjectDir =
+            ctx.projectDir ??
+            prefs.activeWorkspace ??
+            delta.lastWorkspaceDir ??
+            deps.tracker.getLastWorkspaceDir() ??
+            workspaces?.[0];
+
+          const commands = delta.dirty.commands
+            ? getCommandHistory(activeProjectDir)
+                .slice(-MAX_SNAPSHOT_COMMANDS)
+                .reverse()
+                .map(compactCommandRecord)
+            : undefined;
+
+          const devices = delta.dirty.hardware
+            ? (delta.devices ?? deps.tracker.getDevices())
+            : undefined;
+
+          const spoolers = delta.dirty.spoolers
+            ? resolveSpoolerSnapshot(deps.tracker)
+            : undefined;
+
+          const lockState = delta.dirty.locks
+            ? (delta.lockState ?? hardwareLockManager.getLockStatus())
+            : undefined;
+
+          const payload = enforceStructuredContentCeiling(
+            {
+              unchanged: false,
+              revision: delta.revision,
+              dirty: delta.dirty,
+              ...(commands !== undefined ? { commands } : {}),
+              ...(devices !== undefined ? { devices } : {}),
+              ...(spoolers !== undefined ? { spoolers } : {}),
+              ...(lockState !== undefined ? { lockState } : {}),
+              ...(workspaces !== undefined ? { workspaces } : {}),
+              ...(delta.lastWorkspaceDir !== undefined
+                ? { lastWorkspaceDir: delta.lastWorkspaceDir }
+                : {}),
+              ...(delta.recentActivity !== undefined
+                ? { recentActivity: delta.recentActivity }
+                : {}),
+              ...(hasBuildLogChanges && buildLogSlice !== undefined
+                ? {
+                    buildLogDelta: buildLogSlice.lines,
+                    nextLogCursor: buildLogSlice.nextCursor,
+                  }
+                : {}),
+              ...(hasSerialLogChanges ? { serialLogDeltas } : {}),
+            },
+            MAX_APP_DELTA_BYTES,
+          );
+
+          return buildAgyToolResult({
+            text: `Delta updated (rev ${delta.revision})`,
+            structuredContent: payload,
+          });
+        },
+        { recordCommand: false, emitActivity: false },
+      );
+    },
+  );
+
+  // 3. pio_app_read_log_tail
+  registerAppTool(
+    server,
+    "pio_app_read_log_tail",
+    {
+      title: "App Read Log Tail",
+      description:
+        "App-only bounded log tail reader (<= 128 KB) supporting task/command IDs and workspace/SERVER_DATA_DIR validated log paths with secret redaction.",
+      inputSchema: PioAppReadLogTailInputSchema,
+      annotations: {
+        title: "App Read Log Tail",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { visibility: ["app"] },
+      },
+    },
+    async (args) => {
+      const explicitDir =
+        args?.projectDir && args.projectDir.trim().length > 0
+          ? args.projectDir
+          : undefined;
+
+      return dispatchAgyTool(
+        "pio_app_read_log_tail",
+        explicitDir,
+        async (ctx) => {
+          const byteLimit = Math.min(
+            args?.maxBytes ?? DEFAULT_LOG_TAIL_BYTES,
+            MAX_APP_LOG_TAIL_BYTES,
+          );
+          const explicitLogPath = args?.logPath?.trim();
+          const taskId = args?.taskId?.trim();
+          const commandId = args?.commandId?.trim();
+
+          if (!explicitLogPath && !taskId && !commandId) {
+            throw new PlatformIOError(
+              "Provide logPath, taskId, or commandId to read a log tail.",
+              "INVALID_LOG_QUERY",
+            );
+          }
+
+          if (explicitLogPath) {
+            const validatedPath = resolveValidatedExplicitLogPath(
+              explicitLogPath,
+              ctx.projectDir,
+            );
+            const tail = readAndRedactTail(validatedPath, byteLimit);
+
+            return buildAgyToolResult({
+              text: `Read ${tail.bytesReturned} bytes from ${validatedPath}`,
+              structuredContent: {
+                logPath: validatedPath,
+                text: tail.text,
+                bytesReturned: tail.bytesReturned,
+                truncated: tail.truncated,
+              },
+            });
+          }
+
+          const historyHit = await resolveLogPathFromHistory(
+            taskId,
+            commandId,
+            ctx.projectDir,
+          );
+          if (historyHit.logPath && fs.existsSync(historyHit.logPath)) {
+            const validatedHistoryPath = resolveValidatedExplicitLogPath(
+              historyHit.logPath,
+              historyHit.resolvedProjectDir ?? ctx.projectDir,
+            );
+            const tail = readAndRedactTail(validatedHistoryPath, byteLimit);
+
+            return buildAgyToolResult({
+              text: `Read ${tail.bytesReturned} bytes from ${validatedHistoryPath}`,
+              structuredContent: {
+                logPath: validatedHistoryPath,
+                text: tail.text,
+                bytesReturned: tail.bytesReturned,
+                truncated: tail.truncated,
+              },
+            });
+          }
+
+          const bufferKey = taskId ?? commandId ?? "";
+          const buffered = deps.tracker.getLogLines(bufferKey, 0);
+          const bounded = clampAndRedactText(
+            buffered.lines.join("\n"),
+            byteLimit,
+            buffered.truncated,
+          );
+
+          return buildAgyToolResult({
+            text: `Read ${bounded.bytesReturned} buffered bytes for ${bufferKey}`,
+            structuredContent: {
+              logPath: null,
+              text: bounded.text,
+              bytesReturned: bounded.bytesReturned,
+              truncated: bounded.truncated,
+            },
+          });
+        },
+        { recordCommand: false, emitActivity: false },
+      );
+    },
+  );
+
+  // 4. pio_app_save_prefs
+  registerAppTool(
+    server,
+    "pio_app_save_prefs",
+    {
+      title: "App Save UI Preferences",
+      description:
+        "App-only atomic preferences persistence to --plugin-data/ui-prefs.json across ephemeral iframe reloads.",
+      inputSchema: PioAppSavePrefsInputSchema,
+      annotations: {
+        title: "App Save UI Preferences",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { visibility: ["app"] },
+      },
+    },
+    async (args) => {
+      const explicitWorkspace =
+        args?.activeWorkspace && args.activeWorkspace.trim().length > 0
+          ? args.activeWorkspace
+          : undefined;
+
+      return dispatchAgyTool(
+        "pio_app_save_prefs",
+        undefined,
+        async () => {
+          const patch: Partial<UiPrefs> = {};
+
+          if (explicitWorkspace !== undefined) {
+            patch.activeWorkspace = validateNonRootWorkspace(explicitWorkspace);
+          }
+          if (args?.autoTrack !== undefined) {
+            patch.autoTrack = args.autoTrack;
+          }
+          if (args?.sourceFilter !== undefined) {
+            patch.sourceFilter = args.sourceFilter;
+          }
+          if (args?.openTabs !== undefined) {
+            patch.openTabs = args.openTabs.map(normalizeOpenTab);
+          }
+          if (args?.serialFilters !== undefined) {
+            patch.serialFilters = args.serialFilters;
+          }
+
+          const saved = deps.prefsStore.save(patch);
+          const payload = enforceStructuredContentCeiling(
+            {
+              saved: true,
+              updatedAt: saved.updatedAt ?? new Date().toISOString(),
+              prefs: saved,
+            },
+            MAX_APP_PREFS_BYTES,
+          );
+
+          return buildAgyToolResult({
+            text: `Saved UI preferences (${saved.updatedAt ?? "now"})`,
+            structuredContent: payload,
+          });
+        },
+        { recordCommand: false, emitActivity: false },
+      );
+    },
+  );
+}

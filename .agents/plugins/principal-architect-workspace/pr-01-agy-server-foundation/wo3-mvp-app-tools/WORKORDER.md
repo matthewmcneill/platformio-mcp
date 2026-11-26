@@ -4,7 +4,7 @@ wo_id: WO-01.3
 pr_id: PR-01
 title: 4 MVP app-only tools (visibility app) & registration
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/app-only.ts
 - src/agy/index.ts
@@ -41,7 +41,24 @@ verification_command: npx tsc --noEmit && npx eslint "src/agy/**/*.ts" "src/core
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: ff329aafeb82fb972fe872f113a1f3eb80a15de474e04a92fb65145777eda921
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_d11186ec689b
+  commit_sha: 5bd6792f076f3e94d171c71ea2e19bd49e1b10bd
+  files_modified:
+  - src/agy/index.ts
+  - src/agy/tools/app-only.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/mvp-tools.test.ts
+  verification_summary: npx tsc --noEmit && npx eslint "src/agy/**/*.ts" "src/core/action-dispatcher.ts"
+    "src/core/policy/bypass.ts" "src/core/policy/load-policy.ts" "src/core/policy/revision-guard.ts"
+    && npx vitest run tests/agy/policy-bypass.test.ts tests/agy/server-core.test.ts
+    tests/agy/mvp-tools.te
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-01.3 — 4 MVP App-Only Tools (`visibility: ["app"]`) & Registration

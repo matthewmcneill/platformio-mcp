@@ -55,9 +55,9 @@ work_orders:
   slug: wo3-mvp-app-tools
   title: 4 MVP app-only tools (visibility app) & registration
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 5bd6792f076f3e94d171c71ea2e19bd49e1b10bd
 - id: WO-01.4
   slug: wo4-plugin-launcher-docs
   title: Antigravity plugin, symlink launcher, npm scripts & design spec v3 sync
