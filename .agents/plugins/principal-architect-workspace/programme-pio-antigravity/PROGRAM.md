@@ -93,7 +93,7 @@ prs:
   - mcp-app-development
   - embedded-systems
   - house-style-docs
-  status: PLANNED
+  status: GRADUATED
   github_pr: null
 - id: PR-05
   slug: pr-05-agy-hardening-cutover

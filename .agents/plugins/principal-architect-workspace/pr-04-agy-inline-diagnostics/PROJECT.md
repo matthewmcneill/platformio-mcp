@@ -32,7 +32,7 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 611eb3f3a050fb4f421437e184519dcfb59b282955d018231239a658e73af707
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-26T19:14:57.734579Z'
 github_pr: null
 work_orders:
@@ -167,3 +167,19 @@ Deliver `PR-04` (`feat/pr-04-agy-inline-diagnostics`) stacked cleanly on `feat/p
 2. Fast-forward `feat/pr-04-agy-inline-diagnostics`, execute full `charter.verification_floor` (including legacy Vitest suite and empty `src/core`..`web` diff check), and complete Cold-Firewall Audit (`Step 6A`) before `pa pr graduate PR-04` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-04` / `pr-04-agy-inline-diagnostics` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-26
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`73ddc249ac13`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-04.1 | COMPLETED | 1 | `51684f67cece` |
+| WO-04.2 | COMPLETED | 1 | `5021a9e67383` |
+| WO-04.3 | COMPLETED | 1 | `83d304a28091` |
+| WO-04.4 | COMPLETED | 1 | `eaa00898ed3b` |
+| WO-04.5 | COMPLETED | 1 | `ab9d17ea7b77` |
+<!-- pa:graduation-summary end -->
