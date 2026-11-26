@@ -71,7 +71,7 @@ prs:
   - house-style-docs
   - mcp-app-development
   - embedded-systems
-  status: PLANNED
+  status: GRADUATED
   github_pr: null
 - id: PR-04
   slug: pr-04-agy-inline-diagnostics

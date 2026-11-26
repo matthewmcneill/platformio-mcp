@@ -34,7 +34,7 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 47c9b4c50399754845fed9175f3bdecde746196442bebf0706afd8baec355b7d
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-26T17:10:02.185918Z'
 github_pr: null
 work_orders:
@@ -170,3 +170,19 @@ Deliver `PR-03` (`feat/pr-03-agy-full-tools-serial`) stacked cleanly on `feat/pr
 2. Fast-forward `feat/pr-03-agy-full-tools-serial`, execute the complete `charter.verification_floor` (including the legacy Vitest suite and Minimal-Core-Mutation diff check), and pass Cold-Firewall Audit (`Step 6A`) prior to `pa pr graduate PR-03` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-03` / `pr-03-agy-full-tools-serial` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-26
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 2 — `APPROVED` (`f4510c8c7e1f`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-03.1 | COMPLETED | 1 | `1568a4f2487c` |
+| WO-03.2 | COMPLETED | 1 | `7a74952edbdf` |
+| WO-03.3 | COMPLETED | 1 | `1720bc3944d0` |
+| WO-03.4 | COMPLETED | 1 | `bf6367dead77` |
+| WO-03.5 | COMPLETED | 1 | `1e2a8b0f4612` |
+<!-- pa:graduation-summary end -->
