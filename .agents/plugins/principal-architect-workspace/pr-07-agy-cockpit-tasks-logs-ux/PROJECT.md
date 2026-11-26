@@ -29,7 +29,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 5a6641cdbeea158d95204052572f8a01000bc3f7c9b1be376351d8694cd3fe7d
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-26T23:19:07.120721Z'
 github_pr: null
 work_orders:
@@ -81,3 +81,16 @@ Deliver `PR-07` (`feat/pr-07-agy-cockpit-tasks-logs-ux`) stacked cleanly on `fea
 2. Fast-forward `feat/pr-07-agy-cockpit-tasks-logs-ux`, execute the full Charter `verification_floor`, verify `cockpit.html < 1.2 MB` and zero `dangerouslySetInnerHTML`, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-07` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-07` / `pr-07-agy-cockpit-tasks-logs-ux` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-26
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`3f0e083d75a0`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-07.1 | COMPLETED | 3 | `1185d1db8314` |
+| WO-07.2 | COMPLETED | 3 | `797b7d976887` |
+<!-- pa:graduation-summary end -->
