@@ -8,8 +8,10 @@
  * - AgyCliArgs: Parsed Antigravity server CLI flags.
  * - AgyServerOptions: Options accepted by createAgyServer.
  * - AgyServerContext: Running server handles and dispose callback.
+ * - AgyToolDependencies: Dependencies shared across Antigravity tool registrars.
  * - parseCliArgs: Parses `--plugin-data`, `--help`, and `--version`.
  * - pathsReferToSameFile: Symlink-safe filesystem path equality helper.
+ * - registerMvpModelTools: Registers all 10 MVP model-facing MCP tools.
  * - createAgyServer: Builds and configures an isolated Antigravity McpServer.
  * - main: CLI entrypoint connecting StdioServerTransport and shutdown hooks.
  */
@@ -30,6 +32,12 @@ import {
 import { registerAgyResources } from "./resources.js";
 import { createEventTracker, type EventTracker } from "./state/event-tracker.js";
 import { PrefsStore, resolvePluginDataDir } from "./state/prefs-store.js";
+import { registerBuildTools } from "./tools/build.js";
+import { registerDevicesTool } from "./tools/devices.js";
+import { registerDiagnosticsTools } from "./tools/diagnostics.js";
+import { registerFlashTool } from "./tools/flash.js";
+import { registerProjectTools } from "./tools/project.js";
+import { registerWorkbenchTool } from "./tools/workbench.js";
 
 /**
  * Parsed CLI flags for the Antigravity MCP server entrypoint.
@@ -58,6 +66,33 @@ export interface AgyServerContext {
   prefsStore: PrefsStore; // Atomic UI preferences store
   pluginDataDir: string; // Resolved plugin data directory
   dispose: () => Promise<void>; // Stops tracker and closes MCP server
+}
+
+/**
+ * Shared dependencies passed to Antigravity tool registration modules.
+ */
+export interface AgyToolDependencies {
+  tracker: EventTracker; // Started EventTracker instance
+  prefsStore: PrefsStore; // Atomic UI preferences store
+  deviceLister?: () => Promise<SerialDevice[]>; // Optional device scanner override
+}
+
+/**
+ * Registers all 10 MVP model-facing tools on an Antigravity McpServer instance.
+ *
+ * @param server - High-level McpServer instance.
+ * @param deps - Shared tracker, prefsStore, and optional device scanner.
+ */
+export function registerMvpModelTools(
+  server: McpServer,
+  deps: AgyToolDependencies,
+): void {
+  registerWorkbenchTool(server, deps);
+  registerProjectTools(server);
+  registerDevicesTool(server, deps);
+  registerBuildTools(server);
+  registerFlashTool(server);
+  registerDiagnosticsTools(server);
 }
 
 function resolveAgyServerVersion(): string {
@@ -147,6 +182,11 @@ export function createAgyServer(
   );
 
   registerAgyResources(server);
+  registerMvpModelTools(server, {
+    tracker,
+    prefsStore,
+    deviceLister: options.deviceLister,
+  });
 
   const dispose = async () => {
     tracker.dispose();

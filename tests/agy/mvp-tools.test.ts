@@ -1,0 +1,938 @@
+/**
+ * Antigravity MVP Model-Facing Tools Unit Tests
+ * Strictly Node-only Vitest suite exercising all 10 MVP model-facing tools
+ * registered by createAgyServer() over InMemoryTransport + MCP Client with mocked
+ * PlatformIO/hardware executors.
+ */
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const hoistedMocks = vi.hoisted(() => ({
+  getProjectContext: vi.fn(),
+  getProjectConfig: vi.fn(),
+  getSystemInfo: vi.fn(),
+  agentValidateProject: vi.fn(),
+  agentBuildDiagnose: vi.fn(),
+  agentFlashMonitorVerify: vi.fn(),
+  listDevices: vi.fn(),
+  resolveTarget: vi.fn(),
+  getSpoolerStates: vi.fn(),
+  diagnoseTargetPortFailure: vi.fn(),
+  buildProject: vi.fn(),
+  cleanProject: vi.fn(),
+  checkTaskStatusSummaryCore: vi.fn(),
+  listTaskHistoryCore: vi.fn(),
+  cancelTaskCore: vi.fn(),
+  killAllTrackedProcesses: vi.fn(),
+  uploadFirmwareCore: vi.fn(),
+  uploadFilesystem: vi.fn(),
+  executeOtaUpload: vi.fn(),
+  decodeBacktrace: vi.fn(),
+  firmwareSizeReport: vi.fn(),
+  executeCoredump: vi.fn(),
+  collectBuildMetadata: vi.fn(),
+  getWorkspaces: vi.fn(),
+  getCommandHistory: vi.fn(),
+  registerCommand: vi.fn(),
+  updateCommandStatus: vi.fn(),
+}));
+
+vi.mock("../../src/tools/projects.js", () => ({
+  getProjectContext: hoistedMocks.getProjectContext,
+  getProjectConfig: hoistedMocks.getProjectConfig,
+  getSystemInfo: hoistedMocks.getSystemInfo,
+}));
+
+vi.mock("../../src/tools/agent.js", () => ({
+  agentValidateProject: hoistedMocks.agentValidateProject,
+  agentBuildDiagnose: hoistedMocks.agentBuildDiagnose,
+  agentFlashMonitorVerify: hoistedMocks.agentFlashMonitorVerify,
+}));
+
+vi.mock("../../src/tools/devices.js", () => ({
+  listDevices: hoistedMocks.listDevices,
+}));
+
+vi.mock("../../src/core/target-resolution.js", () => ({
+  resolveTarget: hoistedMocks.resolveTarget,
+}));
+
+vi.mock("../../src/tools/monitor.js", () => ({
+  getSpoolerStates: hoistedMocks.getSpoolerStates,
+}));
+
+vi.mock("../../src/tools/run-target.js", () => ({
+  diagnoseTargetPortFailure: hoistedMocks.diagnoseTargetPortFailure,
+}));
+
+vi.mock("../../src/tools/build.js", () => ({
+  buildProject: hoistedMocks.buildProject,
+  cleanProject: hoistedMocks.cleanProject,
+}));
+
+vi.mock("../../src/core/tasks.js", () => ({
+  checkTaskStatusSummaryCore: hoistedMocks.checkTaskStatusSummaryCore,
+  listTaskHistoryCore: hoistedMocks.listTaskHistoryCore,
+  cancelTaskCore: hoistedMocks.cancelTaskCore,
+}));
+
+vi.mock("../../src/utils/process-manager.js", () => ({
+  killAllTrackedProcesses: hoistedMocks.killAllTrackedProcesses,
+}));
+
+vi.mock("../../src/core/flash.js", () => ({
+  uploadFirmwareCore: hoistedMocks.uploadFirmwareCore,
+}));
+
+vi.mock("../../src/tools/upload.js", () => ({
+  uploadFilesystem: hoistedMocks.uploadFilesystem,
+}));
+
+vi.mock("../../src/tools/ota.js", () => ({
+  executeOtaUpload: hoistedMocks.executeOtaUpload,
+}));
+
+vi.mock("../../src/tools/analysis.js", () => ({
+  decodeBacktrace: hoistedMocks.decodeBacktrace,
+  firmwareSizeReport: hoistedMocks.firmwareSizeReport,
+}));
+
+vi.mock("../../src/tools/coredump.js", () => ({
+  executeCoredump: hoistedMocks.executeCoredump,
+}));
+
+vi.mock("../../src/core/analysis/collect-build-context.js", () => ({
+  collectBuildMetadata: hoistedMocks.collectBuildMetadata,
+}));
+
+vi.mock("../../src/utils/workspace-registry.js", () => ({
+  getWorkspaces: hoistedMocks.getWorkspaces,
+}));
+
+vi.mock("../../src/utils/command-registry.js", () => ({
+  getCommandHistory: hoistedMocks.getCommandHistory,
+  registerCommand: hoistedMocks.registerCommand,
+  updateCommandStatus: hoistedMocks.updateCommandStatus,
+}));
+
+import { createAgyServer, type AgyServerContext } from "../../src/agy/index.js";
+import { UI_URIS } from "../../src/agy/resources.js";
+import { planAction } from "../../src/core/action-dispatcher.js";
+import { disablePolicyBypassMode } from "../../src/core/policy/bypass.js";
+import { hardwareLockManager } from "../../src/utils/lock-manager.js";
+
+const EXPECTED_TOOL_NAMES = [
+  "pio_build",
+  "pio_clean",
+  "pio_decode_backtrace",
+  "pio_devices",
+  "pio_flash",
+  "pio_project_context",
+  "pio_size_report",
+  "pio_task_control",
+  "pio_task_status",
+  "pio_workbench",
+];
+
+describe("Antigravity 10 MVP model-facing tools", () => {
+  let tempRoot: string;
+  let pluginDataDir: string;
+  let projectDir: string;
+  let ctx: AgyServerContext;
+  let client: Client;
+
+  beforeEach(async () => {
+    disablePolicyBypassMode();
+    vi.clearAllMocks();
+
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pio-agy-mvp-"));
+    pluginDataDir = path.join(tempRoot, "plugin-data");
+    projectDir = path.join(tempRoot, "firmware");
+    fs.mkdirSync(projectDir, { recursive: true });
+    vi.stubEnv("PIO_MCP_DATA_DIR", path.join(tempRoot, "data"));
+
+    // Release any lingering lock from prior tests.
+    const existingLock = hardwareLockManager.getLockStatus();
+    if (existingLock.isLocked && existingLock.sessionId) {
+      hardwareLockManager.releaseLock(existingLock.sessionId);
+    }
+
+    // Populate sane default mock returns.
+    hoistedMocks.listDevices.mockResolvedValue([
+      {
+        port: "/dev/cu.usbmodem101",
+        description: "ESP32-S3",
+        hwid: "USB VID:PID=303A:1001",
+        detectedBoard: "esp32-s3-devkitc-1",
+      },
+    ]);
+    hoistedMocks.getSpoolerStates.mockReturnValue({
+      "/dev/cu.usbmodem101": {
+        baudRate: 115200,
+        environment: "esp32s3",
+        startedAt: "2026-11-26T00:00:00.000Z",
+      },
+    });
+    hoistedMocks.getWorkspaces.mockResolvedValue([projectDir]);
+    hoistedMocks.getCommandHistory.mockReturnValue([]);
+    hoistedMocks.registerCommand.mockResolvedValue(undefined);
+    hoistedMocks.updateCommandStatus.mockResolvedValue(undefined);
+
+    ctx = createAgyServer({ pluginDataDir });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    client = new Client({ name: "mvp-tools-test", version: "1.0.0" });
+    await ctx.server.connect(serverTransport);
+    await client.connect(clientTransport);
+  });
+
+  afterEach(async () => {
+    try {
+      await client?.close();
+    } catch {
+      // Ignore cleanup errors on already-closed transport.
+    }
+    try {
+      await ctx?.dispose();
+    } catch {
+      // Ignore disposal errors.
+    }
+    const existingLock = hardwareLockManager.getLockStatus();
+    if (existingLock.isLocked && existingLock.sessionId) {
+      hardwareLockManager.releaseLock(existingLock.sessionId);
+    }
+    disablePolicyBypassMode();
+    vi.unstubAllEnvs();
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it("advertises all 10 MVP model tools with exact annotations, zero app-only visibility, and workbench UI entrypoints", async () => {
+    const listed = await client.listTools();
+    const names = listed.tools.map((t) => t.name).sort();
+    expect(names).toEqual(EXPECTED_TOOL_NAMES);
+
+    const byName = new Map(listed.tools.map((t) => [t.name, t]));
+
+    for (const tool of listed.tools) {
+      const uiMeta = tool._meta?.ui as { visibility?: unknown } | undefined;
+      expect(uiMeta?.visibility).toBeUndefined();
+    }
+
+    // Verify read-only tools.
+    for (const roName of [
+      "pio_workbench",
+      "pio_project_context",
+      "pio_devices",
+      "pio_task_status",
+      "pio_decode_backtrace",
+      "pio_size_report",
+    ]) {
+      expect(byName.get(roName)?.annotations).toMatchObject({
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+    }
+
+    // Verify write/destructive annotations.
+    expect(byName.get("pio_build")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    });
+    expect(byName.get("pio_clean")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    expect(byName.get("pio_task_control")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    expect(byName.get("pio_flash")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
+
+    // Verify UI _meta on pio_workbench, pio_decode_backtrace, and pio_size_report.
+    const workbenchMeta = byName.get("pio_workbench")?._meta as Record<
+      string,
+      unknown
+    >;
+    expect(workbenchMeta?.ui).toEqual({ resourceUri: UI_URIS.cockpit });
+    expect(workbenchMeta?.["ui/resourceUri"]).toBe(UI_URIS.cockpit);
+    expect(workbenchMeta?.["com.google.antigravity/ui"]).toEqual({
+      entrypoints: [
+        { type: "aux_pane", title: "PIO Workbench" },
+        { type: "global", title: "PIO Workbench" },
+      ],
+    });
+
+    expect(
+      (byName.get("pio_decode_backtrace")?._meta as Record<string, unknown>)
+        ?.ui,
+    ).toEqual({ resourceUri: UI_URIS.diagnostics });
+    expect(
+      (byName.get("pio_size_report")?._meta as Record<string, unknown>)?.ui,
+    ).toEqual({ resourceUri: UI_URIS.diagnostics });
+  });
+
+  it("executes pio_workbench({}) with zero arguments and resolves activeProjectDir priority", async () => {
+    ctx.prefsStore.save({ activeWorkspace: projectDir, autoTrack: true });
+    hoistedMocks.getCommandHistory.mockReturnValue([
+      {
+        id: "cmd-1",
+        commandDesc: "MCP Tool: pio_build",
+        timestamp: 1700000000000,
+        status: "success",
+        tasks: [{ taskId: "task-1", type: "build", status: "success" }],
+        mcpToolName: "pio_build",
+        source: "agent",
+      },
+    ]);
+
+    const res = await client.callTool({ name: "pio_workbench", arguments: {} });
+    expect(res.isError).toBeUndefined();
+    const sc = res.structuredContent as Record<string, unknown>;
+    expect(sc.widget).toBe("cockpit");
+    expect(sc.activeProjectDir).toBe(projectDir);
+    expect(sc.workspaces).toEqual([projectDir]);
+    expect(Array.isArray(sc.devices)).toBe(true);
+    expect((sc.devices as unknown[]).length).toBe(1);
+    expect((sc.commands as unknown[]).length).toBe(1);
+    expect(sc.spoolers).toHaveProperty("/dev/cu.usbmodem101");
+    expect(sc.lockState).toMatchObject({ isLocked: false });
+    expect(typeof sc.revision).toBe("number");
+    expect(sc.prefs).toMatchObject({ activeWorkspace: projectDir });
+    expect(sc.focus).toBeNull();
+    expect(sc.taskId).toBeNull();
+  });
+
+  it("executes pio_project_context with validation, optional config/systemInfo, and standalone bypass policy", async () => {
+    fs.writeFileSync(
+      path.join(projectDir, ".pio-mcp-policy.json"),
+      JSON.stringify({ profile: "read_only" }),
+      "utf8",
+    );
+    hoistedMocks.getProjectContext.mockResolvedValue({
+      projectDir,
+      hasPlatformioIni: true,
+      environments: ["esp32s3"],
+      defaultEnvironment: "esp32s3",
+      sourceFiles: ["src/main.cpp"],
+      cacheReady: true,
+      connectedDevices: [],
+      nextSteps: [],
+    });
+    hoistedMocks.agentValidateProject.mockResolvedValue({
+      success: true,
+      projectDir,
+      hasPlatformioIni: true,
+      environments: ["esp32s3"],
+      boardIds: ["esp32-s3-devkitc-1"],
+      sourceFiles: ["src/main.cpp"],
+      missingConfigEntries: [],
+      connectedDevices: [],
+      nextSteps: [],
+    });
+    hoistedMocks.getProjectConfig.mockResolvedValue({ esp32s3: { board: "esp32-s3-devkitc-1" } });
+    hoistedMocks.getSystemInfo.mockResolvedValue({ core_version: "6.1.16" });
+
+    const res = await client.callTool({
+      name: "pio_project_context",
+      arguments: {
+        projectDir,
+        includeBuildHistory: true,
+        includeConfig: true,
+        includeSystemInfo: true,
+      },
+    });
+    expect(res.isError).toBeUndefined();
+    expect(hoistedMocks.getProjectContext).toHaveBeenCalledWith(projectDir, true);
+    expect(hoistedMocks.agentValidateProject).toHaveBeenCalledWith(projectDir);
+    expect(hoistedMocks.getProjectConfig).toHaveBeenCalledWith(projectDir);
+    expect(hoistedMocks.getSystemInfo).toHaveBeenCalledTimes(1);
+
+    const sc = res.structuredContent as Record<string, unknown>;
+    expect(sc.projectDir).toBe(projectDir);
+    expect(sc.config).toEqual({ esp32s3: { board: "esp32-s3-devkitc-1" } });
+    expect(sc.systemInfo).toEqual({ core_version: "6.1.16" });
+    expect(sc.policyStatus).toMatchObject({
+      valid: true,
+      profile: "standalone",
+      source: "bypass:standalone",
+    });
+
+    // Respect validate: false.
+    hoistedMocks.agentValidateProject.mockClear();
+    await client.callTool({
+      name: "pio_project_context",
+      arguments: { projectDir, validate: false },
+    });
+    expect(hoistedMocks.agentValidateProject).not.toHaveBeenCalled();
+  });
+
+  it("executes pio_devices with optional target resolution and port diagnosis", async () => {
+    hoistedMocks.resolveTarget.mockResolvedValue({
+      success: true,
+      status: "resolved",
+      confidence: "exact",
+      projectDir,
+      environment: "esp32s3",
+      port: "/dev/cu.usbmodem101",
+      candidates: [],
+      summary: "Resolved esp32s3 on /dev/cu.usbmodem101.",
+      nextSteps: [],
+    });
+    hoistedMocks.diagnoseTargetPortFailure.mockResolvedValue({
+      port: "/dev/cu.usbmodem101",
+      hint: "Inspect the retained command log and selected device.",
+      diagnosis_status: "observed",
+    });
+
+    const res = await client.callTool({
+      name: "pio_devices",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        diagnosePort: "/dev/cu.usbmodem101",
+      },
+    });
+    expect(res.isError).toBeUndefined();
+    expect(hoistedMocks.listDevices).toHaveBeenCalledTimes(1);
+    expect(hoistedMocks.resolveTarget).toHaveBeenCalledWith({
+      projectDir,
+      environment: "esp32s3",
+    });
+    expect(hoistedMocks.diagnoseTargetPortFailure).toHaveBeenCalledWith(
+      "/dev/cu.usbmodem101",
+      "port_diagnose",
+      projectDir,
+      { actor: "agent" },
+    );
+
+    const sc = res.structuredContent as Record<string, unknown>;
+    expect(sc.count).toBe(1);
+    expect(sc.targetResolution).toMatchObject({ status: "resolved" });
+    expect(sc.portDiagnosis).toMatchObject({ diagnosis_status: "observed" });
+  });
+
+  it("routes pio_build, pio_clean, pio_task_status, and pio_task_control correctly", async () => {
+    hoistedMocks.agentBuildDiagnose.mockResolvedValue({
+      success: true,
+      projectDir,
+      environment: "esp32s3",
+      diagnostic: { summary: "Build succeeded", recommendedAction: "Flash firmware" },
+      nextSteps: ["Flash firmware"],
+    });
+    hoistedMocks.buildProject.mockResolvedValue({
+      status: "running",
+      taskId: "bg-build-1",
+      environment: "esp32s3",
+    });
+    hoistedMocks.cleanProject.mockResolvedValue({
+      success: true,
+      message: "Cleaned",
+    });
+
+    // Standard foreground build -> agentBuildDiagnose.
+    const fgBuild = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir, environment: "esp32s3", verbose: true },
+    });
+    expect(fgBuild.isError).toBeUndefined();
+    expect(hoistedMocks.agentBuildDiagnose).toHaveBeenCalledWith(
+      projectDir,
+      "esp32s3",
+      true,
+      false,
+    );
+    expect(hoistedMocks.buildProject).not.toHaveBeenCalled();
+
+    // Background/jobs/forceExecution build -> buildProject.
+    const bgBuild = await client.callTool({
+      name: "pio_build",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        background: true,
+        jobs: 8,
+        forceExecution: true,
+      },
+    });
+    expect(bgBuild.isError).toBeUndefined();
+    expect(hoistedMocks.buildProject).toHaveBeenCalledWith(
+      projectDir,
+      "esp32s3",
+      undefined,
+      true,
+      { jobs: 8, forceExecution: true },
+    );
+
+    // Clean.
+    const cleanRes = await client.callTool({
+      name: "pio_clean",
+      arguments: { projectDir, environment: "esp32s3", full: true },
+    });
+    expect(cleanRes.isError).toBeUndefined();
+    expect(hoistedMocks.cleanProject).toHaveBeenCalledWith(projectDir, undefined, {
+      environment: "esp32s3",
+      full: true,
+    });
+
+    // Task status: taskId -> checkTaskStatusSummaryCore.
+    hoistedMocks.checkTaskStatusSummaryCore.mockResolvedValue({
+      taskId: "bg-build-1",
+      status: "running",
+      type: "build",
+      logPaths: ["/tmp/build.log"],
+      output: "Compiling...",
+    });
+    const byTask = await client.callTool({
+      name: "pio_task_status",
+      arguments: { taskId: "bg-build-1", projectDir },
+    });
+    expect(hoistedMocks.checkTaskStatusSummaryCore).toHaveBeenCalledWith({
+      taskId: "bg-build-1",
+      projectDir,
+    });
+    expect((byTask.structuredContent as Record<string, unknown>).mode).toBe(
+      "task",
+    );
+
+    // Task status: projectDir -> listTaskHistoryCore.
+    hoistedMocks.listTaskHistoryCore.mockResolvedValue({
+      tasks: [
+        {
+          commandId: "cmd-2",
+          taskId: "task-2",
+          type: "build",
+          status: "success",
+          startedAt: "2026-11-26T00:01:00.000Z",
+          logPaths: [],
+        },
+      ],
+      observedAt: "2026-11-26T00:02:00.000Z",
+    });
+    const byProject = await client.callTool({
+      name: "pio_task_status",
+      arguments: { projectDir, limit: 5, status: "success" },
+    });
+    expect(hoistedMocks.listTaskHistoryCore).toHaveBeenCalledWith({
+      projectDir,
+      limit: 5,
+      status: "success",
+    });
+    expect((byProject.structuredContent as Record<string, unknown>).mode).toBe(
+      "history",
+    );
+
+    // Task status: {} -> global + workspace summary without failing.
+    const globalSummary = await client.callTool({
+      name: "pio_task_status",
+      arguments: {},
+    });
+    expect(globalSummary.isError).toBeUndefined();
+    expect(
+      (globalSummary.structuredContent as Record<string, unknown>).mode,
+    ).toBe("global");
+
+    // Task control: cancel_task, release_lock, reset_server.
+    hoistedMocks.cancelTaskCore.mockResolvedValue({
+      success: true,
+      taskId: "bg-build-1",
+      status: "cancelled",
+      processTerminated: true,
+    });
+    const cancelRes = await client.callTool({
+      name: "pio_task_control",
+      arguments: { action: "cancel_task", taskId: "bg-build-1", projectDir },
+    });
+    expect(hoistedMocks.cancelTaskCore).toHaveBeenCalledWith({
+      taskId: "bg-build-1",
+      projectDir,
+    });
+    expect(cancelRes.structuredContent).toMatchObject({
+      action: "cancel_task",
+      status: "cancelled",
+    });
+
+    hardwareLockManager.acquireLock("sess-lock-1", "test");
+    const releaseRes = await client.callTool({
+      name: "pio_task_control",
+      arguments: { action: "release_lock", sessionId: "sess-lock-1" },
+    });
+    expect(releaseRes.structuredContent).toMatchObject({
+      action: "release_lock",
+      released: true,
+    });
+    expect(hardwareLockManager.getLockStatus().isLocked).toBe(false);
+
+    hardwareLockManager.acquireLock("sess-lock-2", "stuck");
+    hoistedMocks.killAllTrackedProcesses.mockResolvedValue(undefined);
+    const resetRes = await client.callTool({
+      name: "pio_task_control",
+      arguments: { action: "reset_server", projectDir },
+    });
+    expect(hoistedMocks.killAllTrackedProcesses).toHaveBeenCalledWith(projectDir);
+    expect(resetRes.structuredContent).toMatchObject({
+      action: "reset_server",
+      reset: true,
+    });
+    expect(hardwareLockManager.getLockStatus().isLocked).toBe(false);
+  });
+
+  it("routes pio_flash across USB, fastDirect, filesystem, OTA, and verify modes", async () => {
+    hoistedMocks.uploadFirmwareCore.mockResolvedValue({
+      success: true,
+      port: "/dev/cu.usbmodem101",
+    });
+    hoistedMocks.uploadFilesystem.mockResolvedValue({
+      success: true,
+      port: "/dev/cu.usbmodem101",
+    });
+    hoistedMocks.executeOtaUpload.mockResolvedValue({
+      ok: true,
+      target: { address: "192.168.1.50", port: 3232 },
+    });
+    hoistedMocks.agentFlashMonitorVerify.mockResolvedValue({
+      success: true,
+      projectDir,
+      environment: "esp32s3",
+      flashSuccess: true,
+      monitorSuccess: true,
+      verificationStatus: "passed",
+      matchedExpectations: ["READY"],
+      unmatchedExpectations: [],
+      rejectedPatterns: [],
+      detectedRuntimeErrors: [],
+      recommendedNextAction: "Done",
+    });
+
+    // 1. Default USB firmware.
+    const usbRes = await client.callTool({
+      name: "pio_flash",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        port: "/dev/cu.usbmodem101",
+      },
+    });
+    expect(usbRes.isError).toBeUndefined();
+    expect(hoistedMocks.uploadFirmwareCore).toHaveBeenCalledWith({
+      projectDir,
+      port: "/dev/cu.usbmodem101",
+      environment: "esp32s3",
+      verbose: undefined,
+      background: undefined,
+      startMonitorAfter: undefined,
+      noBuild: undefined,
+      appOnly: undefined,
+      beforeReset: undefined,
+      bootloopRetryTimeoutMs: undefined,
+    });
+
+    // 2. fastDirect USB firmware with esptool options.
+    await client.callTool({
+      name: "pio_flash",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        port: "/dev/cu.usbmodem101",
+        fastDirect: true,
+        noBuild: true,
+        appOnly: true,
+        bootloopRetryTimeoutMs: 4000,
+      },
+    });
+    expect(hoistedMocks.uploadFirmwareCore).toHaveBeenLastCalledWith({
+      projectDir,
+      port: "/dev/cu.usbmodem101",
+      environment: "esp32s3",
+      verbose: undefined,
+      background: undefined,
+      startMonitorAfter: undefined,
+      noBuild: true,
+      appOnly: true,
+      beforeReset: "default-reset",
+      bootloopRetryTimeoutMs: 4000,
+    });
+
+    // 3. Filesystem target.
+    const fsRes = await client.callTool({
+      name: "pio_flash",
+      arguments: {
+        projectDir,
+        target: "filesystem",
+        environment: "esp32s3",
+        port: "/dev/cu.usbmodem101",
+      },
+    });
+    expect(fsRes.isError).toBeUndefined();
+    expect(hoistedMocks.uploadFilesystem).toHaveBeenCalledWith(
+      projectDir,
+      "/dev/cu.usbmodem101",
+      "esp32s3",
+      undefined,
+      undefined,
+      undefined,
+    );
+
+    // 4. OTA target (and missing host rejection).
+    const otaMissingHost = await client.callTool({
+      name: "pio_flash",
+      arguments: { projectDir, target: "ota" },
+    });
+    expect(otaMissingHost.isError).toBe(true);
+    expect(otaMissingHost.structuredContent).toMatchObject({
+      code: "OTA_HOST_REQUIRED",
+    });
+
+    const otaRes = await client.callTool({
+      name: "pio_flash",
+      arguments: {
+        projectDir,
+        target: "ota",
+        host: "esp32-node.local",
+        otaPort: 3232,
+        environment: "esp32s3",
+        auth: "secret-ota-pass",
+        noBuild: true,
+      },
+    });
+    expect(otaRes.isError).toBeUndefined();
+    expect(hoistedMocks.executeOtaUpload).toHaveBeenCalledWith(
+      {
+        projectDir,
+        host: "esp32-node.local",
+        port: 3232,
+        environment: "esp32s3",
+        auth: "secret-ota-pass",
+        filesystem: false,
+        build: false,
+      },
+      { actor: "agent" },
+    );
+
+    // 5. Flash + verify.
+    const verifyRes = await client.callTool({
+      name: "pio_flash",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        port: "/dev/cu.usbmodem101",
+        verify: {
+          expect: ["READY"],
+          failOn: ["Guru Meditation"],
+          timeoutSeconds: 30,
+          stabilityWindowSeconds: 5,
+        },
+      },
+    });
+    expect(verifyRes.isError).toBeUndefined();
+    expect(hoistedMocks.agentFlashMonitorVerify).toHaveBeenCalledWith({
+      projectDir,
+      environment: "esp32s3",
+      port: "/dev/cu.usbmodem101",
+      expectAll: ["READY"],
+      rejectPatterns: ["Guru Meditation"],
+      timeoutSeconds: 30,
+      stabilityWindowSeconds: 5,
+      autoBuild: true,
+    });
+  });
+
+  it("handles pio_decode_backtrace (crash text + offline coredump without POLICY_DENIED) and pio_size_report", async () => {
+    const sha = "a".repeat(64);
+    hoistedMocks.decodeBacktrace.mockResolvedValue({
+      ok: true,
+      environment: "esp32s3",
+      frames: [{ address: "0x400d1234", function: "app_main", resolved: true }],
+    });
+    hoistedMocks.executeCoredump.mockResolvedValue({
+      ok: true,
+      analyzed: true,
+      threads: [],
+    });
+    hoistedMocks.firmwareSizeReport.mockResolvedValue({
+      ok: true,
+      environment: "esp32s3",
+      memorySource: "platformio",
+      symbolCount: 42,
+      topSymbols: [],
+      topFiles: [],
+    });
+
+    // Missing both text and coredumpPath -> INVALID_DIAGNOSTIC_INPUT.
+    const missingInput = await client.callTool({
+      name: "pio_decode_backtrace",
+      arguments: { projectDir, environment: "esp32s3" },
+    });
+    expect(missingInput.isError).toBe(true);
+    expect(missingInput.structuredContent).toMatchObject({
+      code: "INVALID_DIAGNOSTIC_INPUT",
+    });
+
+    // Crash text decoding.
+    const textRes = await client.callTool({
+      name: "pio_decode_backtrace",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        text: "Backtrace: 0x400d1234:0x3ffb1230",
+        includeAllHex: true,
+        expectedElfSha256: sha,
+      },
+    });
+    expect(textRes.isError).toBeUndefined();
+    expect(hoistedMocks.decodeBacktrace).toHaveBeenCalledWith(
+      {
+        projectDir,
+        environment: "esp32s3",
+        text: "Backtrace: 0x400d1234:0x3ffb1230",
+        includeAllHex: true,
+        expectedElfSha256: sha,
+      },
+      { actor: "agent" },
+    );
+    expect(textRes.structuredContent).toMatchObject({
+      widget: "backtrace",
+      mode: "backtrace",
+    });
+
+    // Offline coredump with .pio/build/<env>/firmware.elf present and read_only policy file.
+    fs.writeFileSync(
+      path.join(projectDir, ".pio-mcp-policy.json"),
+      JSON.stringify({ profile: "read_only" }),
+      "utf8",
+    );
+    const defaultElfPath = path.join(
+      projectDir,
+      ".pio",
+      "build",
+      "esp32s3",
+      "firmware.elf",
+    );
+    fs.mkdirSync(path.dirname(defaultElfPath), { recursive: true });
+    fs.writeFileSync(defaultElfPath, "ELF", "utf8");
+    const dumpPath = path.join(projectDir, "crash.bin");
+    fs.writeFileSync(dumpPath, "DUMP", "utf8");
+
+    const coredumpRes = await client.callTool({
+      name: "pio_decode_backtrace",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        coredumpPath: dumpPath,
+        expectedElfSha256: sha,
+      },
+    });
+    expect(coredumpRes.isError).toBeUndefined();
+    expect(hoistedMocks.executeCoredump).toHaveBeenCalledWith(
+      {
+        projectDir,
+        dumpPath,
+        elfPath: defaultElfPath,
+        analyze: true,
+        expectedElfSha256: sha,
+      },
+      { actor: "agent" },
+    );
+    expect(coredumpRes.structuredContent).toMatchObject({
+      widget: "backtrace",
+      mode: "coredump",
+      elfPath: defaultElfPath,
+    });
+
+    // Confirm Option-2 bypass permits coredump stages cleanly with zero POLICY_DENIED.
+    const coredumpPlan = await planAction(
+      "coredump_inspect",
+      { projectDir, dumpPath, elfPath: defaultElfPath, analyze: true },
+      { actor: "agent", workspaceDir: projectDir },
+    );
+    expect(coredumpPlan.status).toBe("ready");
+
+    // Fallback to collectBuildMetadata when firmware.elf is absent at default path.
+    fs.rmSync(defaultElfPath);
+    const customElfPath = path.join(projectDir, "custom.elf");
+    hoistedMocks.collectBuildMetadata.mockResolvedValue({
+      environment: "esp32s3",
+      compilerPath: "/usr/bin/xtensa-esp32s3-elf-gcc",
+      elfPath: customElfPath,
+    });
+    await client.callTool({
+      name: "pio_decode_backtrace",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        coredumpPath: dumpPath,
+      },
+    });
+    expect(hoistedMocks.collectBuildMetadata).toHaveBeenCalledWith(
+      { projectDir, environment: "esp32s3" },
+      { actor: "agent" },
+    );
+    expect(hoistedMocks.executeCoredump).toHaveBeenLastCalledWith(
+      {
+        projectDir,
+        dumpPath,
+        elfPath: customElfPath,
+        analyze: true,
+      },
+      { actor: "agent" },
+    );
+
+    // Size report sets widget: "size".
+    const sizeRes = await client.callTool({
+      name: "pio_size_report",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        top: 10,
+        filter: "wifi",
+        expectedElfSha256: sha,
+      },
+    });
+    expect(sizeRes.isError).toBeUndefined();
+    expect(hoistedMocks.firmwareSizeReport).toHaveBeenCalledWith(
+      {
+        projectDir,
+        environment: "esp32s3",
+        top: 10,
+        filter: "wifi",
+        expectedElfSha256: sha,
+      },
+      { actor: "agent" },
+    );
+    expect(sizeRes.structuredContent).toMatchObject({
+      widget: "size",
+      symbolCount: 42,
+    });
+  });
+
+  it("rejects filesystem root '/' in dispatchAgyTool across project-scoped tools", async () => {
+    const fsRoot = path.parse(process.cwd()).root;
+    const res = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir: fsRoot },
+    });
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent).toMatchObject({
+      success: false,
+      code: "INVALID_PROJECT_DIR",
+    });
+    expect(hoistedMocks.agentBuildDiagnose).not.toHaveBeenCalled();
+  });
+});

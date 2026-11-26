@@ -48,9 +48,9 @@ work_orders:
   slug: wo2-mvp-model-tools
   title: 10 MVP model-facing tools & registration in src/agy/index.ts
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 311d9f4f02ae3a9f0864a1c1aa7fc4e803db1866
 - id: WO-01.3
   slug: wo3-mvp-app-tools
   title: 4 MVP app-only tools (visibility app) & registration

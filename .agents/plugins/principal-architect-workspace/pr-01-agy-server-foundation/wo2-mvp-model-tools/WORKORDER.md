@@ -4,7 +4,7 @@ wo_id: WO-01.2
 pr_id: PR-01
 title: 10 MVP model-facing tools & registration in src/agy/index.ts
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/workbench.ts
 - src/agy/tools/project.ts
@@ -38,7 +38,28 @@ verification_command: npx tsc --noEmit && npx eslint "src/agy/**/*.ts" "src/core
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 036d93f58cc895dd6608110d7dff1f17935025c4de26a4868fd7d46dabeaea96
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_6f91e452d75d
+  commit_sha: 311d9f4f02ae3a9f0864a1c1aa7fc4e803db1866
+  files_modified:
+  - src/agy/index.ts
+  - src/agy/tools/build.ts
+  - src/agy/tools/devices.ts
+  - src/agy/tools/diagnostics.ts
+  - src/agy/tools/flash.ts
+  - src/agy/tools/project.ts
+  - src/agy/tools/workbench.ts
+  - tests/agy/mvp-tools.test.ts
+  verification_summary: npx tsc --noEmit && npx eslint "src/agy/**/*.ts" "src/core/action-dispatcher.ts"
+    "src/core/policy/bypass.ts" "src/core/policy/load-policy.ts" "src/core/policy/revision-guard.ts"
+    && npx vitest run tests/agy/policy-bypass.test.ts tests/agy/server-core.test.ts
+    tests/agy/mvp-tools.te
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-01.2 — 10 MVP Model-Facing Tools & Server Registration
