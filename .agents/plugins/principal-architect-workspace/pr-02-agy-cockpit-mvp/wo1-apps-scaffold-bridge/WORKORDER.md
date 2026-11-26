@@ -5,7 +5,7 @@ pr_id: PR-02
 title: Isolated apps Vite single-file workspace, shared bridge, theme, safe-ansi and
   vitest exclude
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/package.json
 - apps/package-lock.json
@@ -42,7 +42,38 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 8c9064415cd6f94c12833a70a6c15f18eff8f1ce0e95f163536eaf047162843e
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_f8b2b529a21e
+  commit_sha: 44f80cbc511b4679ab4fc65e5b47654ef637ecc1
+  files_modified:
+  - apps/cockpit.html
+  - apps/diagnostics.html
+  - apps/package-lock.json
+  - apps/package.json
+  - apps/scripts/build-apps.mjs
+  - apps/src/__tests__/bridge.test.ts
+  - apps/src/__tests__/safe-ansi.test.tsx
+  - apps/src/cockpit/main.tsx
+  - apps/src/diagnostics/main.tsx
+  - apps/src/shared/bridge.ts
+  - apps/src/shared/safe-ansi.tsx
+  - apps/src/shared/styles.css
+  - apps/src/shared/theme.ts
+  - apps/tsconfig.json
+  - apps/vite.config.ts
+  - package.json
+  - tests/agy/server-core.test.ts
+  - tests/agy/server-protocol.test.ts
+  - vitest.config.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  718ms (transform 72ms, setup 0ms, import 266ms,
+    tests 240ms, environment 512ms)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-02.1 — Isolated `apps/` Single-File Workspace, Shared Runtime & Vitest Isolation

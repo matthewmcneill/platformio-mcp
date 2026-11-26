@@ -7,6 +7,7 @@ export default defineConfig({
       "**/node_modules/**",
       "**/dist/**",
       "**/build/**",
+      "apps/**",
       "web/**",
       "tests/*.test.mjs",
       // vitest treats CLI path args as substring filters, so `vitest run tests`

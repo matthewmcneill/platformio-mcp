@@ -308,7 +308,7 @@ describe("src/agy/resources.ts", () => {
       diagnostics: "ui://pio-agy/diagnostics/v1.html",
     });
 
-    const placeholder = loadAppHtml("cockpit");
+    const placeholder = loadAppHtml("serial");
     expect(placeholder.fromBundle).toBe(false);
     expect(placeholder.html).toMatch(/^<!doctype html>/i);
     expect(placeholder.html).not.toMatch(/https?:\/\//i);
@@ -316,22 +316,28 @@ describe("src/agy/resources.ts", () => {
 
     const overrideDir = path.join(tempRoot, "apps-dist");
     fs.mkdirSync(overrideDir, { recursive: true });
+    vi.stubEnv("PIO_AGY_APP_HTML_DIR", overrideDir);
+
+    // Empty bundle file falls back cleanly to placeholder HTML.
+    fs.writeFileSync(path.join(overrideDir, "serial.html"), "   ", "utf8");
+    const emptySerial = loadAppHtml("serial");
+    expect(emptySerial.fromBundle).toBe(false);
+    expect(emptySerial.html).toContain("PIO Serial Monitor Workbench");
+
     fs.writeFileSync(
       path.join(overrideDir, "serial.html"),
       "<!doctype html><html><body>Live Serial Bundle</body></html>",
       "utf8",
     );
-    fs.writeFileSync(path.join(overrideDir, "diagnostics.html"), "   ", "utf8");
-    vi.stubEnv("PIO_AGY_APP_HTML_DIR", overrideDir);
-
     const liveSerial = loadAppHtml("serial");
     expect(liveSerial.fromBundle).toBe(true);
     expect(liveSerial.html).toContain("Live Serial Bundle");
 
-    // Empty bundle file falls back cleanly to placeholder HTML.
-    const emptyDiag = loadAppHtml("diagnostics");
-    expect(emptyDiag.fromBundle).toBe(false);
-    expect(emptyDiag.html).toContain("PIO Firmware Diagnostics");
+    // Prebuilt cockpit bundle resolves when present on disk.
+    const cockpitDist = path.resolve("apps", "dist", "cockpit.html");
+    const cockpitResult = loadAppHtml("cockpit");
+    expect(cockpitResult.fromBundle).toBe(fs.existsSync(cockpitDist));
+    expect(cockpitResult.html).toMatch(/^<!doctype html>/i);
   });
 
   it("registers all 3 UI resources on McpServer with MCP App MIME type and strict CSP metadata", async () => {

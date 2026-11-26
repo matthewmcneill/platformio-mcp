@@ -40,9 +40,9 @@ work_orders:
   title: Isolated apps Vite single-file workspace, shared bridge, theme, safe-ansi
     and vitest exclude
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 44f80cbc511b4679ab4fc65e5b47654ef637ecc1
 - id: WO-02.2
   slug: wo2-cockpit-app
   title: PIO Workbench Cockpit MVP with responsive layout, live log tail, device rack

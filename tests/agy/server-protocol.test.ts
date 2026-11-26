@@ -264,8 +264,11 @@ describe("plugins/pio-antigravity manifest & package scripts", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"),
     ) as { scripts: Record<string, string> };
-    expect(pkg.scripts["agy:build"]).toBe("tsc");
-    expect(pkg.scripts["agy:test"]).toBe("vitest run tests/agy");
+    expect(pkg.scripts["agy:build:apps"]).toBe("npm --prefix apps run build");
+    expect(pkg.scripts["agy:build"]).toBe("tsc && npm run agy:build:apps");
+    expect(pkg.scripts["agy:test"]).toBe(
+      "PIO_AGY_REQUIRE_BUNDLES=1 vitest run tests/agy && npm --prefix apps test",
+    );
     expect(pkg.scripts["agy:install:dev"]).toBe(
       "node plugins/pio-antigravity/scripts/install-dev-symlink.mjs",
     );
