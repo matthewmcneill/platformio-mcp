@@ -47,7 +47,7 @@ prs:
   required_skills:
   - mcp-app-development
   - house-style-docs
-  status: PLANNED
+  status: GRADUATED
   github_pr: null
 - id: PR-03
   slug: pr-03-agy-full-tools-serial

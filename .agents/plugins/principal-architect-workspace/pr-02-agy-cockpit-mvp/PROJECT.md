@@ -31,7 +31,7 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 604dd4ac4b30eb89f215020988b3365cfeb9542f83bdf78e961f6975e839eb94
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-26T15:52:58.802674Z'
 github_pr: null
 work_orders:
@@ -160,3 +160,18 @@ Deliver `PR-02` (`feat/pr-02-agy-cockpit-mvp`), introducing the isolated single-
 Sequential single-writer stacked Work Order branches (`pr-02-agy-cockpit-mvp/wo1-apps-scaffold-bridge` -> `wo2-cockpit-app` -> `wo3-diagnostics-mvp` -> `wo4-resource-bundle-gate`), committing PA specs and Stop-hook memory files cleanly prior to each Worker dispatch (`B3`), fast-forwarding `feat/pr-02-agy-cockpit-mvp` upon completion, and executing `charter.verification_floor` + Cold-Firewall Audit (`Step 6A`) before `pa pr graduate PR-02` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-02` / `pr-02-agy-cockpit-mvp` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-26
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`d33700c15159`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-02.1 | COMPLETED | 1 | `44f80cbc511b` |
+| WO-02.2 | COMPLETED | 1 | `6836620b41c9` |
+| WO-02.3 | COMPLETED | 1 | `2e14a76bbfaa` |
+| WO-02.4 | COMPLETED | 1 | `e1d1c6f1d8ed` |
+<!-- pa:graduation-summary end -->
