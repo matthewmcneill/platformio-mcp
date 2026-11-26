@@ -31,10 +31,40 @@ charter:
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
   charter_hash: 604dd4ac4b30eb89f215020988b3365cfeb9542f83bdf78e961f6975e839eb94
-status: PLANNED
-approved_at: null
+status: APPROVED
+approved_at: '2026-11-26T15:52:58.802674Z'
 github_pr: null
-work_orders: []
+work_orders:
+- id: WO-02.1
+  slug: wo1-apps-scaffold-bridge
+  title: Isolated apps Vite single-file workspace, shared bridge, theme, safe-ansi
+    and vitest exclude
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-02.2
+  slug: wo2-cockpit-app
+  title: PIO Workbench Cockpit MVP with responsive layout, live log tail, device rack
+    and prefs
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-02.3
+  slug: wo3-diagnostics-mvp
+  title: Unified Inline Diagnostics MVP (backtrace and size) plus pio_app_query_size_symbols
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-02.4
+  slug: wo4-resource-bundle-gate
+  title: UI resource bundle budget constants and strictly Node-only CI bundle gate
+  complexity: mechanical
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-02 — Apps Single-File Build, Shared Bridge, Cockpit MVP & Unified Diagnostics (backtrace + size)
@@ -113,5 +143,20 @@ Deliver **`PR-02` (`pr-02-agy-cockpit-mvp`)** on stacked branch `feat/pr-02-agy-
   - `npx vitest run tests --exclude tests/mcp.test.ts --exclude tests/mcp-agent-smoke.test.ts --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts --exclude tests/codex-plugin-skills.test.ts`
 
 ## 3. Implementation Plan & Work Order Breakdown
+
+### Goal Description
+Deliver `PR-02` (`feat/pr-02-agy-cockpit-mvp`), introducing the isolated single-file React 18 + Vite MCP Apps workspace (`apps/`), the concurrency-bounded shared Antigravity bridge (`RpcQueue`, visibility-aware single-flight delta polling, `toggle-aux-pane` with `fileView` fallback, capability-gated chat/context actions, host theme sync, XSS-safe ANSI rendering), the **PIO Workbench Cockpit MVP** (`cockpit.html` `< 1.2 MB` raw / `< 220 KB` gzip), the **Unified Inline Diagnostics MVP** (`diagnostics.html` `< 950 KB` raw / `< 200 KB` gzip for `backtrace` + `size`), the `pio_app_query_size_symbols` app-only tool (bringing total raw `tools/list` to `15`: `10` model + `5` app-only), and the strictly Node-only CI bundle gate.
+
+### Proposed Changes & Work Order Breakdown
+
+| WO ID | Slug | Complexity | Scope Summary | Required Skills |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-02.1` | `wo1-apps-scaffold-bridge` | `architect` | `[NEW]` `apps/` workspace (`package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `scripts/build-apps.mjs`, HTML/entry stubs), `apps/src/shared/{bridge.ts,theme.ts,safe-ansi.tsx,styles.css}`, `apps/src/__tests__/{bridge.test.ts,safe-ansi.test.tsx}`; `[MODIFY]` `package.json` (`agy:*` scripts), `vitest.config.ts` (`apps/**` exclude), `tests/agy/server-protocol.test.ts` (script checks), `tests/agy/server-core.test.ts` (placeholder check when bundles built) | `mcp-app-development`, `house-style-docs` |
+| `WO-02.2` | `wo2-cockpit-app` | `architect` | `[NEW]`/`[MODIFY]` `apps/src/cockpit/**` (`CockpitApp.tsx`, `main.tsx`, `types.ts`), `apps/src/shared/styles.css`, `apps/src/__tests__/cockpit.test.tsx`: responsive `aux_pane` (`< 720px`) & `global` (`>= 720px`) Cockpit MVP, single-flight `pio_app_snapshot` hydration, `pio_workbench` `ontoolresult` updates, delta sync + 30-line live ANSI tail, `openWorkspaceFile` with `pio_app_read_log_tail` drawer fallback, hardware/lock rack, `pio_app_save_prefs` persistence (zero Policy/Audit tabs) | `mcp-app-development`, `house-style-docs` |
+| `WO-02.3` | `wo3-diagnostics-mvp` | `standard` | `[MODIFY]` `src/agy/tools/app-only.ts`, `src/agy/index.ts` (`pio_app_query_size_symbols` with `{ recordCommand: false, emitActivity: false }`); `[NEW]`/`[MODIFY]` `apps/src/diagnostics/**` (`DiagnosticsApp.tsx`, `BacktraceView.tsx`, `SizeView.tsx`, `main.tsx`, `types.ts`), `apps/src/shared/styles.css`, `apps/src/__tests__/diagnostics.test.tsx`, `tests/agy/{app-only-mvp.test.ts,mvp-tools.test.ts,server-protocol.test.ts,size-symbols.test.ts}` (15 tools) | `mcp-app-development`, `house-style-docs` |
+| `WO-02.4` | `wo4-resource-bundle-gate` | `mechanical` | `[MODIFY]` `src/agy/resources.ts` (`APP_BUNDLE_MAX_BYTES` / `APP_BUNDLE_MAX_GZIP_BYTES`), `[NEW]` `tests/agy/ui-bundles.test.ts` (strictly Node-only CI bundle gate verifying MIME, single-file HTML5, CSP/script hygiene, raw/gzip ceilings, skipped cleanly when `PIO_AGY_REQUIRE_BUNDLES` unset & `apps/dist` absent), `[MODIFY]` `tests/agy/server-core.test.ts` | `mcp-app-development`, `house-style-docs` |
+
+### Execution Order & Verification Plan
+Sequential single-writer stacked Work Order branches (`pr-02-agy-cockpit-mvp/wo1-apps-scaffold-bridge` -> `wo2-cockpit-app` -> `wo3-diagnostics-mvp` -> `wo4-resource-bundle-gate`), committing PA specs and Stop-hook memory files cleanly prior to each Worker dispatch (`B3`), fast-forwarding `feat/pr-02-agy-cockpit-mvp` upon completion, and executing `charter.verification_floor` + Cold-Firewall Audit (`Step 6A`) before `pa pr graduate PR-02` (`Step 6B`).
 
 ## 4. Outcome & Session Log
