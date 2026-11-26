@@ -170,3 +170,14 @@ Sequential single-writer stacked Work Order branches (`pr-01-agy-server-foundati
 | WO-01.3 | COMPLETED | 1 | `5bd6792f076f` |
 | WO-01.4 | COMPLETED | 1 | `28ab92a4dbaa` |
 <!-- pa:graduation-summary end -->
+
+### Session Log
+| Timestamp (UTC) | Event | Outcome / Ref |
+|---|---|---|
+| 2026-11-26T14:19Z | Plan Approved (`WO-01.1`..`WO-01.4`) | `16d484b1` |
+| 2026-11-26T14:38Z | `WO-01.1` Verified (`rcpt_1620dde5d9a4`) | `311d9f4f` |
+| 2026-11-26T14:49Z | `WO-01.2` Verified (`rcpt_6f91e452d75d`) | `6383ddd3` |
+| 2026-11-26T15:04Z | `WO-01.3` Verified (`rcpt_d11186ec689b`, resolved `esc_c4f0e579cc95`) | `e91e53d3` |
+| 2026-11-26T15:22Z | `WO-01.4` Verified (`rcpt_b36c9dc9845e`) | `6b74363f` |
+| 2026-11-26T15:35Z | Cold-Firewall Audit Round 1 — `APPROVED` | `a0c382c3` |
+| 2026-11-26T15:36Z | `PR-01` Graduated (`GRADUATED`) | `d1c04716` |
