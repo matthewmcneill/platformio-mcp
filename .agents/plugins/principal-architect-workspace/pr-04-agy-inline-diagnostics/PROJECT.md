@@ -183,3 +183,25 @@ Deliver `PR-04` (`feat/pr-04-agy-inline-diagnostics`) stacked cleanly on `feat/p
 | WO-04.4 | COMPLETED | 1 | `eaa00898ed3b` |
 | WO-04.5 | COMPLETED | 1 | `ab9d17ea7b77` |
 <!-- pa:graduation-summary end -->
+
+### Session Log (`memory_mode: external`)
+
+| Work Order | Outcome | Verified Commit | Receipt | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-04.1` | COMPLETED | `5021a9e6` | `rcpt_9251eabc7a68` | `PartitionView.tsx`, `PinAuditView.tsx`, scoped `diagnostics.css`, `DiagnosticsApp.tsx` routing (`partition`, `pin-audit`), React tests |
+| `WO-04.2` | COMPLETED | `83d304a2` | `rcpt_97805297fdd5` | `TelemetryView.tsx` (`power` PPK2 passive `ampere`/serial/lines + client-side sliders; `memory` heap sparklines, fragmentation & stack bars) |
+| `WO-04.3` | COMPLETED | `71a59307` | `rcpt_0d111e633742` | `PipelineView.tsx` (4-stage Build/Flash/HIL/Test stepper) & `DevicesView.tsx` (VID/PID, spoolers/locks, macOS `/dev/cu.*` drift & `portDiagnosis`) |
+| `WO-04.4` | COMPLETED | `a087906d` | `rcpt_63e45a080c2a` | Initial `WO-04.4` pass recorded no `src/`/`tests/` edits on disk; superseded by `WO-04.5` |
+| `WO-04.5` | COMPLETED | `170ecece` | `rcpt_92002d03f321` | `registerAppTool` + `UI_URIS.diagnostics` & `widget` (`"pipeline"`/`"devices"`) on `pio_build`, `pio_test`, `pio_flash`, `pio_devices`; 10-tool Node protocol + bundle gates |
+| Audit R1 | APPROVED | `73ddc249` -> `b9f462ae` | — | Cold-Firewall Audit Round 1 (`0` blocking, `1` non-blocking: `pio_test` explicit `operation: "test"` / `runTestsWithReport` hint deferred to `PR-05`) |
+| Graduation | GRADUATED | `1bb9d0ed` | — | `pa pr graduate PR-04` (`tests/agy`: 9 files / 56 passed; `apps`: 5 files / 51 passed; legacy `vitest`: 258 files / 2126 passed, 3 skipped; PR-04 `src/core`..`web` diff: `0` files) |
+
+### Landed Artifacts & PR-05 Handoff Interfaces
+- **Bundles (`apps/dist/`)**:
+  - `cockpit.html`: `672,866 B` (`657.1 KiB`) raw / `169.9 KiB` Vite gzip (`172,215 B` / `168.2 KiB` gzip-9; ceiling `< 1.2 MB` / `< 220 KiB`)
+  - `diagnostics.html`: `751,658 B` (`734.0 KiB`) raw / `185.7 KiB` Vite gzip (`188,199 B` / `183.8 KiB` gzip-9; ceiling `< 950,000 B` / `< 200 KiB`)
+  - `serial.html`: `664,066 B` (`648.5 KiB`) raw / `169.3 KiB` Vite gzip (`171,642 B` / `167.6 KiB` gzip-9; ceiling `< 950,000 B` / `< 190 KiB`)
+- **Unified `diagnostics.html` 7-View Routing Surface (10 Model Tools -> `UI_URIS.diagnostics`)**:
+  - `"backtrace"` (`pio_decode_backtrace`), `"size"` (`pio_size_report`), `"partition"` (`pio_partition_table`, `pio_partition_compare`), `"pin-audit"` (`pio_pin_audit`), `"telemetry"` (`pio_telemetry_profile`), `"pipeline"` (`pio_build`, `pio_test`, `pio_flash`), `"devices"` (`pio_devices`).
+- **PR-05 Carryover (`NON-BLOCKING-1` from `AUDIT-round-1.md`)**:
+  - `pio_test` (`src/agy/tools/build.ts`) currently spreads `runTests()` output without `operation: "test"` or `testReport`, so `inferPipelineOperation()` (`apps/src/diagnostics/types.ts`) falls back to `"build"` when `testReport`/`testReportError`/`diagnostic` are absent; emit `operation: "test"` (or wire `runTestsWithReport()`) and add explicit `operation` recognition in `PR-05`.
