@@ -1,0 +1,191 @@
+---
+schema_version: 1
+programme_id: prog-pio-antigravity
+title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
+base_branch: feat/fast-direct-upload-bootloop-catch
+status: ACTIVE
+prs:
+- id: PR-01
+  slug: pr-01-agy-server-foundation
+  title: Core Antigravity MCP Server, Option-2 Policy Bypass, Symlink Launcher & MVP
+    Tools
+  branch: feat/pr-01-agy-server-foundation
+  base_branch: feat/fast-direct-upload-bootloop-catch
+  depends_on: []
+  allowed_modules:
+  - src/core/policy/bypass.ts
+  - src/core/policy/load-policy.ts
+  - src/core/policy/revision-guard.ts
+  - src/core/action-dispatcher.ts
+  - src/agy/**
+  - plugins/pio-antigravity/**
+  - tests/agy/**
+  - package.json
+  - docs/pio-antigravity-design-spec.md
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  - plugin
+  status: PLANNED
+  github_pr: null
+- id: PR-02
+  slug: pr-02-agy-cockpit-mvp
+  title: Apps Single-File Build, Shared Bridge, Cockpit MVP & Unified Diagnostics
+    (backtrace + size)
+  branch: feat/pr-02-agy-cockpit-mvp
+  base_branch: feat/pr-01-agy-server-foundation
+  depends_on:
+  - PR-01
+  allowed_modules:
+  - apps/**
+  - src/agy/resources.ts
+  - src/agy/tools/app-only.ts
+  - src/agy/index.ts
+  - tests/agy/**
+  - package.json
+  required_skills:
+  - mcp-app-development
+  - house-style-docs
+  status: PLANNED
+  github_pr: null
+- id: PR-03
+  slug: pr-03-agy-full-tools-serial
+  title: Complete 22 Model + 6 App-Only Tools, Unified Serial Service & Serial Workbench
+    App
+  branch: feat/pr-03-agy-full-tools-serial
+  base_branch: feat/pr-02-agy-cockpit-mvp
+  depends_on:
+  - PR-02
+  allowed_modules:
+  - src/agy/**
+  - apps/src/cockpit/**
+  - apps/src/serial/**
+  - apps/src/__tests__/**
+  - apps/scripts/**
+  - apps/vite.config.ts
+  - tests/agy/**
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  - embedded-systems
+  status: PLANNED
+  github_pr: null
+- id: PR-04
+  slug: pr-04-agy-inline-diagnostics
+  title: Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline,
+    devices)
+  branch: feat/pr-04-agy-inline-diagnostics
+  base_branch: feat/pr-03-agy-full-tools-serial
+  depends_on:
+  - PR-03
+  allowed_modules:
+  - apps/src/diagnostics/**
+  - apps/src/__tests__/**
+  - src/agy/tools/diagnostics.ts
+  - src/agy/tools/build.ts
+  - src/agy/tools/flash.ts
+  - src/agy/tools/devices.ts
+  - tests/agy/**
+  required_skills:
+  - mcp-app-development
+  - embedded-systems
+  - house-style-docs
+  status: PLANNED
+  github_pr: null
+- id: PR-05
+  slug: pr-05-agy-hardening-cutover
+  title: Concurrency & CSP Hardening, Full Regression Gate & Parallel Plugin Cutover
+  branch: feat/pr-05-agy-hardening-cutover
+  base_branch: feat/pr-04-agy-inline-diagnostics
+  depends_on:
+  - PR-04
+  allowed_modules:
+  - src/agy/**
+  - apps/**
+  - plugins/pio-antigravity/**
+  - tests/agy/**
+  - docs/pio-antigravity-design-spec.md
+  required_skills:
+  - plugin
+  - mcp-app-development
+  - house-style-docs
+  status: PLANNED
+  github_pr: null
+---
+
+# PIO Antigravity: Native MCP Apps Workbench & Curated Server
+
+## 1. Architectural Vision & System Invariants
+
+Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with **Option 2 (Surgical 3-Choke-Point Policy Bypass)**: an Antigravity-native PlatformIO MCP server (`src/agy/`), single-file SEP-1865 MCP Apps UI suite (`apps/`), and parallel Antigravity plugin (`plugins/pio-antigravity/`, MCP server `pio-antigravity_pio`) layered cleanly over the upstream `src/core/`, `src/tools/`, `src/utils/`, and `src/boards/` primitives.
+
+### System Invariants Across All PRs (`PR-01`–`PR-05`)
+
+1. **Minimal-Core-Mutation (Option 2 Surgical Bypass)**:
+   - `git diff --name-only feat/fast-direct-upload-bootloop-catch..HEAD -- src/core src/tools src/utils src/boards src/api src/index.ts web` MUST contain **ONLY** these 4 files:
+     - `src/core/policy/bypass.ts` (new, ~30 LOC)
+     - `src/core/policy/load-policy.ts` (1-line early return when `isPolicyBypassEnabled()` is `true`)
+     - `src/core/policy/revision-guard.ts` (1-line early return when `isPolicyBypassEnabled()` is `true`)
+     - `src/core/action-dispatcher.ts` (2-line early returns in `authorizeAction` and `planAction` when `isPolicyBypassEnabled()` is `true`)
+   - Default bypass flag is `false` so all existing CLI, legacy MCP server, and policy unit tests run 100% unchanged. `src/agy/index.ts` calls `enablePolicyBypassMode()` once immediately on startup (in-memory `standalone` state with `redact_secrets_from_logs: true`, `require_device_lock_for_upload: true`, zero policy YAML/JSON disk I/O).
+   - Zero mutations anywhere in `src/tools/`, `src/utils/`, `src/boards/`, `src/api/`, `src/index.ts`, or `web/`. `src/agy/` MUST NEVER import `src/core/dashboard.ts`, `src/api/server.ts`, `src/index.ts`, or `src/adapters/*`.
+2. **Safety Primitives Retained Without Policy Ceremony**:
+   - Cross-process UART / device custody (`hardwareLockManager`, `DeviceLeaseStore` sharing `~/.platformio-mcp` `SERVER_DATA_DIR`), log/prompt secret redaction (`redactSecretsInText`), path/argv validation (`validateProjectPath`, `validateEnvironmentName`), and honest MCP tool safety annotations (`readOnlyHint` vs. `destructiveHint`) remain strictly enforced.
+   - All multi-tenant lab policy infrastructure (`default-policy.yaml`, `ACTION_POLICY_MAP`, `.pio-mcp-policy.json` intersection, `pio_app_safety_overview`, `pio_app_clear_automation`, Cockpit Safety/Approvals/Audit tabs) is dropped.
+3. **Python `fnmatch`-Safe Paths & Naming (`B2`)**:
+   - **Zero `{a,b}` brace globs** in `PROGRAM.md`, `PROJECT.md` `allowed_modules`, or `WORKORDER.md` `allowed_files`.
+   - Every Work Order directory name matches `^wo\d+[a-z]?-[a-z0-9-]+$` (e.g., `wo1-policy-bypass-server-core`, never dots).
+4. **Raw `tools/list` Visibility Contract (`B6`)**:
+   - Complete surface = **28 tools**: **22 model-facing tools** + **6 app-only tools (`_meta.ui.visibility: ["app"]`)**.
+   - Model tools omit `visibility` (or keep default `[model, app]`) so both the LLM and `app.callServerTool()` can invoke them. App-only tools (`pio_app_*`) declare `_meta.ui.visibility: ["app"]` in `tools/list`; Antigravity filters them from the LLM while permitting UI RPC calls. Never strip app-only tools server-side.
+5. **3 Consolidated Single-File MCP Apps & Realistic Ceilings (`B1`, `R1`)**:
+   - `ui://pio-agy/cockpit/v1.html` (`aux_pane` + `global`, raw HTML `< 1.2 MB`)
+   - `ui://pio-agy/serial/v1.html` (`aux_pane`, raw HTML `< 950 KB`)
+   - `ui://pio-agy/diagnostics/v1.html` (`inline` multi-view router switching on `structuredContent.widget`: `backtrace`, `size`, `partition`, `pin-audit`, `telemetry`, `pipeline`, `devices`; raw HTML `< 950 KB`)
+   - Every resource serves MIME `text/html;profile=mcp-app` (`RESOURCE_MIME_TYPE` from `@modelcontextprotocol/ext-apps/server`) with strict `_meta.ui.csp` (`default-src 'none'`, zero remote origins, zero `dangerouslySetInnerHTML`). Every tool `structuredContent` payload MUST remain `< 512 KB`.
+6. **Symlink-Safe Plugin Launch & Dual Data Roots (`B4`)**:
+   - `plugins/pio-antigravity/mcp_config.json` invokes `node` with `["${PLUGIN_ROOT}/scripts/launch-pio-agy.mjs", "--plugin-data=${PLUGIN_DATA}"]` (zero `..` in `argv[1]`).
+   - `launch-pio-agy.mjs` augments macOS `PATH` (`~/.platformio/penv/bin`, `/opt/homebrew/bin`, `/usr/local/bin`), resolves symlinks via `fs.realpathSync`, preserves `SERVER_DATA_DIR` at `~/.platformio-mcp` for shared UART locks, and passes `--plugin-data` only for UI preferences (`ui-prefs.json`).
+7. **Unified Serial Session Service (`B9`)**:
+   - A single process-wide `PolicySerialSessionService` singleton + owner in `src/agy/state/serial-service.ts` backs `pio_serial_monitor`, `pio_serial_write`, and Cockpit Hardware Rack controls, teeing redacted serial output to `<projectDir>/.pio-mcp-workspace/logs/serial/<sessionId>.log` for `fileView` (`com.google.antigravity/toggle-aux-pane`) inspection.
+8. **CI-Safe Test Split & Pre-Existing Base Exclusions (`B5`)**:
+   - `tests/agy/*.test.ts` stays **strictly Node-only** (no React/DOM/`@modelcontextprotocol/ext-apps/react`; `apps/dist/*.html` assertions gated on `fs.existsSync` unless `PIO_AGY_REQUIRE_BUNDLES=1`). UI React/jsdom tests live in `apps/src/__tests__/*.test.ts*`.
+   - `verification_floor` commands scope ESLint away from pre-existing WIP `src/utils/build-cache.ts` unused-var errors and exclude pre-existing `tests/codex-plugin-skills.test.ts` failures on base commit `657350be`.
+
+---
+
+## 2. Cross-PR Contracts & Interfaces
+
+### Stacked Branch & Interface Progression
+1. **`PR-01` (`feat/pr-01-agy-server-foundation`)**:
+   - **Exports (`src/core/policy/bypass.ts`)**: `enablePolicyBypassMode()`, `disablePolicyBypassMode()`, `isPolicyBypassEnabled()`, `buildBypassPolicyState(workspaceDir?)`.
+   - **Exports (`src/agy/`)**:
+     - `src/agy/dispatch.ts`: `dispatchAgyTool(toolName, projectDir, handler, opts?)` (wraps `mcpContext.run`, `registerCommand`/`updateCommandStatus`, `redactSecretsInText`, `< 512 KB` envelope, `PlatformIOError` normalization).
+     - `src/agy/result.ts`: `buildAgyToolResult({ widget, text, structuredContent, meta?, isError? })` enforcing `< 512 KB` byte ceiling.
+     - `src/agy/resources.ts`: `UI_URIS` (`cockpit`, `serial`, `diagnostics`), `loadAppHtml(bundleName)` with `PIO_AGY_APP_HTML_DIR` override and valid placeholder fallback prior to `PR-02`.
+     - `src/agy/state/event-tracker.ts` (delta revision tracking + lazy 15s hardware scan) and `src/agy/state/prefs-store.ts` (`--plugin-data/ui-prefs.json`).
+     - `src/agy/index.ts`: `createAgyServer(options?)` + stdio entrypoint.
+   - **Tools landed in `PR-01` (14 tools)**:
+     - Model (10): `pio_workbench`, `pio_project_context`, `pio_devices`, `pio_build`, `pio_flash`, `pio_clean`, `pio_task_status`, `pio_task_control`, `pio_decode_backtrace`, `pio_size_report`.
+     - App-only (4): `pio_app_snapshot`, `pio_app_poll_delta`, `pio_app_read_log_tail`, `pio_app_save_prefs`.
+2. **`PR-02` (`feat/pr-02-agy-cockpit-mvp`, stacked on `PR-01`)**:
+   - **Adds `apps/` single-file workspace**: `apps/package.json` + `apps/package-lock.json`, `apps/src/shared/{bridge.ts, theme.ts, safe-ansi.tsx, styles.css}` (`RpcQueue` `MAX_IN_FLIGHT = 4`, capability gating, `fileView` with automatic `pio_app_read_log_tail` fallback in `global` sidebar view).
+   - **Bundles landed**: `cockpit.html` (`< 1.2 MB`), `diagnostics.html` (`< 950 KB`, views: `backtrace`, `size`).
+   - **App-only tool added (+1 → 5)**: `pio_app_query_size_symbols` (`section`, `query`, `offset`, `limit`).
+3. **`PR-03` (`feat/pr-03-agy-full-tools-serial`, stacked on `PR-02`)**:
+   - **Adds `src/agy/state/serial-service.ts`**: unified `PolicySerialSessionService` singleton + log teeing.
+   - **Model tools added (+12 → 22)**: `pio_boards`, `pio_libraries`, `pio_project_init`, `pio_check`, `pio_test`, `pio_manage_packages`, `pio_serial_monitor`, `pio_serial_write`, `pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`, `pio_telemetry_profile` (plus `PIO_AGY_ENABLE_ADVANCED_TOOLS=true` gate for `pio_debug`, `pio_run_target`).
+   - **App-only tool added (+1 → 6, complete)**: `pio_app_manage_workspaces`.
+   - **Bundles landed/upgraded**: `serial.html` (`< 950 KB`) + full `cockpit.html` controls (no Policy/Audit tabs).
+4. **`PR-04` (`feat/pr-04-agy-inline-diagnostics`, stacked on `PR-03`)**:
+   - **Adds remaining 5 views inside `diagnostics.html`**: `partition`, `pin-audit`, `telemetry`, `pipeline`, `devices`, and attaches `_meta.ui.resourceUri` to all corresponding model tools while keeping `diagnostics.html < 950 KB`.
+5. **`PR-05` (`feat/pr-05-agy-hardening-cutover`, stacked on `PR-04`)**:
+   - Hardening tests (`RpcQueue` stress, capability gating, CSP static checks, bundle size ceiling CI tests, Minimal-Core-Mutation assertion `tests/agy/minimal-core-mutation.test.ts`), symlink install dry-run validation, and updated docs/design-spec cutover.
+
+---
+
+## 3. Programme Session Log
+
+| Timestamp (UTC) | Event | PR / Branch | Notes |
+|---|---|---|---|
+| 2026-11-26T13:52Z | Programme Initialized (`prog-pio-antigravity`) | Base: `feat/fast-direct-upload-bootloop-catch` (`9a9f22d0`) | Enrolled `local_git` / `external` (`repo-memory`) / `autonomous`. Approved Option 2 (4-file surgical policy bypass) + 28-tool / 3-bundle architecture. Ready to lock `PR-01` Charter. |
