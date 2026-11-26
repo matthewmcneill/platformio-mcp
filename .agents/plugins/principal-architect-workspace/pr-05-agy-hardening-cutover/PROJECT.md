@@ -65,7 +65,7 @@ work_orders:
   complexity: mechanical
   status: COMPLETED
   attempts: 1
-  commit_sha: 05b6be5a74e9a7a6b2147758ba96d2f8ad662d92
+  commit_sha: eba44fe7d321cc03eb768404eb88121e7523c31f
 ---
 
 # PR-05 — Concurrency & CSP Hardening, Full Regression Gate & Parallel Plugin Cutover
