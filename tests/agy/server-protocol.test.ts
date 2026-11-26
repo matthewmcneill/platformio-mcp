@@ -42,11 +42,17 @@ const EXPECTED_MODEL_TOOLS = [
   "pio_flash",
   "pio_libraries",
   "pio_manage_packages",
+  "pio_partition_compare",
+  "pio_partition_table",
+  "pio_pin_audit",
   "pio_project_context",
   "pio_project_init",
+  "pio_serial_monitor",
+  "pio_serial_write",
   "pio_size_report",
   "pio_task_control",
   "pio_task_status",
+  "pio_telemetry_profile",
   "pio_test",
   "pio_workbench",
 ];
@@ -103,7 +109,7 @@ async function assertServerProtocolSurface(
   serverDataDir: string,
 ): Promise<void> {
   const toolsResult = await client.listTools();
-  expect(toolsResult.tools).toHaveLength(21);
+  expect(toolsResult.tools).toHaveLength(27);
 
   const toolNames = toolsResult.tools.map((tool) => tool.name).sort();
   expect(toolNames).toEqual(
@@ -143,6 +149,26 @@ async function assertServerProtocolSurface(
   expect(workbenchResult.isError).not.toBe(true);
   expect(workbenchResult.structuredContent).toMatchObject({
     widget: "cockpit",
+  });
+
+  const serialMonitorTool = toolsResult.tools.find(
+    (item) => item.name === "pio_serial_monitor",
+  );
+  expect(serialMonitorTool?._meta?.ui).toEqual({
+    resourceUri: "ui://pio-agy/serial/v1.html",
+  });
+  expect(serialMonitorTool?._meta?.["com.google.antigravity/ui"]).toEqual({
+    entrypoints: [{ type: "aux_pane", title: "PIO Serial" }],
+  });
+
+  const serialMonitorResult = await client.callTool({
+    name: "pio_serial_monitor",
+    arguments: {},
+  });
+  expect(serialMonitorResult.isError).not.toBe(true);
+  expect(serialMonitorResult.structuredContent).toMatchObject({
+    widget: "serial",
+    action: "status",
   });
 
   const savePrefsResult = await client.callTool({
@@ -367,7 +393,7 @@ describe("launch-pio-agy.mjs & install-dev-symlink.mjs", () => {
 });
 
 describe("Stdio MCP protocol integration", () => {
-  it("serves 21 tools, pio_workbench({}), and all 3 ui:// resources from build/agy/index.js directly", async () => {
+  it("serves 27 tools, pio_workbench({}), pio_serial_monitor({}), and all 3 ui:// resources from build/agy/index.js directly", async () => {
     expect(fs.existsSync(BUILT_SERVER_ENTRY)).toBe(true);
 
     const pluginDataDir = createTempDir("pio-agy-direct-pdata-");

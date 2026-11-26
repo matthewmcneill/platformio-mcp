@@ -74,11 +74,17 @@ const EXPECTED_ALL_TOOL_NAMES = [
   "pio_flash",
   "pio_libraries",
   "pio_manage_packages",
+  "pio_partition_compare",
+  "pio_partition_table",
+  "pio_pin_audit",
   "pio_project_context",
   "pio_project_init",
+  "pio_serial_monitor",
+  "pio_serial_write",
   "pio_size_report",
   "pio_task_control",
   "pio_task_status",
+  "pio_telemetry_profile",
   "pio_test",
   "pio_workbench",
 ];
@@ -175,7 +181,7 @@ describe("Antigravity 5 MVP app-only tools", () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it("exposes all 21 tools on raw tools/list with visibility:['app'] strictly on the 5 app-only tools", async () => {
+  it("exposes all 27 tools on raw tools/list with visibility:['app'] strictly on the 5 app-only tools", async () => {
     const listed = await client.listTools();
     expect(listed.tools.map((t) => t.name).sort()).toEqual(
       EXPECTED_ALL_TOOL_NAMES,

@@ -1,8 +1,9 @@
 /**
  * Antigravity MCP Server Entrypoint & Bootstrap
  * Initializes standalone Option-2 policy bypass mode, constructs the isolated
- * McpServer, wires UI resources, EventTracker, PrefsStore, stdio transport,
- * and graceful process shutdown cleanup across all 21 tools (16 model + 5 app-only).
+ * McpServer, wires UI resources, EventTracker, PrefsStore, unified AgySerialService,
+ * stdio transport, optional advanced tools gate, and graceful shutdown cleanup
+ * across 27 standard tools (22 model + 5 app-only).
  *
  * Provides:
  * - AgyCliArgs: Parsed Antigravity server CLI flags.
@@ -11,8 +12,8 @@
  * - AgyToolDependencies: Dependencies shared across Antigravity tool registrars.
  * - parseCliArgs: Parses `--plugin-data`, `--help`, and `--version`.
  * - pathsReferToSameFile: Symlink-safe filesystem path equality helper.
- * - registerMvpModelTools: Registers all 16 model-facing MCP tools.
- * - createAgyServer: Builds and configures an isolated Antigravity McpServer (16 model + 5 app-only tools).
+ * - registerMvpModelTools: Registers all 22 model-facing MCP tools.
+ * - createAgyServer: Builds and configures an isolated Antigravity McpServer (22 model + 5 app-only tools).
  * - main: CLI entrypoint connecting StdioServerTransport and shutdown hooks.
  */
 
@@ -32,12 +33,21 @@ import {
 import { registerAgyResources } from "./resources.js";
 import { createEventTracker, type EventTracker } from "./state/event-tracker.js";
 import { PrefsStore, resolvePluginDataDir } from "./state/prefs-store.js";
+import {
+  getAgySerialService,
+  type AgySerialService,
+} from "./state/serial-service.js";
+import {
+  isAdvancedToolsEnabled,
+  registerAdvancedTools,
+} from "./tools/advanced.js";
 import { registerMvpAppTools } from "./tools/app-only.js";
 import { registerBuildTools } from "./tools/build.js";
 import { registerDevicesTool } from "./tools/devices.js";
 import { registerDiagnosticsTools } from "./tools/diagnostics.js";
 import { registerFlashTool } from "./tools/flash.js";
 import { registerProjectTools } from "./tools/project.js";
+import { registerSerialTools } from "./tools/serial.js";
 import { registerWorkbenchTool } from "./tools/workbench.js";
 
 /**
@@ -55,6 +65,7 @@ export interface AgyCliArgs {
 export interface AgyServerOptions {
   pluginDataDir?: string; // Explicit override directory for PrefsStore
   tracker?: EventTracker; // Optional pre-built EventTracker instance
+  serialService?: AgySerialService; // Optional pre-built AgySerialService instance
   deviceLister?: () => Promise<SerialDevice[]>; // Optional device scanner override
 }
 
@@ -65,8 +76,9 @@ export interface AgyServerContext {
   server: McpServer; // Configured high-level MCP server instance
   tracker: EventTracker; // Started portalEvents tracker instance
   prefsStore: PrefsStore; // Atomic UI preferences store
+  serialService: AgySerialService; // Unified single-owner serial service
   pluginDataDir: string; // Resolved plugin data directory
-  dispose: () => Promise<void>; // Stops tracker and closes MCP server
+  dispose: () => Promise<void>; // Stops serial/debug sessions, tracker, and MCP server
 }
 
 /**
@@ -75,25 +87,34 @@ export interface AgyServerContext {
 export interface AgyToolDependencies {
   tracker: EventTracker; // Started EventTracker instance
   prefsStore: PrefsStore; // Atomic UI preferences store
+  serialService?: AgySerialService; // Unified single-owner serial service
   deviceLister?: () => Promise<SerialDevice[]>; // Optional device scanner override
 }
 
 /**
- * Registers all 16 model-facing tools on an Antigravity McpServer instance.
+ * Registers all 22 model-facing tools on an Antigravity McpServer instance.
  *
  * @param server - High-level McpServer instance.
- * @param deps - Shared tracker, prefsStore, and optional device scanner.
+ * @param deps - Shared tracker, prefsStore, serialService, and optional device scanner.
  */
 export function registerMvpModelTools(
   server: McpServer,
   deps: AgyToolDependencies,
 ): void {
+  const serialService = deps.serialService ?? getAgySerialService();
+
   registerWorkbenchTool(server, deps);
   registerProjectTools(server);
   registerDevicesTool(server, deps);
   registerBuildTools(server);
   registerFlashTool(server);
-  registerDiagnosticsTools(server);
+  registerSerialTools(server, {
+    tracker: deps.tracker,
+    prefsStore: deps.prefsStore,
+    serialService,
+    deviceLister: deps.deviceLister,
+  });
+  registerDiagnosticsTools(server, { serialService });
 }
 
 function resolveAgyServerVersion(): string {
@@ -148,11 +169,12 @@ export function pathsReferToSameFile(
 
 /**
  * Creates an isolated Antigravity McpServer with Option-2 policy bypass enabled,
- * UI preferences storage, started EventTracker, consolidated UI resources,
- * and all 21 tools (16 model-facing + 5 app-only).
+ * UI preferences storage, started EventTracker, unified AgySerialService,
+ * consolidated UI resources, and all 27 standard tools (22 model-facing + 5 app-only),
+ * plus optional advanced tools when `PIO_AGY_ENABLE_ADVANCED_TOOLS === "true"`.
  *
- * @param options - Optional pluginDataDir and EventTracker overrides.
- * @returns Initialized AgyServerContext containing server, stores, and dispose handle.
+ * @param options - Optional pluginDataDir, EventTracker, AgySerialService, and scanner overrides.
+ * @returns Initialized AgyServerContext containing server, stores, serial service, and dispose handle.
  */
 export function createAgyServer(
   options: AgyServerOptions = {},
@@ -169,6 +191,7 @@ export function createAgyServer(
       options.deviceLister ? { deviceLister: options.deviceLister } : undefined,
     );
   tracker.start();
+  const serialService = options.serialService ?? getAgySerialService();
 
   const server = new McpServer(
     {
@@ -187,6 +210,7 @@ export function createAgyServer(
   registerMvpModelTools(server, {
     tracker,
     prefsStore,
+    serialService,
     deviceLister: options.deviceLister,
   });
   registerMvpAppTools(server, {
@@ -195,7 +219,15 @@ export function createAgyServer(
     deviceLister: options.deviceLister,
   });
 
+  const advancedHandle = isAdvancedToolsEnabled()
+    ? registerAdvancedTools(server)
+    : undefined;
+
   const dispose = async () => {
+    await serialService.stopAllSessions().catch(() => {});
+    if (advancedHandle) {
+      await advancedHandle.dispose().catch(() => {});
+    }
     tracker.dispose();
     if (server.isConnected()) {
       await server.close();
@@ -206,6 +238,7 @@ export function createAgyServer(
     server,
     tracker,
     prefsStore,
+    serialService,
     pluginDataDir,
     dispose,
   };

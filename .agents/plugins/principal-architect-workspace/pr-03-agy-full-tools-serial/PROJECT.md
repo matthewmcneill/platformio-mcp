@@ -50,9 +50,9 @@ work_orders:
   title: Unified PolicySerialSessionService, serial/diagnostics/telemetry tools, and
     advanced tools gate
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 7a74952edbdf294a3e3d944d276c392d7e154af4
 - id: WO-03.3
   slug: wo3-cockpit-full-controls
   title: App-only pio_app_manage_workspaces and full Cockpit controls (launcher, rack,

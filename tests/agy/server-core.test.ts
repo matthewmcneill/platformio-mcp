@@ -654,6 +654,11 @@ describe("src/agy/index.ts", () => {
       expect(content, `Forbidden import in ${file}`).not.toMatch(
         forbiddenImportPattern,
       );
+      if (file.endsWith(path.join("tools", "advanced.ts"))) {
+        expect(content, `Forbidden run-target import in ${file}`).not.toMatch(
+          /from\s+["'][^"']*tools\/run-target(?:\.js|\.ts)?["']/,
+        );
+      }
     }
   });
 });

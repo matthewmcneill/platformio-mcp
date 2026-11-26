@@ -19,11 +19,15 @@ const hoistedMocks = vi.hoisted(() => ({
   agentValidateProject: vi.fn(),
   agentBuildDiagnose: vi.fn(),
   agentFlashMonitorVerify: vi.fn(),
+  agentSafePinAudit: vi.fn(),
+  agentGenerateBoardReport: vi.fn(),
+  agentMonitorHealth: vi.fn(),
   listDevices: vi.fn(),
   resolveTarget: vi.fn(),
   getSpoolerStates: vi.fn(),
   diagnoseTargetPortFailure: vi.fn(),
   buildProject: vi.fn(),
+  buildTarget: vi.fn(),
   cleanProject: vi.fn(),
   checkProject: vi.fn(),
   runTests: vi.fn(),
@@ -55,6 +59,9 @@ vi.mock("../../src/tools/agent.js", () => ({
   agentValidateProject: hoistedMocks.agentValidateProject,
   agentBuildDiagnose: hoistedMocks.agentBuildDiagnose,
   agentFlashMonitorVerify: hoistedMocks.agentFlashMonitorVerify,
+  agentSafePinAudit: hoistedMocks.agentSafePinAudit,
+  agentGenerateBoardReport: hoistedMocks.agentGenerateBoardReport,
+  agentMonitorHealth: hoistedMocks.agentMonitorHealth,
 }));
 
 vi.mock("../../src/tools/devices.js", () => ({
@@ -75,6 +82,7 @@ vi.mock("../../src/tools/run-target.js", () => ({
 
 vi.mock("../../src/tools/build.js", () => ({
   buildProject: hoistedMocks.buildProject,
+  buildTarget: hoistedMocks.buildTarget,
   cleanProject: hoistedMocks.cleanProject,
   checkProject: hoistedMocks.checkProject,
   runTests: hoistedMocks.runTests,
@@ -142,16 +150,22 @@ const EXPECTED_TOOL_NAMES = [
   "pio_flash",
   "pio_libraries",
   "pio_manage_packages",
+  "pio_partition_compare",
+  "pio_partition_table",
+  "pio_pin_audit",
   "pio_project_context",
   "pio_project_init",
+  "pio_serial_monitor",
+  "pio_serial_write",
   "pio_size_report",
   "pio_task_control",
   "pio_task_status",
+  "pio_telemetry_profile",
   "pio_test",
   "pio_workbench",
 ];
 
-describe("Antigravity 16 model-facing tools", () => {
+describe("Antigravity 22 model-facing tools", () => {
   let tempRoot: string;
   let pluginDataDir: string;
   let projectDir: string;
@@ -223,7 +237,7 @@ describe("Antigravity 16 model-facing tools", () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it("advertises all 10 MVP model tools with exact annotations, zero app-only visibility, and workbench UI entrypoints", async () => {
+  it("advertises all 22 model tools with exact annotations, zero app-only visibility, and workbench/serial/diagnostics UI entrypoints", async () => {
     const listed = await client.listTools();
     const modelTools = listed.tools.filter((t) => {
       const vis = (t._meta?.ui as { visibility?: unknown } | undefined)
@@ -256,6 +270,8 @@ describe("Antigravity 16 model-facing tools", () => {
       "pio_task_status",
       "pio_decode_backtrace",
       "pio_size_report",
+      "pio_partition_table",
+      "pio_pin_audit",
     ]) {
       expect(byName.get(roName)?.annotations).toMatchObject({
         readOnlyHint: true,
@@ -321,8 +337,32 @@ describe("Antigravity 16 model-facing tools", () => {
       idempotentHint: false,
       openWorldHint: false,
     });
+    expect(byName.get("pio_serial_monitor")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
+    expect(byName.get("pio_serial_write")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
+    expect(byName.get("pio_partition_compare")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
+    expect(byName.get("pio_telemetry_profile")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
 
-    // Verify UI _meta on pio_workbench, pio_decode_backtrace, and pio_size_report.
+    // Verify UI _meta on pio_workbench, pio_serial_monitor, and diagnostics tools.
     const workbenchMeta = byName.get("pio_workbench")?._meta as Record<
       string,
       unknown
@@ -336,13 +376,28 @@ describe("Antigravity 16 model-facing tools", () => {
       ],
     });
 
-    expect(
-      (byName.get("pio_decode_backtrace")?._meta as Record<string, unknown>)
-        ?.ui,
-    ).toEqual({ resourceUri: UI_URIS.diagnostics });
-    expect(
-      (byName.get("pio_size_report")?._meta as Record<string, unknown>)?.ui,
-    ).toEqual({ resourceUri: UI_URIS.diagnostics });
+    const serialMeta = byName.get("pio_serial_monitor")?._meta as Record<
+      string,
+      unknown
+    >;
+    expect(serialMeta?.ui).toEqual({ resourceUri: UI_URIS.serial });
+    expect(serialMeta?.["ui/resourceUri"]).toBe(UI_URIS.serial);
+    expect(serialMeta?.["com.google.antigravity/ui"]).toEqual({
+      entrypoints: [{ type: "aux_pane", title: "PIO Serial" }],
+    });
+
+    for (const diagName of [
+      "pio_decode_backtrace",
+      "pio_size_report",
+      "pio_partition_table",
+      "pio_partition_compare",
+      "pio_pin_audit",
+      "pio_telemetry_profile",
+    ]) {
+      expect(
+        (byName.get(diagName)?._meta as Record<string, unknown>)?.ui,
+      ).toEqual({ resourceUri: UI_URIS.diagnostics });
+    }
   });
 
   it("executes pio_workbench({}) with zero arguments and resolves activeProjectDir priority", async () => {
