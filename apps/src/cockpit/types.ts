@@ -2,7 +2,8 @@
  * PIO Workbench Cockpit Type Definitions & Payload Normalizers
  * Defines strongly typed client-side interfaces matching the Antigravity server's
  * `pio_workbench`, `pio_app_snapshot`, `pio_app_poll_delta`, `pio_app_read_log_tail`,
- * and `pio_app_save_prefs` structuredContent contracts, plus defensive parsers.
+ * `pio_app_save_prefs`, `pio_app_manage_workspaces`, `pio_serial_monitor`,
+ * `pio_project_context`, and `pio_libraries` structuredContent contracts.
  *
  * Provides:
  * - CockpitFocusTab: Supported Cockpit view/focus tab identifiers.
@@ -10,6 +11,7 @@
  * - CockpitTaskRecord: Compact nested task metadata inside a command record.
  * - CockpitCommandRecord: Compact recent command execution record.
  * - CockpitSerialDevice: Connected serial hardware descriptor.
+ * - CockpitSerialSession: Owned serial monitor session descriptor.
  * - CockpitSpoolerState: Active serial monitor daemon descriptor.
  * - CockpitLockState: Hardware lock custody snapshot.
  * - CockpitProjectContext: Active workspace PlatformIO context summary.
@@ -18,12 +20,22 @@
  * - CockpitHydrationPayload: Merged payload from `pio_workbench` or `pio_app_snapshot`.
  * - CockpitLogTailResult: Redacted log tail payload from `pio_app_read_log_tail`.
  * - CockpitSavePrefsResult: Preferences save response from `pio_app_save_prefs`.
+ * - CockpitManageWorkspacesResult: Response payload from `pio_app_manage_workspaces`.
+ * - CockpitProjectContextResult: Response payload from `pio_project_context`.
+ * - CockpitDepsCheckResult: Dependency audit summary from `pio_libraries` (`deps_check`).
+ * - CockpitInstalledLibsResult: Installed libraries list from `pio_libraries` (`installed`).
  * - CockpitLogDrawerState: UI state for the inline Full Log Tail Drawer.
  * - isCockpitFocusTab: Type guard for valid focus tab names.
  * - normalizeSourceFilter: Normalizes arbitrary preference strings to a CockpitSourceFilter.
  * - parseCockpitPayload: Extracts typed hydration fields from unknown structuredContent.
  * - parseLogTailResult: Extracts typed log tail fields from `pio_app_read_log_tail`.
  * - parseSavePrefsResult: Extracts typed preferences fields from `pio_app_save_prefs`.
+ * - parseManageWorkspacesResult: Extracts typed workspace mutation fields.
+ * - parseSerialStatusSessions: Extracts owned serial sessions from `pio_serial_monitor`.
+ * - parseSerialActionSession: Extracts single serial session from start/stop responses.
+ * - parseProjectContextResult: Extracts config/validation fields from `pio_project_context`.
+ * - parseDepsCheckResult: Extracts dependency audit summary from `pio_libraries`.
+ * - parseInstalledLibsResult: Extracts installed libraries from `pio_libraries`.
  */
 
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -95,11 +107,31 @@ export interface CockpitSpoolerState {
   environment?: string; // Associated PlatformIO environment
   hwid?: string | null; // Tracked USB HWID for re-enumeration
   logFile?: string; // Path to active spooler log file
+  spoolLogPath?: string; // Alias for workspace spool log path
+  sessionId?: string; // Optional owned serial session identifier
   taskId?: string; // Associated monitor task ID
   projectDir?: string; // Owning project directory
   startedAt?: string; // ISO-8601 monitor start timestamp
   lastActivityAt?: string; // ISO-8601 timestamp of most recent serial write
   [key: string]: unknown; // Forward-compatible metadata fields
+}
+
+/**
+ * Owned direct serial monitor session returned by `pio_serial_monitor`.
+ */
+export interface CockpitSerialSession {
+  sessionId: string; // Unique owned serial session identifier
+  projectDir: string; // Owning workspace directory
+  path: string; // OS serial port path
+  baudRate: number; // Configured UART baud rate
+  startedAt: string; // ISO-8601 session start timestamp
+  state: string; // Transport state (open, closed, disconnected, error, authorizing)
+  cleanupPending?: boolean; // True while session teardown is finishing
+  cleanupError?: string; // Optional cleanup failure message
+  spoolLogPath?: string; // Redacted workspace spool log path
+  linesBuffered?: number; // Buffered lines count
+  nextCursor?: number; // Monotonic line cursor
+  bytesReceived?: number; // Received byte counter
 }
 
 /**
@@ -198,6 +230,85 @@ export interface CockpitSavePrefsResult {
   saved: boolean; // True when preferences persisted atomically
   updatedAt: string; // ISO-8601 save timestamp
   prefs: CockpitPrefs; // Resulting merged UI preferences
+}
+
+/**
+ * Structured payload returned by `pio_app_manage_workspaces`.
+ */
+export interface CockpitManageWorkspacesResult {
+  action: "list" | "add" | "remove"; // Executed workspace registry operation
+  workspaces: string[]; // Updated list of registered workspace directories
+  activeProjectDir: string | null; // Active workspace path or null when empty
+  prefs?: CockpitPrefs; // Updated preferences snapshot
+}
+
+/**
+ * Project validation summary returned inside `pio_project_context`.
+ */
+export interface CockpitProjectValidation {
+  success: boolean; // True when project configuration passes validation
+  boardIds: string[]; // Declared board IDs across environments
+  missingConfigEntries: string[]; // Missing or suspect config entries
+  nextSteps: string[]; // Recommended follow-up hints
+}
+
+/**
+ * Normalized section of `platformio.ini` returned by `pio_project_context({ includeConfig: true })`.
+ */
+export interface CockpitConfigSection {
+  section: string; // Section name (e.g., env:esp32s3)
+  entries: Array<{ key: string; value: string }>; // Key/value config pairs
+}
+
+/**
+ * Normalized response from `pio_project_context({ includeConfig: true, validate: true })`.
+ */
+export interface CockpitProjectContextResult {
+  projectDir: string; // Validated project directory
+  context?: CockpitProjectContext; // Refreshed context metadata
+  validation?: CockpitProjectValidation; // Validation findings
+  configSections: CockpitConfigSection[]; // Parsed config sections
+}
+
+/**
+ * Single dependency finding returned by `pio_libraries({ mode: "deps_check" })`.
+ */
+export interface CockpitDepIssue {
+  severity: string; // Finding severity (error, warning, info)
+  message: string; // Diagnostic summary
+  library?: string; // Optional related library identifier
+}
+
+/**
+ * Dependency inspection summary from `pio_libraries({ mode: "deps_check" })`.
+ */
+export interface CockpitDepsCheckResult {
+  ok: boolean; // True when dependency check completed without errors
+  environment?: string; // Audited PlatformIO environment
+  summary: string; // Human-readable summary line
+  counts: { error: number; warning: number; info: number }; // Severity totals
+  declaredCount: number; // Count of declared lib_deps entries
+  installedCount: number; // Count of observed installed libraries
+  issues: CockpitDepIssue[]; // Individual dependency findings
+}
+
+/**
+ * Installed library entry returned by `pio_libraries({ mode: "installed" })`.
+ */
+export interface CockpitInstalledLib {
+  id?: number; // Registry ID when available
+  name: string; // Library name
+  version?: string; // Installed version string
+  description?: string; // Optional short description
+}
+
+/**
+ * Installed library list returned by `pio_libraries({ mode: "installed" })`.
+ */
+export interface CockpitInstalledLibsResult {
+  total: number; // Total installed libraries
+  returned: number; // Returned slice size
+  libraries: CockpitInstalledLib[]; // Normalized library descriptors
 }
 
 /**
@@ -520,5 +631,310 @@ export function parseSavePrefsResult(
     saved: raw.saved,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : "",
     prefs: normalizePrefs(raw.prefs) ?? {},
+  };
+}
+
+/**
+ * Parses `structuredContent` returned by `pio_app_manage_workspaces`.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Validated {@link CockpitManageWorkspacesResult} or `null` when malformed.
+ */
+export function parseManageWorkspacesResult(
+  raw: unknown,
+): CockpitManageWorkspacesResult | null {
+  if (
+    !isRecord(raw) ||
+    (raw.action !== "list" && raw.action !== "add" && raw.action !== "remove")
+  ) {
+    return null;
+  }
+  const workspaces = Array.isArray(raw.workspaces)
+    ? raw.workspaces.filter((w): w is string => typeof w === "string")
+    : [];
+  const activeProjectDir =
+    typeof raw.activeProjectDir === "string" &&
+    raw.activeProjectDir.trim().length > 0
+      ? raw.activeProjectDir
+      : null;
+
+  return {
+    action: raw.action,
+    workspaces,
+    activeProjectDir,
+    prefs: normalizePrefs(raw.prefs),
+  };
+}
+
+function normalizeSerialSession(raw: unknown): CockpitSerialSession | null {
+  if (!isRecord(raw) || typeof raw.sessionId !== "string") {
+    return null;
+  }
+  const portPath =
+    typeof raw.path === "string"
+      ? raw.path
+      : typeof raw.port === "string"
+        ? raw.port
+        : "";
+  if (!portPath) {
+    return null;
+  }
+  return {
+    sessionId: raw.sessionId,
+    projectDir: typeof raw.projectDir === "string" ? raw.projectDir : "",
+    path: portPath,
+    baudRate: typeof raw.baudRate === "number" ? raw.baudRate : 115200,
+    startedAt: typeof raw.startedAt === "string" ? raw.startedAt : "",
+    state: typeof raw.state === "string" ? raw.state : "open",
+    ...(typeof raw.cleanupPending === "boolean"
+      ? { cleanupPending: raw.cleanupPending }
+      : {}),
+    ...(typeof raw.cleanupError === "string"
+      ? { cleanupError: raw.cleanupError }
+      : {}),
+    ...(typeof raw.spoolLogPath === "string" && raw.spoolLogPath.trim()
+      ? { spoolLogPath: raw.spoolLogPath }
+      : {}),
+    ...(typeof raw.linesBuffered === "number"
+      ? { linesBuffered: raw.linesBuffered }
+      : {}),
+    ...(typeof raw.nextCursor === "number"
+      ? { nextCursor: raw.nextCursor }
+      : {}),
+    ...(typeof raw.bytesReceived === "number"
+      ? { bytesReceived: raw.bytesReceived }
+      : {}),
+  };
+}
+
+/**
+ * Parses `structuredContent` returned by `pio_serial_monitor({ action: "status" })`.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Session array when payload is a valid status response, or `null` otherwise.
+ */
+export function parseSerialStatusSessions(
+  raw: unknown,
+): CockpitSerialSession[] | null {
+  if (!isRecord(raw) || !Array.isArray(raw.sessions)) {
+    return null;
+  }
+  return raw.sessions
+    .map(normalizeSerialSession)
+    .filter((item): item is CockpitSerialSession => item !== null);
+}
+
+/**
+ * Parses a single serial session descriptor from `pio_serial_monitor` start/stop output.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Normalized {@link CockpitSerialSession} or `null` when unavailable.
+ */
+export function parseSerialActionSession(
+  raw: unknown,
+): CockpitSerialSession | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  if (isRecord(raw.session)) {
+    const nested = normalizeSerialSession(raw.session);
+    if (nested) {
+      return nested;
+    }
+  }
+  return normalizeSerialSession(raw);
+}
+
+function formatConfigValue(value: unknown): string {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item)).join(", ");
+  }
+  if (value === null || value === undefined) {
+    return "";
+  }
+  if (typeof value === "object") {
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
+function normalizeConfigSections(rawConfig: unknown): CockpitConfigSection[] {
+  const sections: CockpitConfigSection[] = [];
+  if (Array.isArray(rawConfig)) {
+    for (const item of rawConfig) {
+      if (!Array.isArray(item) || item.length < 2) {
+        continue;
+      }
+      const section = String(item[0]);
+      const rawEntries = item[1];
+      const entries: Array<{ key: string; value: string }> = [];
+      if (Array.isArray(rawEntries)) {
+        for (const pair of rawEntries) {
+          if (Array.isArray(pair) && pair.length >= 2) {
+            entries.push({
+              key: String(pair[0]),
+              value: formatConfigValue(pair[1]),
+            });
+          }
+        }
+      } else if (isRecord(rawEntries)) {
+        for (const [key, val] of Object.entries(rawEntries)) {
+          entries.push({ key, value: formatConfigValue(val) });
+        }
+      }
+      sections.push({ section, entries });
+    }
+    return sections;
+  }
+
+  if (isRecord(rawConfig)) {
+    for (const [section, rawEntries] of Object.entries(rawConfig)) {
+      const entries: Array<{ key: string; value: string }> = [];
+      if (isRecord(rawEntries)) {
+        for (const [key, val] of Object.entries(rawEntries)) {
+          entries.push({ key, value: formatConfigValue(val) });
+        }
+      } else if (Array.isArray(rawEntries)) {
+        for (const pair of rawEntries) {
+          if (Array.isArray(pair) && pair.length >= 2) {
+            entries.push({
+              key: String(pair[0]),
+              value: formatConfigValue(pair[1]),
+            });
+          }
+        }
+      }
+      sections.push({ section, entries });
+    }
+  }
+
+  return sections;
+}
+
+/**
+ * Parses `structuredContent` returned by `pio_project_context({ includeConfig: true, validate: true })`.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Validated {@link CockpitProjectContextResult} or `null` when malformed.
+ */
+export function parseProjectContextResult(
+  raw: unknown,
+): CockpitProjectContextResult | null {
+  if (!isRecord(raw) || typeof raw.projectDir !== "string") {
+    return null;
+  }
+
+  let validation: CockpitProjectValidation | undefined;
+  if (isRecord(raw.validation)) {
+    validation = {
+      success: Boolean(raw.validation.success),
+      boardIds: Array.isArray(raw.validation.boardIds)
+        ? raw.validation.boardIds.filter(
+            (item): item is string => typeof item === "string",
+          )
+        : [],
+      missingConfigEntries: Array.isArray(raw.validation.missingConfigEntries)
+        ? raw.validation.missingConfigEntries.filter(
+            (item): item is string => typeof item === "string",
+          )
+        : [],
+      nextSteps: Array.isArray(raw.validation.nextSteps)
+        ? raw.validation.nextSteps.filter(
+            (item): item is string => typeof item === "string",
+          )
+        : [],
+    };
+  }
+
+  return {
+    projectDir: raw.projectDir,
+    context: normalizeProjectContext(raw.context),
+    ...(validation ? { validation } : {}),
+    configSections: normalizeConfigSections(raw.config),
+  };
+}
+
+/**
+ * Parses `structuredContent` returned by `pio_libraries({ mode: "deps_check" })`.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Validated {@link CockpitDepsCheckResult} or `null` when malformed.
+ */
+export function parseDepsCheckResult(
+  raw: unknown,
+): CockpitDepsCheckResult | null {
+  if (!isRecord(raw) || typeof raw.summary !== "string") {
+    return null;
+  }
+  const countsRaw = isRecord(raw.counts) ? raw.counts : {};
+  const issuesRaw = Array.isArray(raw.issues) ? raw.issues : [];
+  const issues: CockpitDepIssue[] = [];
+  for (const item of issuesRaw) {
+    if (!isRecord(item)) {
+      continue;
+    }
+    const message =
+      typeof item.message === "string"
+        ? item.message
+        : typeof item.reason === "string"
+          ? item.reason
+          : typeof item.title === "string"
+            ? item.title
+            : JSON.stringify(item);
+    issues.push({
+      severity: typeof item.severity === "string" ? item.severity : "info",
+      message,
+      ...(typeof item.library === "string" ? { library: item.library } : {}),
+    });
+  }
+
+  return {
+    ok: typeof raw.ok === "boolean" ? raw.ok : issues.length === 0,
+    ...(typeof raw.environment === "string"
+      ? { environment: raw.environment }
+      : {}),
+    summary: raw.summary,
+    counts: {
+      error: typeof countsRaw.error === "number" ? countsRaw.error : 0,
+      warning: typeof countsRaw.warning === "number" ? countsRaw.warning : 0,
+      info: typeof countsRaw.info === "number" ? countsRaw.info : 0,
+    },
+    declaredCount: Array.isArray(raw.declared) ? raw.declared.length : 0,
+    installedCount: Array.isArray(raw.installed) ? raw.installed.length : 0,
+    issues,
+  };
+}
+
+/**
+ * Parses `structuredContent` returned by `pio_libraries({ mode: "installed" })`.
+ *
+ * @param raw - Unknown `structuredContent` object.
+ * @returns Validated {@link CockpitInstalledLibsResult} or `null` when malformed.
+ */
+export function parseInstalledLibsResult(
+  raw: unknown,
+): CockpitInstalledLibsResult | null {
+  if (!isRecord(raw) || !Array.isArray(raw.libraries)) {
+    return null;
+  }
+  const libraries: CockpitInstalledLib[] = [];
+  for (const item of raw.libraries) {
+    if (!isRecord(item) || typeof item.name !== "string") {
+      continue;
+    }
+    libraries.push({
+      ...(typeof item.id === "number" ? { id: item.id } : {}),
+      name: item.name,
+      ...(typeof item.version === "string" ? { version: item.version } : {}),
+      ...(typeof item.description === "string"
+        ? { description: item.description }
+        : {}),
+    });
+  }
+
+  return {
+    total: typeof raw.total === "number" ? raw.total : libraries.length,
+    returned: typeof raw.returned === "number" ? raw.returned : libraries.length,
+    libraries,
   };
 }

@@ -70,6 +70,7 @@ vi.mock("../../src/tools/build.js", () => ({
 vi.mock("../../src/utils/workspace-registry.js", () => ({
   addWorkspace: hoistedMocks.addWorkspace,
   getWorkspaces: hoistedMocks.getWorkspaces,
+  rewriteRegistry: vi.fn(),
 }));
 
 import { createAgyServer, type AgyServerContext } from "../../src/agy/index.js";

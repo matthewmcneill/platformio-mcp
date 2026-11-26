@@ -74,6 +74,7 @@ vi.mock("../../src/tools/monitor.js", () => ({
 vi.mock("../../src/utils/workspace-registry.js", () => ({
   getWorkspaces: hoistedMocks.getWorkspaces,
   addWorkspace: vi.fn(),
+  rewriteRegistry: vi.fn(),
 }));
 
 vi.mock("../../src/tools/agent.js", () => ({
@@ -102,6 +103,7 @@ vi.mock("../../src/tools/projects.js", () => ({
   getProjectContext: hoistedMocks.getProjectContext,
   getProjectConfig: vi.fn(),
   getSystemInfo: vi.fn(),
+  isValidProject: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock("../../src/core/power/ppk2-environment.js", () => ({
@@ -1040,7 +1042,7 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
 
   it("gates pio_debug and pio_run_target behind PIO_AGY_ENABLE_ADVANCED_TOOLS === 'true' and shuts down debug sessions on dispose()", async () => {
     const defaultTools = await client.listTools();
-    expect(defaultTools.tools.length).toBeGreaterThanOrEqual(27);
+    expect(defaultTools.tools.length).toBeGreaterThanOrEqual(28);
     expect(
       defaultTools.tools.some(
         (tool) => tool.name === "pio_debug" || tool.name === "pio_run_target",

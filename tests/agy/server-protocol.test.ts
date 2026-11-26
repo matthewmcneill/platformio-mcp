@@ -58,6 +58,7 @@ const EXPECTED_MODEL_TOOLS = [
 ];
 
 const EXPECTED_APP_ONLY_TOOLS = [
+  "pio_app_manage_workspaces",
   "pio_app_poll_delta",
   "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
@@ -109,7 +110,7 @@ async function assertServerProtocolSurface(
   serverDataDir: string,
 ): Promise<void> {
   const toolsResult = await client.listTools();
-  expect(toolsResult.tools).toHaveLength(27);
+  expect(toolsResult.tools).toHaveLength(28);
 
   const toolNames = toolsResult.tools.map((tool) => tool.name).sort();
   expect(toolNames).toEqual(
@@ -393,7 +394,7 @@ describe("launch-pio-agy.mjs & install-dev-symlink.mjs", () => {
 });
 
 describe("Stdio MCP protocol integration", () => {
-  it("serves 27 tools, pio_workbench({}), pio_serial_monitor({}), and all 3 ui:// resources from build/agy/index.js directly", async () => {
+  it("serves 28 tools, pio_workbench({}), pio_serial_monitor({}), and all 3 ui:// resources from build/agy/index.js directly", async () => {
     expect(fs.existsSync(BUILT_SERVER_ENTRY)).toBe(true);
 
     const pluginDataDir = createTempDir("pio-agy-direct-pdata-");

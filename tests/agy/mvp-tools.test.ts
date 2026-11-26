@@ -53,6 +53,7 @@ vi.mock("../../src/tools/projects.js", () => ({
   getProjectContext: hoistedMocks.getProjectContext,
   getProjectConfig: hoistedMocks.getProjectConfig,
   getSystemInfo: hoistedMocks.getSystemInfo,
+  isValidProject: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock("../../src/tools/agent.js", () => ({
@@ -126,6 +127,7 @@ vi.mock("../../src/core/analysis/collect-build-context.js", () => ({
 vi.mock("../../src/utils/workspace-registry.js", () => ({
   getWorkspaces: hoistedMocks.getWorkspaces,
   addWorkspace: hoistedMocks.addWorkspace,
+  rewriteRegistry: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../../src/utils/command-registry.js", () => ({
@@ -249,7 +251,7 @@ describe("Antigravity 22 model-facing tools", () => {
         ?.visibility;
       return Array.isArray(vis) && vis.includes("app");
     });
-    expect(appOnlyTools).toHaveLength(5);
+    expect(appOnlyTools).toHaveLength(6);
 
     const names = modelTools.map((t) => t.name).sort();
     expect(names).toEqual(EXPECTED_TOOL_NAMES);

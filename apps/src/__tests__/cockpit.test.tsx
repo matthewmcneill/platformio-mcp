@@ -900,4 +900,545 @@ describe("CockpitApp", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("manages workspaces inline via pio_app_manage_workspaces add/remove without OS dialogs", async () => {
+    let activeDir: string | null = "/Users/dev/esp32-sensor";
+    let workspaces = ["/Users/dev/esp32-sensor", "/Users/dev/stm32-blink"];
+
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              activeProjectDir: activeDir,
+              workspaces,
+              prefs: {
+                activeWorkspace: activeDir ?? "",
+                autoTrack: true,
+                sourceFilter: "all",
+              },
+              projectContext: activeDir
+                ? {
+                    projectDir: activeDir,
+                    hasPlatformioIni: true,
+                    environments: ["esp32s3"],
+                    defaultEnvironment: "esp32s3",
+                    sourceFiles: ["src/main.cpp"],
+                  }
+                : undefined,
+            }),
+          };
+        }
+        if (name === "pio_app_manage_workspaces") {
+          if (args.action === "add") {
+            const added = String(args.dir);
+            workspaces = [added, ...workspaces];
+            activeDir = added;
+            return {
+              content: [{ type: "text", text: "Added" }],
+              structuredContent: {
+                action: "add",
+                workspaces,
+                activeProjectDir: activeDir,
+                prefs: { activeWorkspace: activeDir },
+              },
+            };
+          }
+          if (args.action === "remove") {
+            const removed = String(args.dir);
+            workspaces = workspaces.filter((ws) => ws !== removed);
+            activeDir = workspaces[0] ?? null;
+            return {
+              content: [{ type: "text", text: "Removed" }],
+              structuredContent: {
+                action: "remove",
+                workspaces,
+                activeProjectDir: activeDir,
+                prefs: { activeWorkspace: activeDir ?? "" },
+              },
+            };
+          }
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+    });
+
+    // Open inline Add Workspace form and submit a path.
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Workspace" }));
+    const pathInput = screen.getByLabelText("Workspace path");
+    fireEvent.change(pathInput, { target: { value: "/Users/dev/rp2040-lab" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_manage_workspaces",
+        arguments: { action: "add", dir: "/Users/dev/rp2040-lab" },
+      });
+      expect(screen.getByLabelText("Active workspace")).toHaveValue(
+        "/Users/dev/rp2040-lab",
+      );
+    });
+
+    // Remove active workspace -> falls back to next registered workspace.
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_manage_workspaces",
+        arguments: { action: "remove", dir: "/Users/dev/rp2040-lab" },
+      });
+      expect(screen.getByLabelText("Active workspace")).toHaveValue(
+        "/Users/dev/esp32-sensor",
+      );
+    });
+  });
+
+  it("dispatches Command Launcher tools, shows error banner on isError, and controls running task & hardware lock", async () => {
+    let isLocked = true;
+    let taskStatus = "running";
+
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-run-1",
+                  commandDesc: "pio run -e esp32dev",
+                  timestamp: 1700000002000,
+                  status: taskStatus,
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-run-1",
+                      type: "build",
+                      status: taskStatus,
+                    },
+                  ],
+                },
+              ],
+              lockState: isLocked
+                ? {
+                    isLocked: true,
+                    sessionId: "sess-flash-42",
+                    reason: "Uploading firmware",
+                  }
+                : { isLocked: false },
+            }),
+          };
+        }
+        if (name === "pio_test") {
+          return {
+            isError: true,
+            content: [{ type: "text", text: "Unit test runner failed" }],
+            structuredContent: {
+              success: false,
+              message: "Unit test runner failed on esp32dev",
+            },
+          };
+        }
+        if (name === "pio_task_control") {
+          if (args.action === "cancel_task") {
+            taskStatus = "terminated";
+          }
+          if (args.action === "release_lock") {
+            isLocked = false;
+          }
+          return {
+            content: [{ type: "text", text: "Task control ok" }],
+            structuredContent: { ok: true },
+          };
+        }
+        if (
+          name === "pio_build" ||
+          name === "pio_clean" ||
+          name === "pio_check" ||
+          name === "pio_flash"
+        ) {
+          return {
+            content: [{ type: "text", text: `${name} ok` }],
+            structuredContent: { success: true },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("pio run -e esp32dev")).toBeInTheDocument();
+    });
+
+    // Switch target environment to esp32dev.
+    fireEvent.change(screen.getByLabelText("Target environment"), {
+      target: { value: "esp32dev" },
+    });
+
+    for (const [label, expectedTool, extraArgs] of [
+      ["Build", "pio_build", {}],
+      ["Clean", "pio_clean", {}],
+      ["Check", "pio_check", {}],
+      ["Flash", "pio_flash", { port: "/dev/cu.usbmodem1101" }],
+    ] as const) {
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      await waitFor(() => {
+        expect(host.toolCalls).toContainEqual({
+          name: expectedTool,
+          arguments: {
+            projectDir: "/Users/dev/esp32-sensor",
+            environment: "esp32dev",
+            ...extraArgs,
+          },
+        });
+      });
+    }
+
+    // Trigger pio_test returning isError: true -> error banner stays visible after snapshot refresh.
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    await waitFor(() => {
+      expect(
+        screen.getByText("Unit test runner failed on esp32dev"),
+      ).toBeInTheDocument();
+    });
+
+    // Cancel running task via pio_task_control.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_task_control",
+        arguments: {
+          action: "cancel_task",
+          taskId: "task-run-1",
+          projectDir: "/Users/dev/esp32-sensor",
+        },
+      });
+    });
+
+    // Release hardware lock via pio_task_control.
+    fireEvent.click(screen.getByRole("button", { name: "Release Lock" }));
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_task_control",
+        arguments: {
+          action: "release_lock",
+          sessionId: "sess-flash-42",
+          projectDir: "/Users/dev/esp32-sensor",
+        },
+      });
+      expect(screen.getByText("Unlocked")).toBeInTheDocument();
+    });
+  });
+
+  it("supports Hardware Rack Start/Stop Serial, status tracking, and Inspect Spool Log fallback", async () => {
+    let sessions: Array<Record<string, unknown>> = [];
+    const spoolPath =
+      "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/serial/ser-1.log";
+
+    const host = createMockHostTransport({
+      onToggleAuxPane: () => ({ result: { isError: true } }),
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({ spoolers: {} }),
+          };
+        }
+        if (name === "pio_serial_monitor") {
+          if (args.action === "status") {
+            return {
+              content: [{ type: "text", text: "Status ok" }],
+              structuredContent: {
+                widget: "serial",
+                action: "status",
+                sessions,
+              },
+            };
+          }
+          if (args.action === "start") {
+            const started = {
+              sessionId: "ser-1",
+              projectDir: args.projectDir,
+              path: args.port,
+              baudRate: 115200,
+              startedAt: "2026-11-26T18:00:00.000Z",
+              state: "open",
+              spoolLogPath: spoolPath,
+            };
+            sessions = [started];
+            return {
+              content: [{ type: "text", text: "Started" }],
+              structuredContent: {
+                widget: "serial",
+                action: "start",
+                session: started,
+              },
+            };
+          }
+          if (args.action === "stop") {
+            sessions = sessions.map((s) =>
+              s.sessionId === args.sessionId ? { ...s, state: "closed" } : s,
+            );
+            return {
+              content: [{ type: "text", text: "Stopped" }],
+              structuredContent: {
+                widget: "serial",
+                action: "stop",
+                session: sessions[0],
+              },
+            };
+          }
+        }
+        if (name === "pio_app_read_log_tail") {
+          return {
+            content: [{ type: "text", text: "Spool tail" }],
+            structuredContent: {
+              logPath: spoolPath,
+              text: "ESP-ROM:esp32s3\nWIFI_OK",
+              bytesReturned: 23,
+              truncated: false,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Start Serial" }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Serial" }));
+
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_serial_monitor",
+        arguments: {
+          action: "start",
+          projectDir: "/Users/dev/esp32-sensor",
+          port: "/dev/cu.usbmodem1101",
+        },
+      });
+      expect(screen.getByText("Session: ser-1")).toBeInTheDocument();
+      expect(screen.getByText(`Spool: ${spoolPath}`)).toBeInTheDocument();
+    });
+
+    // Inspect Spool Log tries toggle-aux-pane and falls back to pio_app_read_log_tail drawer.
+    fireEvent.click(screen.getByRole("button", { name: "Inspect Spool Log" }));
+
+    await waitFor(() => {
+      expect(host.auxPaneRequests).toContainEqual({
+        tabType: "fileView",
+        uri: `file://${spoolPath}`,
+      });
+      const drawer = screen.getByLabelText("Full Log Tail Drawer");
+      expect(within(drawer).getByText("WIFI_OK")).toBeInTheDocument();
+    });
+
+    // Stop Serial session.
+    fireEvent.click(screen.getByRole("button", { name: "Stop Serial" }));
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_serial_monitor",
+        arguments: { action: "stop", sessionId: "ser-1" },
+      });
+      expect(screen.getByText("closed")).toBeInTheDocument();
+    });
+  });
+
+  it("renders Config & Deps actions (pio_project_context + pio_libraries) with zero Policy/Approvals/Audit UI", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot(),
+          };
+        }
+        if (name === "pio_project_context") {
+          return {
+            content: [{ type: "text", text: "Context ready" }],
+            structuredContent: {
+              projectDir: "/Users/dev/esp32-sensor",
+              context: {
+                projectDir: "/Users/dev/esp32-sensor",
+                hasPlatformioIni: true,
+                environments: ["esp32s3", "esp32dev"],
+                defaultEnvironment: "esp32s3",
+                board: "esp32-s3-devkitc-1",
+                sourceFiles: ["src/main.cpp", "src/wifi.cpp"],
+              },
+              validation: {
+                success: true,
+                boardIds: ["esp32-s3-devkitc-1"],
+                missingConfigEntries: [],
+                nextSteps: [],
+              },
+              config: [
+                [
+                  "env:esp32s3",
+                  [
+                    ["platform", "espressif32"],
+                    ["board", "esp32-s3-devkitc-1"],
+                  ],
+                ],
+              ],
+              policyStatus: {
+                profile: "bypass",
+              },
+            },
+          };
+        }
+        if (name === "pio_libraries") {
+          if (args.mode === "deps_check") {
+            return {
+              content: [{ type: "text", text: "Deps checked" }],
+              structuredContent: {
+                mode: "deps_check",
+                ok: false,
+                environment: "esp32s3",
+                declared: [{ name: "ArduinoJson" }],
+                installed: [],
+                counts: { error: 1, warning: 0, info: 0 },
+                issues: [
+                  {
+                    severity: "error",
+                    library: "ArduinoJson",
+                    message: "Missing declared dependency ArduinoJson",
+                  },
+                ],
+                summary: "esp32s3: 1 declaration, 0 observed; 1 error",
+              },
+            };
+          }
+          return {
+            content: [{ type: "text", text: "Libs listed" }],
+            structuredContent: {
+              mode: "installed",
+              total: 1,
+              returned: 1,
+              libraries: [
+                {
+                  name: "AsyncTCP",
+                  version: "1.1.4",
+                  description: "Async TCP library for ESP32",
+                },
+              ],
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Default: esp32s3")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Config" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh Config" }));
+
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_project_context",
+        arguments: {
+          projectDir: "/Users/dev/esp32-sensor",
+          includeConfig: true,
+          validate: true,
+        },
+      });
+      expect(screen.getByText("Validation Passed")).toBeInTheDocument();
+      expect(screen.getByText("[env:esp32s3]")).toBeInTheDocument();
+      expect(screen.getByText("platform = espressif32")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Check Deps" }));
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_libraries",
+        arguments: {
+          mode: "deps_check",
+          projectDir: "/Users/dev/esp32-sensor",
+        },
+      });
+      expect(screen.getByText("Deps Issues")).toBeInTheDocument();
+      expect(
+        screen.getByText("Missing declared dependency ArduinoJson"),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "List Installed Libs" }),
+    );
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_libraries",
+        arguments: {
+          mode: "installed",
+          projectDir: "/Users/dev/esp32-sensor",
+        },
+      });
+      expect(screen.getByText("Installed Libraries (1)")).toBeInTheDocument();
+      expect(screen.getByText("AsyncTCP")).toBeInTheDocument();
+      expect(screen.getByText("1.1.4")).toBeInTheDocument();
+    });
+
+    // Option 2 Scope remains strictly free of Policy, Approvals, Audit, or Automation UI.
+    expect(screen.queryByText(/policy/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/approvals/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/audit/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/automation/i)).not.toBeInTheDocument();
+  });
 });

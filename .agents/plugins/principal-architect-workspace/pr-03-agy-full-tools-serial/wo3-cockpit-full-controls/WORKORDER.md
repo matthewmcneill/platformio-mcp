@@ -5,7 +5,7 @@ pr_id: PR-03
 title: App-only pio_app_manage_workspaces and full Cockpit controls (launcher, rack,
   workspaces, config/deps)
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/app-only.ts
 - src/agy/index.ts
@@ -48,7 +48,31 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: ba42f7aef92a5695eea774ef0b75e5680343e20d522266dec01740165b42330e
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_2caa452cabf7
+  commit_sha: 1720bc3944d02c6259346e5ddeb2c15b97c517dd
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/shared/styles.css
+  - src/agy/index.ts
+  - src/agy/tools/app-only.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/pr03-project-build-tools.test.ts
+  - tests/agy/pr03-serial-diag-tools.test.ts
+  - tests/agy/server-protocol.test.ts
+  - tests/agy/size-symbols.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  1.66s (transform 446ms, setup 0ms, import 1.15s,
+    tests 1.32s, environment 1.73s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-03.3 — `pio_app_manage_workspaces` & Full Cockpit Controls

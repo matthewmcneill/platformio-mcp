@@ -1180,3 +1180,56 @@ body {
   flex-direction: column;
   gap: 3px;
 }
+
+/* ============================================================================
+ * Cockpit Full Controls (Workspaces Manager, Launcher, Rack Actions, Config)
+ * ============================================================================ */
+
+.agy-cockpit-ws-add-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-cockpit-ws-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.agy-cockpit-launcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 8px;
+  border: 1px solid var(--agy-border-secondary);
+  border-radius: var(--agy-radius-sm);
+  background: var(--agy-bg-primary);
+}
+
+.agy-launcher-actions,
+.agy-rack-actions,
+.agy-config-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-rack-actions {
+  margin-left: auto;
+}
+
+.agy-btn--danger {
+  border-color: var(--agy-text-danger);
+  background: var(--agy-bg-danger);
+  color: var(--agy-text-danger);
+}
+
+.agy-cockpit-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+}

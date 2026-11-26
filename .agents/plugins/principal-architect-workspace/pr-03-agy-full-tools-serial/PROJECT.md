@@ -58,9 +58,9 @@ work_orders:
   title: App-only pio_app_manage_workspaces and full Cockpit controls (launcher, rack,
     workspaces, config/deps)
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 1720bc3944d02c6259346e5ddeb2c15b97c517dd
 - id: WO-03.4
   slug: wo4-serial-workbench-app
   title: Serial Monitor Workbench single-file MCP App, placeholder test fix, and 3-bundle

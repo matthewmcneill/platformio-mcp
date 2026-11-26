@@ -3,7 +3,7 @@
  * Initializes standalone Option-2 policy bypass mode, constructs the isolated
  * McpServer, wires UI resources, EventTracker, PrefsStore, unified AgySerialService,
  * stdio transport, optional advanced tools gate, and graceful shutdown cleanup
- * across 27 standard tools (22 model + 5 app-only).
+ * across 28 standard tools (22 model + 6 app-only).
  *
  * Provides:
  * - AgyCliArgs: Parsed Antigravity server CLI flags.
@@ -13,7 +13,7 @@
  * - parseCliArgs: Parses `--plugin-data`, `--help`, and `--version`.
  * - pathsReferToSameFile: Symlink-safe filesystem path equality helper.
  * - registerMvpModelTools: Registers all 22 model-facing MCP tools.
- * - createAgyServer: Builds and configures an isolated Antigravity McpServer (22 model + 5 app-only tools).
+ * - createAgyServer: Builds and configures an isolated Antigravity McpServer (22 model + 6 app-only tools).
  * - main: CLI entrypoint connecting StdioServerTransport and shutdown hooks.
  */
 
@@ -170,7 +170,7 @@ export function pathsReferToSameFile(
 /**
  * Creates an isolated Antigravity McpServer with Option-2 policy bypass enabled,
  * UI preferences storage, started EventTracker, unified AgySerialService,
- * consolidated UI resources, and all 27 standard tools (22 model-facing + 5 app-only),
+ * consolidated UI resources, and all 28 standard tools (22 model-facing + 6 app-only),
  * plus optional advanced tools when `PIO_AGY_ENABLE_ADVANCED_TOOLS === "true"`.
  *
  * @param options - Optional pluginDataDir, EventTracker, AgySerialService, and scanner overrides.

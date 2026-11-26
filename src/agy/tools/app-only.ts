@@ -1,8 +1,9 @@
 /**
  * Antigravity App-Only UI Plumbing Tools
- * Registers the 5 MVP app-only MCP tools (`_meta.ui.visibility: ["app"]`) for
+ * Registers the 6 app-only MCP tools (`_meta.ui.visibility: ["app"]`) for
  * single-flight workbench hydration, coalesced delta polling, bounded secret-redacted
- * log tail reading, atomic UI preferences persistence, and interactive ELF size symbol querying.
+ * log tail reading, atomic UI preferences persistence, interactive ELF size symbol
+ * querying, and non-polluting workspace registry management.
  *
  * Provides:
  * - MAX_APP_LOG_TAIL_BYTES: Strict 128 KB ceiling for log tail reads.
@@ -12,7 +13,8 @@
  * - PioAppReadLogTailInputSchema: Zod raw input shape for pio_app_read_log_tail.
  * - PioAppSavePrefsInputSchema: Zod raw input shape for pio_app_save_prefs.
  * - PioAppQuerySizeSymbolsInputSchema: Zod raw input shape for pio_app_query_size_symbols.
- * - registerMvpAppTools: Registers all 5 MVP app-only tools on McpServer.
+ * - PioAppManageWorkspacesInputSchema: Zod raw input shape for pio_app_manage_workspaces.
+ * - registerMvpAppTools: Registers all 6 app-only tools on McpServer.
  */
 
 import fs from "node:fs";
@@ -24,7 +26,7 @@ import type { SizeSymbol } from "../../core/analysis/size-parser.js";
 import { firmwareSizeReport } from "../../tools/analysis.js";
 import { listDevices } from "../../tools/devices.js";
 import { getSpoolerStates } from "../../tools/monitor.js";
-import { getProjectContext } from "../../tools/projects.js";
+import { getProjectContext, isValidProject } from "../../tools/projects.js";
 import { redactSecretsInText } from "../../core/policy/redact.js";
 import type { ProjectContext, SerialDevice } from "../../types.js";
 import {
@@ -36,7 +38,11 @@ import { PlatformIOError } from "../../utils/errors.js";
 import { hardwareLockManager } from "../../utils/lock-manager.js";
 import { SERVER_DATA_DIR } from "../../utils/paths.js";
 import { validateProjectPath } from "../../utils/validation.js";
-import { getWorkspaces } from "../../utils/workspace-registry.js";
+import {
+  addWorkspace,
+  getWorkspaces,
+  rewriteRegistry,
+} from "../../utils/workspace-registry.js";
 import { dispatchAgyTool } from "../dispatch.js";
 import {
   buildAgyToolResult,
@@ -55,6 +61,7 @@ const MAX_APP_DELTA_BYTES = 128 * 1024;
 const MAX_APP_IDLE_DELTA_BYTES = 2 * 1024;
 const MAX_APP_PREFS_BYTES = 4 * 1024;
 const MAX_APP_SIZE_SYMBOLS_BYTES = 128 * 1024;
+const MAX_APP_WORKSPACES_BYTES = 32 * 1024;
 const DEFAULT_SIZE_SYMBOLS_LIMIT = 50;
 const MAX_SIZE_SYMBOLS_LIMIT = 200;
 const MAX_SNAPSHOT_COMMANDS = 25;
@@ -135,6 +142,14 @@ export const PioAppQuerySizeSymbolsInputSchema = {
     .string()
     .regex(/^[a-fA-F0-9]{64}$/)
     .optional(),
+};
+
+/**
+ * Zod raw input shape accepted by `pio_app_manage_workspaces`.
+ */
+export const PioAppManageWorkspacesInputSchema = {
+  action: z.enum(["list", "add", "remove"]),
+  dir: z.string().optional(),
 };
 
 function compactCommandRecord(record: CommandRecord): Record<string, unknown> {
@@ -500,8 +515,28 @@ function matchesSizeSearchText(symbol: SizeSymbol, searchText: string): boolean 
   return nameMatch || fileMatch;
 }
 
+function resolveActiveWorkspaceFromPrefs(prefs: UiPrefs): string | undefined {
+  return prefs.activeWorkspace?.trim() ? prefs.activeWorkspace : undefined;
+}
+
+function isSameWorkspacePath(left: string, right: string): boolean {
+  const resolvedLeft = path.resolve(left);
+  const resolvedRight = path.resolve(right);
+  if (resolvedLeft === resolvedRight) {
+    return true;
+  }
+  try {
+    if (fs.existsSync(resolvedLeft) && fs.existsSync(resolvedRight)) {
+      return fs.realpathSync(resolvedLeft) === fs.realpathSync(resolvedRight);
+    }
+  } catch {
+    // Fall back to resolved string comparison when realpath fails.
+  }
+  return false;
+}
+
 /**
- * Registers the 5 MVP app-only UI plumbing tools (`_meta.ui.visibility: ["app"]`)
+ * Registers the 6 app-only UI plumbing tools (`_meta.ui.visibility: ["app"]`)
  * on an Antigravity McpServer instance.
  *
  * @param server - High-level McpServer instance.
@@ -547,7 +582,7 @@ export function registerMvpAppTools(
           const workspaces = await listWorkspacesBounded();
           const activeProjectDir =
             ctx.projectDir ??
-            prefs.activeWorkspace ??
+            resolveActiveWorkspaceFromPrefs(prefs) ??
             deps.tracker.getLastWorkspaceDir() ??
             workspaces[0];
 
@@ -670,7 +705,7 @@ export function registerMvpAppTools(
             : undefined;
           const activeProjectDir =
             ctx.projectDir ??
-            prefs.activeWorkspace ??
+            resolveActiveWorkspaceFromPrefs(prefs) ??
             delta.lastWorkspaceDir ??
             deps.tracker.getLastWorkspaceDir() ??
             workspaces?.[0];
@@ -991,6 +1026,124 @@ export function registerMvpAppTools(
             widget: "size",
             text: `Matched ${matched.length} symbol(s) for ${args.environment} (showing ${pageSymbols.length} from offset ${offset}).`,
             structuredContent: boundedPayload,
+          });
+        },
+        { recordCommand: false, emitActivity: false },
+      ),
+  );
+
+  // 6. pio_app_manage_workspaces
+  registerAppTool(
+    server,
+    "pio_app_manage_workspaces",
+    {
+      title: "App Manage Workspaces",
+      description:
+        "App-only workspace registry manager supporting list, add, and remove actions without mutating command history or activity revision.",
+      inputSchema: PioAppManageWorkspacesInputSchema,
+      annotations: {
+        title: "App Manage Workspaces",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { visibility: ["app"] },
+      },
+    },
+    async (args) =>
+      dispatchAgyTool(
+        "pio_app_manage_workspaces",
+        undefined,
+        async () => {
+          if (args.action === "list") {
+            const workspaces = await listWorkspacesBounded();
+            const prefs = deps.prefsStore.get();
+            const activeProjectDir =
+              resolveActiveWorkspaceFromPrefs(prefs) ?? workspaces[0] ?? null;
+            const payload = enforceStructuredContentCeiling(
+              {
+                action: "list",
+                workspaces,
+                activeProjectDir,
+                prefs,
+              },
+              MAX_APP_WORKSPACES_BYTES,
+            );
+            return buildAgyToolResult({
+              text: `Listed ${workspaces.length} registered workspace(s).`,
+              structuredContent: payload,
+            });
+          }
+
+          const rawDir = args.dir?.trim() ?? "";
+          if (!rawDir) {
+            throw new PlatformIOError(
+              `Provide a non-empty 'dir' path when action is '${args.action}'.`,
+              "INVALID_PROJECT_DIR",
+            );
+          }
+
+          const validated = validateNonRootWorkspace(rawDir);
+
+          if (args.action === "add") {
+            const validProject = await isValidProject(validated);
+            if (!validProject) {
+              throw new PlatformIOError(
+                "Directory must contain a valid platformio.ini.",
+                "INVALID_PLATFORMIO_PROJECT",
+                { dir: validated },
+              );
+            }
+
+            await addWorkspace(validated);
+            const workspaces = await listWorkspacesBounded();
+            const prefs = deps.prefsStore.save({ activeWorkspace: validated });
+            const payload = enforceStructuredContentCeiling(
+              {
+                action: "add",
+                workspaces,
+                activeProjectDir: validated,
+                prefs,
+              },
+              MAX_APP_WORKSPACES_BYTES,
+            );
+            return buildAgyToolResult({
+              text: `Added workspace ${validated} (${workspaces.length} total).`,
+              structuredContent: payload,
+            });
+          }
+
+          // action === "remove"
+          const existing = await getWorkspaces();
+          const remaining = existing
+            .filter((ws) => !isSameWorkspacePath(ws, validated))
+            .slice(0, MAX_SNAPSHOT_WORKSPACES);
+          await rewriteRegistry(remaining);
+
+          let prefs = deps.prefsStore.get();
+          const currentActive = resolveActiveWorkspaceFromPrefs(prefs);
+          if (currentActive && isSameWorkspacePath(currentActive, validated)) {
+            prefs = deps.prefsStore.save({
+              activeWorkspace: remaining[0] ?? "",
+            });
+          }
+
+          const activeProjectDir =
+            resolveActiveWorkspaceFromPrefs(prefs) ?? remaining[0] ?? null;
+          const payload = enforceStructuredContentCeiling(
+            {
+              action: "remove",
+              workspaces: remaining,
+              activeProjectDir,
+              prefs,
+            },
+            MAX_APP_WORKSPACES_BYTES,
+          );
+          return buildAgyToolResult({
+            text: `Removed workspace ${validated} (${remaining.length} remaining).`,
+            structuredContent: payload,
           });
         },
         { recordCommand: false, emitActivity: false },

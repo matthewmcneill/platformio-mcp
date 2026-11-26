@@ -33,6 +33,8 @@ vi.mock("../../src/tools/analysis.js", () => ({
 
 vi.mock("../../src/utils/workspace-registry.js", () => ({
   getWorkspaces: hoistedMocks.getWorkspaces,
+  addWorkspace: vi.fn(),
+  rewriteRegistry: vi.fn(),
 }));
 
 vi.mock("../../src/utils/command-registry.js", () => ({
@@ -54,6 +56,7 @@ vi.mock("../../src/tools/projects.js", () => ({
   getProjectContext: hoistedMocks.getProjectContext,
   getProjectConfig: vi.fn(),
   getSystemInfo: vi.fn(),
+  isValidProject: vi.fn().mockResolvedValue(true),
 }));
 
 import { portalEvents } from "../../src/api/events.js";

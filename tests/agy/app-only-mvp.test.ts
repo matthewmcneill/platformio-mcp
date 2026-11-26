@@ -15,10 +15,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoistedMocks = vi.hoisted(() => ({
   getProjectContext: vi.fn(),
+  isValidProject: vi.fn(),
   listDevices: vi.fn(),
   getSpoolerStates: vi.fn(),
   getWorkspaces: vi.fn(),
   addWorkspace: vi.fn(),
+  rewriteRegistry: vi.fn(),
   getCommandHistory: vi.fn(),
   findCommandAcrossWorkspaces: vi.fn(),
   registerCommand: vi.fn(),
@@ -27,6 +29,7 @@ const hoistedMocks = vi.hoisted(() => ({
 
 vi.mock("../../src/tools/projects.js", () => ({
   getProjectContext: hoistedMocks.getProjectContext,
+  isValidProject: hoistedMocks.isValidProject,
   getProjectConfig: vi.fn(),
   getSystemInfo: vi.fn(),
 }));
@@ -42,6 +45,7 @@ vi.mock("../../src/tools/monitor.js", () => ({
 vi.mock("../../src/utils/workspace-registry.js", () => ({
   getWorkspaces: hoistedMocks.getWorkspaces,
   addWorkspace: hoistedMocks.addWorkspace,
+  rewriteRegistry: hoistedMocks.rewriteRegistry,
 }));
 
 vi.mock("../../src/utils/command-registry.js", () => ({
@@ -60,6 +64,7 @@ import { disablePolicyBypassMode } from "../../src/core/policy/bypass.js";
 import { hardwareLockManager } from "../../src/utils/lock-manager.js";
 
 const EXPECTED_ALL_TOOL_NAMES = [
+  "pio_app_manage_workspaces",
   "pio_app_poll_delta",
   "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
@@ -90,6 +95,7 @@ const EXPECTED_ALL_TOOL_NAMES = [
 ];
 
 const EXPECTED_APP_ONLY_NAMES = [
+  "pio_app_manage_workspaces",
   "pio_app_poll_delta",
   "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
@@ -97,7 +103,7 @@ const EXPECTED_APP_ONLY_NAMES = [
   "pio_app_snapshot",
 ];
 
-describe("Antigravity 5 MVP app-only tools", () => {
+describe("Antigravity 6 app-only tools", () => {
   let tempRoot: string;
   let pluginDataDir: string;
   let dataDir: string;
@@ -138,6 +144,9 @@ describe("Antigravity 5 MVP app-only tools", () => {
       },
     });
     hoistedMocks.getWorkspaces.mockResolvedValue([projectDir]);
+    hoistedMocks.addWorkspace.mockResolvedValue(undefined);
+    hoistedMocks.rewriteRegistry.mockResolvedValue(undefined);
+    hoistedMocks.isValidProject.mockResolvedValue(true);
     hoistedMocks.getCommandHistory.mockReturnValue([]);
     hoistedMocks.findCommandAcrossWorkspaces.mockResolvedValue(undefined);
     hoistedMocks.registerCommand.mockResolvedValue(undefined);
@@ -181,7 +190,7 @@ describe("Antigravity 5 MVP app-only tools", () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it("exposes all 27 tools on raw tools/list with visibility:['app'] strictly on the 5 app-only tools", async () => {
+  it("exposes all 28 tools on raw tools/list with visibility:['app'] strictly on the 6 app-only tools", async () => {
     const listed = await client.listTools();
     expect(listed.tools.map((t) => t.name).sort()).toEqual(
       EXPECTED_ALL_TOOL_NAMES,
@@ -215,6 +224,11 @@ describe("Antigravity 5 MVP app-only tools", () => {
     }
 
     expect(byName.get("pio_app_save_prefs")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
+    expect(byName.get("pio_app_manage_workspaces")?.annotations).toMatchObject({
       readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
@@ -516,5 +530,139 @@ describe("Antigravity 5 MVP app-only tools", () => {
       success: false,
       code: "INVALID_PROJECT_DIR",
     });
+  });
+
+  it("manages workspaces (list, add, remove) without mutating command history or tracker revision", async () => {
+    const secondProjectDir = path.join(tempRoot, "second-firmware");
+    fs.mkdirSync(secondProjectDir, { recursive: true });
+
+    const activitySpy = vi.fn();
+    const workspaceSpy = vi.fn();
+    portalEvents.on("agent_activity", activitySpy);
+    portalEvents.on("workspace_state", workspaceSpy);
+
+    try {
+      const initialRev = ctx.tracker.getRevision();
+
+      // 1. list
+      const listRes = await client.callTool({
+        name: "pio_app_manage_workspaces",
+        arguments: { action: "list" },
+      });
+      expect(listRes.isError).toBeUndefined();
+      expect(listRes.structuredContent).toMatchObject({
+        action: "list",
+        workspaces: [projectDir],
+        activeProjectDir: projectDir,
+      });
+      expect(measureJsonBytes(listRes.structuredContent)).toBeLessThan(
+        32 * 1024,
+      );
+
+      // 2. Reject filesystem root '/' and empty dir
+      const fsRoot = path.parse(process.cwd()).root;
+      for (const badDir of [fsRoot, "   "]) {
+        const badRes = await client.callTool({
+          name: "pio_app_manage_workspaces",
+          arguments: { action: "add", dir: badDir },
+        });
+        expect(badRes.isError).toBe(true);
+        expect(badRes.structuredContent).toMatchObject({
+          success: false,
+          code: "INVALID_PROJECT_DIR",
+        });
+      }
+
+      // 3. Reject non-PlatformIO directory (isValidProject === false)
+      hoistedMocks.isValidProject.mockResolvedValueOnce(false);
+      const invalidRes = await client.callTool({
+        name: "pio_app_manage_workspaces",
+        arguments: { action: "add", dir: secondProjectDir },
+      });
+      expect(invalidRes.isError).toBe(true);
+      expect(invalidRes.structuredContent).toMatchObject({
+        success: false,
+        code: "INVALID_PLATFORMIO_PROJECT",
+      });
+      expect(hoistedMocks.addWorkspace).not.toHaveBeenCalled();
+
+      // 4. Add valid workspace
+      let registered = [projectDir];
+      hoistedMocks.addWorkspace.mockImplementation(async (dir: string) => {
+        if (!registered.includes(dir)) {
+          registered = [dir, ...registered];
+        }
+      });
+      hoistedMocks.getWorkspaces.mockImplementation(async () => registered);
+
+      const addRes = await client.callTool({
+        name: "pio_app_manage_workspaces",
+        arguments: { action: "add", dir: secondProjectDir },
+      });
+      expect(addRes.isError).toBeUndefined();
+      expect(hoistedMocks.addWorkspace).toHaveBeenCalledWith(
+        path.resolve(secondProjectDir),
+      );
+      expect(addRes.structuredContent).toMatchObject({
+        action: "add",
+        workspaces: [path.resolve(secondProjectDir), projectDir],
+        activeProjectDir: path.resolve(secondProjectDir),
+        prefs: { activeWorkspace: path.resolve(secondProjectDir) },
+      });
+      expect(measureJsonBytes(addRes.structuredContent)).toBeLessThan(
+        32 * 1024,
+      );
+
+      // 5. Remove active workspace -> falls back to remaining workspace
+      hoistedMocks.rewriteRegistry.mockImplementation(async (dirs: string[]) => {
+        registered = [...dirs];
+      });
+      const removeFirstRes = await client.callTool({
+        name: "pio_app_manage_workspaces",
+        arguments: { action: "remove", dir: secondProjectDir },
+      });
+      expect(removeFirstRes.isError).toBeUndefined();
+      expect(hoistedMocks.rewriteRegistry).toHaveBeenCalledWith([projectDir]);
+      expect(removeFirstRes.structuredContent).toMatchObject({
+        action: "remove",
+        workspaces: [projectDir],
+        activeProjectDir: projectDir,
+        prefs: { activeWorkspace: projectDir },
+      });
+
+      // 6. Remove last workspace -> clears activeWorkspace cleanly and snapshot returns null
+      const removeLastRes = await client.callTool({
+        name: "pio_app_manage_workspaces",
+        arguments: { action: "remove", dir: projectDir },
+      });
+      expect(removeLastRes.isError).toBeUndefined();
+      expect(hoistedMocks.rewriteRegistry).toHaveBeenLastCalledWith([]);
+      expect(removeLastRes.structuredContent).toMatchObject({
+        action: "remove",
+        workspaces: [],
+        activeProjectDir: null,
+        prefs: { activeWorkspace: "" },
+      });
+
+      const snapAfterRemove = await client.callTool({
+        name: "pio_app_snapshot",
+        arguments: {},
+      });
+      expect(snapAfterRemove.isError).toBeUndefined();
+      expect(snapAfterRemove.structuredContent).toMatchObject({
+        activeProjectDir: null,
+        workspaces: [],
+      });
+
+      // Strict { recordCommand: false, emitActivity: false } invariant
+      expect(ctx.tracker.getRevision()).toBe(initialRev);
+      expect(hoistedMocks.registerCommand).not.toHaveBeenCalled();
+      expect(hoistedMocks.updateCommandStatus).not.toHaveBeenCalled();
+      expect(activitySpy).not.toHaveBeenCalled();
+      expect(workspaceSpy).not.toHaveBeenCalled();
+    } finally {
+      portalEvents.off("agent_activity", activitySpy);
+      portalEvents.off("workspace_state", workspaceSpy);
+    }
   });
 });

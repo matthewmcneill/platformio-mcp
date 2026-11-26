@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type FormEvent,
   type JSX,
 } from "react";
 import {
@@ -43,16 +44,26 @@ import {
   normalizeSourceFilter,
   normalizeSpoolers,
   parseCockpitPayload,
+  parseDepsCheckResult,
+  parseInstalledLibsResult,
   parseLogTailResult,
+  parseManageWorkspacesResult,
+  parseProjectContextResult,
   parseSavePrefsResult,
+  parseSerialActionSession,
+  parseSerialStatusSessions,
   type CockpitAppProps,
   type CockpitCommandRecord,
+  type CockpitDepsCheckResult,
   type CockpitFocusTab,
+  type CockpitInstalledLibsResult,
   type CockpitLockState,
   type CockpitLogDrawerState,
   type CockpitPrefs,
   type CockpitProjectContext,
+  type CockpitProjectContextResult,
   type CockpitSerialDevice,
+  type CockpitSerialSession,
   type CockpitSourceFilter,
   type CockpitSpoolerState,
   type CockpitTaskRecord,
@@ -258,6 +269,28 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const [logOpenNotice, setLogOpenNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Full Cockpit controls state (workspaces, command launcher, serial sessions, config/deps).
+  const [showAddWorkspace, setShowAddWorkspace] = useState<boolean>(false);
+  const [newWorkspacePath, setNewWorkspacePath] = useState<string>("");
+  const [isManagingWorkspace, setIsManagingWorkspace] = useState<boolean>(false);
+  const [selectedEnv, setSelectedEnv] = useState<string>("");
+  const [selectedPort, setSelectedPort] = useState<string>("");
+  const [runningLauncherAction, setRunningLauncherAction] = useState<string | null>(null);
+  const [launcherNotice, setLauncherNotice] = useState<string | null>(null);
+  const [isReleasingLock, setIsReleasingLock] = useState<boolean>(false);
+  const [serialSessions, setSerialSessions] = useState<CockpitSerialSession[]>([]);
+  const [serialBusyKey, setSerialBusyKey] = useState<string | null>(null);
+  const [configBusyAction, setConfigBusyAction] = useState<string | null>(null);
+  const [projectContextDetails, setProjectContextDetails] = useState<
+    CockpitProjectContextResult | undefined
+  >(undefined);
+  const [depsCheckResult, setDepsCheckResult] = useState<
+    CockpitDepsCheckResult | undefined
+  >(undefined);
+  const [installedLibsResult, setInstalledLibsResult] = useState<
+    CockpitInstalledLibsResult | undefined
+  >(undefined);
+
   // Refs for race-free async callbacks, poller closures, and StrictMode idempotency.
   const isMountedRef = useRef<boolean>(false);
   const initialHydrationStartedRef = useRef<boolean>(false);
@@ -337,8 +370,15 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       setRevision(incomingRev);
 
       if (payload.hasActiveProjectDir) {
+        const changedDir =
+          payload.activeProjectDir !== activeProjectDirRef.current;
         activeProjectDirRef.current = payload.activeProjectDir;
         setActiveProjectDir(payload.activeProjectDir);
+        if (changedDir) {
+          setProjectContextDetails(undefined);
+          setDepsCheckResult(undefined);
+          setInstalledLibsResult(undefined);
+        }
       }
 
       if (payload.workspaces !== undefined) {
@@ -387,10 +427,49 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     [],
   );
 
+  const fetchSerialStatus = useCallback(
+    async (
+      projectDir?: string | null,
+      options: { interactive?: boolean } = {},
+    ): Promise<void> => {
+      if (!app) {
+        return;
+      }
+      const args: Record<string, unknown> = { action: "status" };
+      if (projectDir && projectDir.trim().length > 0) {
+        args.projectDir = projectDir;
+      }
+      try {
+        const invoke = () =>
+          app.callServerTool({
+            name: "pio_serial_monitor",
+            arguments: args,
+          });
+        const res = options.interactive
+          ? await queue.enqueueInteractive(invoke)
+          : await queue.enqueueBackground(invoke);
+        if (!isMountedRef.current || res.isError) {
+          return;
+        }
+        const parsed = parseSerialStatusSessions(res.structuredContent);
+        if (parsed !== null) {
+          setSerialSessions(parsed);
+        }
+      } catch {
+        // Non-fatal background refresh; leave existing sessions intact.
+      }
+    },
+    [app, queue],
+  );
+
   const fetchSnapshot = useCallback(
     async (
       args: { projectDir?: string },
-      options: { isInitial?: boolean; forceApply?: boolean } = {},
+      options: {
+        isInitial?: boolean;
+        forceApply?: boolean;
+        preserveActionError?: boolean;
+      } = {},
     ): Promise<void> => {
       if (!app) {
         return;
@@ -411,26 +490,41 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           return;
         }
         if (res.isError) {
-          setActionError(
-            extractToolErrorMessage(res, "Failed to load workbench snapshot."),
-          );
+          if (!options.preserveActionError) {
+            setActionError(
+              extractToolErrorMessage(
+                res,
+                "Failed to load workbench snapshot.",
+              ),
+            );
+          }
           return;
         }
-        setActionError(null);
+        if (!options.preserveActionError) {
+          setActionError(null);
+        }
         applyHydrationPayload(res.structuredContent, {
           source: "snapshot",
           forceApply: options.forceApply,
         });
+        const parsed = parseCockpitPayload(res.structuredContent);
+        const targetDir =
+          parsed?.activeProjectDir ??
+          args.projectDir ??
+          activeProjectDirRef.current;
+        void fetchSerialStatus(targetDir, { interactive: false });
         pollerRef.current?.notifyActivity();
       } catch (err) {
         if (!isMountedRef.current) {
           return;
         }
-        setActionError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load workbench snapshot.",
-        );
+        if (!options.preserveActionError) {
+          setActionError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load workbench snapshot.",
+          );
+        }
       } finally {
         if (isMountedRef.current) {
           if (options.isInitial) {
@@ -441,7 +535,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         }
       }
     },
-    [app, applyHydrationPayload, queue],
+    [app, applyHydrationPayload, fetchSerialStatus, queue],
   );
 
   const handleDelta = useCallback((delta: DeltaPollResult) => {
@@ -926,6 +1020,581 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const spoolerEntries = Object.entries(spoolers);
   const canOpenFullLog = Boolean(effectiveTaskId || selectedLogPath);
 
+  const availableEnvs = useMemo(
+    () => projectContext?.environments ?? [],
+    [projectContext?.environments],
+  );
+  const effectiveEnv =
+    selectedEnv && availableEnvs.includes(selectedEnv)
+      ? selectedEnv
+      : (projectContext?.defaultEnvironment ?? availableEnvs[0] ?? "");
+  const effectivePort =
+    selectedPort && devices.some((d) => d.port === selectedPort)
+      ? selectedPort
+      : (devices[0]?.port ?? "");
+
+  const selectedTaskStatus = selectedTask?.status ?? selectedCommand?.status;
+  const isSelectedTaskRunning =
+    Boolean(effectiveTaskId) && selectedTaskStatus === "running";
+
+  const handleAddWorkspaceSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const dir = newWorkspacePath.trim();
+    if (!app || !dir) {
+      return;
+    }
+    setIsManagingWorkspace(true);
+    setActionError(null);
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_app_manage_workspaces",
+          arguments: { action: "add", dir },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        setActionError(
+          extractToolErrorMessage(res, "Failed to add workspace."),
+        );
+        return;
+      }
+
+      const parsed = parseManageWorkspacesResult(res.structuredContent);
+      const nextDir = parsed?.activeProjectDir ?? dir;
+      if (parsed) {
+        setWorkspaces(parsed.workspaces);
+        if (parsed.prefs) {
+          prefsRef.current = parsed.prefs;
+          setPrefs(parsed.prefs);
+        }
+      }
+      activeProjectDirRef.current = nextDir;
+      setActiveProjectDir(nextDir);
+      selectedTaskIdRef.current = null;
+      setSelectedTaskId(null);
+      setDrawer(INITIAL_DRAWER_STATE);
+      setLogOpenNotice(null);
+      setProjectContextDetails(undefined);
+      setDepsCheckResult(undefined);
+      setInstalledLibsResult(undefined);
+      setNewWorkspacePath("");
+      setShowAddWorkspace(false);
+
+      await fetchSnapshot(nextDir ? { projectDir: nextDir } : {}, {
+        forceApply: true,
+      });
+      pollerRef.current?.notifyActivity();
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error ? err.message : "Failed to add workspace.",
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setIsManagingWorkspace(false);
+      }
+    }
+  };
+
+  const handleRemoveWorkspace = async () => {
+    if (!app || !activeProjectDir) {
+      return;
+    }
+    setIsManagingWorkspace(true);
+    setActionError(null);
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_app_manage_workspaces",
+          arguments: { action: "remove", dir: activeProjectDir },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        setActionError(
+          extractToolErrorMessage(res, "Failed to remove workspace."),
+        );
+        return;
+      }
+
+      const parsed = parseManageWorkspacesResult(res.structuredContent);
+      const nextDir = parsed ? parsed.activeProjectDir : null;
+      if (parsed) {
+        setWorkspaces(parsed.workspaces);
+        if (parsed.prefs) {
+          prefsRef.current = parsed.prefs;
+          setPrefs(parsed.prefs);
+        }
+      }
+      activeProjectDirRef.current = nextDir;
+      setActiveProjectDir(nextDir);
+      selectedTaskIdRef.current = null;
+      setSelectedTaskId(null);
+      setDrawer(INITIAL_DRAWER_STATE);
+      setLogOpenNotice(null);
+      setProjectContextDetails(undefined);
+      setDepsCheckResult(undefined);
+      setInstalledLibsResult(undefined);
+
+      await fetchSnapshot(nextDir ? { projectDir: nextDir } : {}, {
+        forceApply: true,
+      });
+      pollerRef.current?.notifyActivity();
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error ? err.message : "Failed to remove workspace.",
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setIsManagingWorkspace(false);
+      }
+    }
+  };
+
+  const runLauncherCommand = async (
+    toolName:
+      | "pio_build"
+      | "pio_clean"
+      | "pio_check"
+      | "pio_test"
+      | "pio_flash",
+    label: string,
+  ) => {
+    if (!app || !activeProjectDir) {
+      return;
+    }
+    setRunningLauncherAction(label);
+    setLauncherNotice(null);
+    setActionError(null);
+    let hadError = false;
+    const args: Record<string, unknown> = {
+      projectDir: activeProjectDir,
+      ...(effectiveEnv ? { environment: effectiveEnv } : {}),
+    };
+    if (toolName === "pio_flash" && effectivePort) {
+      args.port = effectivePort;
+    }
+
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: toolName,
+          arguments: args,
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        hadError = true;
+        setActionError(
+          extractToolErrorMessage(res, `${label} command failed.`),
+        );
+      } else {
+        setLauncherNotice(`${label} finished.`);
+      }
+      await fetchSnapshot(
+        activeProjectDir ? { projectDir: activeProjectDir } : {},
+        { forceApply: true, preserveActionError: hadError },
+      );
+      pollerRef.current?.notifyActivity();
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error ? err.message : `${label} command failed.`,
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setRunningLauncherAction(null);
+      }
+    }
+  };
+
+  const handleCancelRunningTask = async () => {
+    if (!app || !effectiveTaskId) {
+      return;
+    }
+    setRunningLauncherAction("Cancel");
+    setActionError(null);
+    let hadError = false;
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_task_control",
+          arguments: {
+            action: "cancel_task",
+            taskId: effectiveTaskId,
+            ...(activeProjectDir ? { projectDir: activeProjectDir } : {}),
+          },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        hadError = true;
+        setActionError(
+          extractToolErrorMessage(res, "Failed to cancel running task."),
+        );
+      } else {
+        setLauncherNotice(`Cancelled ${effectiveTaskId}.`);
+      }
+      await fetchSnapshot(
+        activeProjectDir ? { projectDir: activeProjectDir } : {},
+        { forceApply: true, preserveActionError: hadError },
+      );
+      pollerRef.current?.notifyActivity();
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error ? err.message : "Failed to cancel running task.",
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setRunningLauncherAction(null);
+      }
+    }
+  };
+
+  const handleReleaseLock = async () => {
+    if (!app || !lockState.isLocked) {
+      return;
+    }
+    setIsReleasingLock(true);
+    setActionError(null);
+    let hadError = false;
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_task_control",
+          arguments: {
+            action: "release_lock",
+            ...(lockState.sessionId ? { sessionId: lockState.sessionId } : {}),
+            ...(activeProjectDir ? { projectDir: activeProjectDir } : {}),
+          },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        hadError = true;
+        setActionError(
+          extractToolErrorMessage(res, "Failed to release hardware lock."),
+        );
+      }
+      await fetchSnapshot(
+        activeProjectDir ? { projectDir: activeProjectDir } : {},
+        { forceApply: true, preserveActionError: hadError },
+      );
+      pollerRef.current?.notifyActivity();
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error ? err.message : "Failed to release hardware lock.",
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setIsReleasingLock(false);
+      }
+    }
+  };
+
+  const handleStartSerial = async (port: string) => {
+    if (!app || !activeProjectDir) {
+      return;
+    }
+    setSerialBusyKey(port);
+    setActionError(null);
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_serial_monitor",
+          arguments: {
+            action: "start",
+            projectDir: activeProjectDir,
+            port,
+          },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        setActionError(
+          extractToolErrorMessage(
+            res,
+            `Failed to start serial monitor on ${port}.`,
+          ),
+        );
+        return;
+      }
+      const started = parseSerialActionSession(res.structuredContent);
+      if (started) {
+        setSerialSessions((prev) => [
+          started,
+          ...prev.filter((item) => item.sessionId !== started.sessionId),
+        ]);
+      }
+      await fetchSerialStatus(activeProjectDir, { interactive: true });
+      await fetchSnapshot({ projectDir: activeProjectDir }, { forceApply: true });
+      pollerRef.current?.notifyActivity();
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : `Failed to start serial monitor on ${port}.`,
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setSerialBusyKey(null);
+      }
+    }
+  };
+
+  const handleStopSerial = async (sessionId: string) => {
+    if (!app || !sessionId) {
+      return;
+    }
+    setSerialBusyKey(sessionId);
+    setActionError(null);
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_serial_monitor",
+          arguments: {
+            action: "stop",
+            sessionId,
+          },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        setActionError(
+          extractToolErrorMessage(
+            res,
+            `Failed to stop serial session ${sessionId}.`,
+          ),
+        );
+        return;
+      }
+      const stopped = parseSerialActionSession(res.structuredContent);
+      if (stopped) {
+        setSerialSessions((prev) =>
+          prev.map((item) =>
+            item.sessionId === stopped.sessionId ? stopped : item,
+          ),
+        );
+      }
+      await fetchSerialStatus(activeProjectDir, { interactive: true });
+      await fetchSnapshot(
+        activeProjectDir ? { projectDir: activeProjectDir } : {},
+        { forceApply: true },
+      );
+      pollerRef.current?.notifyActivity();
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : `Failed to stop serial session ${sessionId}.`,
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setSerialBusyKey(null);
+      }
+    }
+  };
+
+  const handleInspectSpoolLog = async (
+    spoolLogPath: string,
+    projectDir?: string,
+  ) => {
+    if (!app || !spoolLogPath) {
+      return;
+    }
+    setIsOpeningLog(true);
+    setLogOpenNotice(null);
+    setActionError(null);
+    try {
+      const opened = await openWorkspaceFile(app, spoolLogPath);
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (opened) {
+        setLogOpenNotice("Opened spool log in side pane.");
+        return;
+      }
+      await readTailIntoDrawer({
+        logPath: spoolLogPath,
+        projectDir: projectDir ?? activeProjectDir ?? undefined,
+      });
+    } finally {
+      if (isMountedRef.current) {
+        setIsOpeningLog(false);
+      }
+    }
+  };
+
+  const handleRefreshConfig = async () => {
+    if (!app || !activeProjectDir) {
+      return;
+    }
+    setConfigBusyAction("config");
+    setActionError(null);
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_project_context",
+          arguments: {
+            projectDir: activeProjectDir,
+            includeConfig: true,
+            validate: true,
+          },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        setActionError(
+          extractToolErrorMessage(res, "Failed to refresh project config."),
+        );
+        return;
+      }
+      const parsed = parseProjectContextResult(res.structuredContent);
+      if (parsed) {
+        setProjectContextDetails(parsed);
+        if (parsed.context) {
+          projectContextRef.current = parsed.context;
+          setProjectContext(parsed.context);
+        }
+      }
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error ? err.message : "Failed to refresh project config.",
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setConfigBusyAction(null);
+      }
+    }
+  };
+
+  const handleCheckDeps = async () => {
+    if (!app || !activeProjectDir) {
+      return;
+    }
+    setConfigBusyAction("deps");
+    setActionError(null);
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_libraries",
+          arguments: {
+            mode: "deps_check",
+            projectDir: activeProjectDir,
+          },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        setActionError(
+          extractToolErrorMessage(res, "Failed to check dependencies."),
+        );
+        return;
+      }
+      const parsed = parseDepsCheckResult(res.structuredContent);
+      if (parsed) {
+        setDepsCheckResult(parsed);
+      }
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error ? err.message : "Failed to check dependencies.",
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setConfigBusyAction(null);
+      }
+    }
+  };
+
+  const handleListInstalledLibs = async () => {
+    if (!app || !activeProjectDir) {
+      return;
+    }
+    setConfigBusyAction("libs");
+    setActionError(null);
+    try {
+      const res = await queue.enqueueInteractive(() =>
+        app.callServerTool({
+          name: "pio_libraries",
+          arguments: {
+            mode: "installed",
+            projectDir: activeProjectDir,
+          },
+        }),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (res.isError) {
+        setActionError(
+          extractToolErrorMessage(res, "Failed to list installed libraries."),
+        );
+        return;
+      }
+      const parsed = parseInstalledLibsResult(res.structuredContent);
+      if (parsed) {
+        setInstalledLibsResult(parsed);
+      }
+    } catch (err) {
+      if (!isMountedRef.current) {
+        return;
+      }
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Failed to list installed libraries.",
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setConfigBusyAction(null);
+      }
+    }
+  };
+
   return (
     <main
       className="agy-cockpit"
@@ -975,7 +1644,12 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
               className="agy-select agy-cockpit-ws-select"
               value={activeProjectDir ?? ""}
               onChange={handleWorkspaceChange}
-              disabled={!isConnected || isSavingPrefs || workspaceOptions.length === 0}
+              disabled={
+                !isConnected ||
+                isSavingPrefs ||
+                isManagingWorkspace ||
+                workspaceOptions.length === 0
+              }
             >
               {workspaceOptions.length === 0 ? (
                 <option value="">No workspaces registered</option>
@@ -987,6 +1661,29 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
               ))}
             </select>
           </label>
+
+          <button
+            type="button"
+            className="agy-btn agy-btn--xs"
+            onClick={() => setShowAddWorkspace((prev) => !prev)}
+            disabled={!isConnected || isManagingWorkspace}
+          >
+            + Add Workspace
+          </button>
+
+          <button
+            type="button"
+            className="agy-btn agy-btn--xs"
+            onClick={() => void handleRemoveWorkspace()}
+            disabled={
+              !isConnected ||
+              !activeProjectDir ||
+              isManagingWorkspace ||
+              isSavingPrefs
+            }
+          >
+            Remove
+          </button>
 
           <label className="agy-field agy-field--inline">
             <span className="agy-field-label">Source</span>
@@ -1014,6 +1711,47 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
             <span>Auto-track</span>
           </label>
         </div>
+
+        {showAddWorkspace && (
+          <form
+            className="agy-cockpit-ws-add-form"
+            aria-label="Add workspace form"
+            onSubmit={(event) => void handleAddWorkspaceSubmit(event)}
+          >
+            <input
+              type="text"
+              aria-label="Workspace path"
+              className="agy-input agy-cockpit-ws-input"
+              placeholder="/path/to/platformio-project"
+              value={newWorkspacePath}
+              onChange={(event) => setNewWorkspacePath(event.target.value)}
+              disabled={isManagingWorkspace}
+            />
+            <button
+              type="submit"
+              className="agy-btn agy-btn--xs"
+              disabled={
+                !isConnected ||
+                isManagingWorkspace ||
+                newWorkspacePath.trim().length === 0
+              }
+            >
+              {isManagingWorkspace ? "Adding..." : "Submit"}
+            </button>
+            <button
+              type="button"
+              className="agy-btn agy-btn--xs"
+              aria-label="Dismiss add workspace"
+              disabled={isManagingWorkspace}
+              onClick={() => {
+                setShowAddWorkspace(false);
+                setNewWorkspacePath("");
+              }}
+            >
+              Dismiss
+            </button>
+          </form>
+        )}
 
         {(activeProjectDir || projectContext) && (
           <div className="agy-cockpit-context-bar">
@@ -1128,7 +1866,111 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         >
           <div className="agy-panel-header">
             <h2 className="agy-panel-title">Task Stream</h2>
-            <span className="agy-badge">{filteredCommands.length}</span>
+            <div className="agy-command-badges">
+              {runningLauncherAction ? (
+                <span className="agy-badge agy-badge--info" role="status">
+                  Running {runningLauncherAction}...
+                </span>
+              ) : launcherNotice ? (
+                <span className="agy-badge agy-badge--success">
+                  {launcherNotice}
+                </span>
+              ) : null}
+              <span className="agy-badge">{filteredCommands.length}</span>
+            </div>
+          </div>
+
+          <div
+            className="agy-cockpit-launcher"
+            role="group"
+            aria-label="Command Launcher"
+          >
+            <label className="agy-field agy-field--inline">
+              <span className="agy-field-label">Env</span>
+              <select
+                aria-label="Target environment"
+                className="agy-select"
+                value={effectiveEnv}
+                onChange={(event) => setSelectedEnv(event.target.value)}
+                disabled={
+                  !isConnected ||
+                  runningLauncherAction !== null ||
+                  availableEnvs.length === 0
+                }
+              >
+                {availableEnvs.length === 0 ? (
+                  <option value="">Default</option>
+                ) : (
+                  availableEnvs.map((envName) => (
+                    <option key={envName} value={envName}>
+                      {envName}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+
+            {devices.length > 0 && (
+              <label className="agy-field agy-field--inline">
+                <span className="agy-field-label">Port</span>
+                <select
+                  aria-label="Target port"
+                  className="agy-select"
+                  value={effectivePort}
+                  onChange={(event) => setSelectedPort(event.target.value)}
+                  disabled={!isConnected || runningLauncherAction !== null}
+                >
+                  {devices.map((device) => (
+                    <option key={device.port} value={device.port}>
+                      {device.detectedBoard
+                        ? `${device.port} (${device.detectedBoard})`
+                        : `${device.port} (${device.description})`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <div className="agy-launcher-actions">
+              {(
+                [
+                  { tool: "pio_build", label: "Build" },
+                  { tool: "pio_clean", label: "Clean" },
+                  { tool: "pio_check", label: "Check" },
+                  { tool: "pio_test", label: "Test" },
+                  { tool: "pio_flash", label: "Flash" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.tool}
+                  type="button"
+                  className="agy-btn agy-btn--xs"
+                  disabled={
+                    !isConnected ||
+                    !activeProjectDir ||
+                    runningLauncherAction !== null
+                  }
+                  onClick={() => void runLauncherCommand(item.tool, item.label)}
+                >
+                  {runningLauncherAction === item.label
+                    ? `${item.label}...`
+                    : item.label}
+                </button>
+              ))}
+
+              {isSelectedTaskRunning && effectiveTaskId ? (
+                <button
+                  type="button"
+                  className="agy-btn agy-btn--xs agy-btn--danger"
+                  disabled={!isConnected || runningLauncherAction !== null}
+                  onClick={() => void handleCancelRunningTask()}
+                >
+                  {runningLauncherAction === "Cancel"
+                    ? "Cancelling..."
+                    : "Cancel"}
+                </button>
+              ) : null}
+            </div>
           </div>
 
           {filteredCommands.length === 0 ? (
@@ -1307,11 +2149,6 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
               <span className="agy-mono agy-cockpit-path" title={selectedLogPath}>
                 {selectedLogPath}
               </span>
-              {logOpenNotice ? (
-                <span className="agy-badge agy-badge--success">
-                  {logOpenNotice}
-                </span>
-              ) : null}
             </div>
           ) : null}
 
@@ -1331,71 +2168,6 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                 : "Select a task to inspect buffered live logs."
             }
           />
-
-          {drawer.open && (
-            <aside
-              className="agy-log-drawer"
-              aria-label="Full Log Tail Drawer"
-            >
-              <div className="agy-log-drawer-header">
-                <div className="agy-panel-title-group">
-                  <h3 className="agy-drawer-title">Full Log Tail</h3>
-                  <span className="agy-badge">
-                    {drawer.bytesReturned} bytes
-                  </span>
-                  {drawer.truncated ? (
-                    <span className="agy-badge agy-badge--warning">
-                      Truncated
-                    </span>
-                  ) : null}
-                </div>
-                <div className="agy-drawer-actions">
-                  <button
-                    type="button"
-                    className="agy-btn agy-btn--xs"
-                    disabled={drawer.loading}
-                    onClick={() =>
-                      void readTailIntoDrawer({
-                        taskId: drawer.taskId,
-                        commandId: drawer.commandId,
-                        projectDir: activeProjectDir ?? undefined,
-                        logPath: drawer.requestedLogPath,
-                      })
-                    }
-                  >
-                    {drawer.loading ? "Loading..." : "Reload"}
-                  </button>
-                  <button
-                    type="button"
-                    className="agy-btn agy-btn--xs"
-                    onClick={() => setDrawer(INITIAL_DRAWER_STATE)}
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-
-              <div className="agy-log-meta-row">
-                <span className="agy-mono agy-cockpit-path">
-                  {drawer.logPath ?? "In-memory tracker buffer"}
-                </span>
-              </div>
-
-              {drawer.loading ? (
-                <p className="agy-empty-note">Loading redacted log tail...</p>
-              ) : drawer.error ? (
-                <p role="alert" className="agy-error-note">
-                  {drawer.error}
-                </p>
-              ) : (
-                <SafeAnsiLog
-                  text={drawer.text}
-                  className="agy-log-drawer-viewer"
-                  emptyLabel="Log file is empty."
-                />
-              )}
-            </aside>
-          )}
         </section>
 
         {/* Panel 3: Hardware & Port Lock Status Rack */}
@@ -1411,13 +2183,25 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         >
           <div className="agy-panel-header">
             <h2 className="agy-panel-title">Hardware &amp; Lock Custody</h2>
-            <span
-              className={`agy-badge ${
-                lockState.isLocked ? "agy-badge--warning" : "agy-badge--success"
-              }`}
-            >
-              {lockState.isLocked ? "Locked" : "Unlocked"}
-            </span>
+            <div className="agy-command-badges">
+              <span
+                className={`agy-badge ${
+                  lockState.isLocked ? "agy-badge--warning" : "agy-badge--success"
+                }`}
+              >
+                {lockState.isLocked ? "Locked" : "Unlocked"}
+              </span>
+              {lockState.isLocked ? (
+                <button
+                  type="button"
+                  className="agy-btn agy-btn--xs"
+                  disabled={!isConnected || isReleasingLock}
+                  onClick={() => void handleReleaseLock()}
+                >
+                  {isReleasingLock ? "Releasing..." : "Release Lock"}
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <div className="agy-lock-summary">
@@ -1458,6 +2242,22 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                           {device.detectedBoard}
                         </span>
                       ) : null}
+                      <div className="agy-rack-actions">
+                        <button
+                          type="button"
+                          className="agy-btn agy-btn--xs"
+                          disabled={
+                            !isConnected ||
+                            !activeProjectDir ||
+                            serialBusyKey !== null
+                          }
+                          onClick={() => void handleStartSerial(device.port)}
+                        >
+                          {serialBusyKey === device.port
+                            ? "Starting..."
+                            : "Start Serial"}
+                        </button>
+                      </div>
                     </div>
                     <div className="agy-subtitle">{device.description}</div>
                     {device.hwid ? (
@@ -1471,40 +2271,176 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
 
           <div className="agy-rack-section">
             <h3 className="agy-rack-heading">
+              Serial Sessions ({serialSessions.length})
+            </h3>
+            {serialSessions.length === 0 ? (
+              <p className="agy-empty-note">No direct serial sessions.</p>
+            ) : (
+              <ul className="agy-rack-list">
+                {serialSessions.map((session) => {
+                  const isOpen =
+                    session.state === "open" || session.state === "authorizing";
+                  return (
+                    <li key={session.sessionId} className="agy-rack-item">
+                      <div className="agy-rack-item-top">
+                        <span className="agy-mono agy-rack-port">
+                          {session.path}
+                        </span>
+                        <span
+                          className={`agy-badge ${
+                            isOpen ? "agy-badge--success" : ""
+                          }`}
+                        >
+                          {session.state}
+                        </span>
+                        <span className="agy-badge">
+                          {session.baudRate} baud
+                        </span>
+                        <div className="agy-rack-actions">
+                          {isOpen ? (
+                            <button
+                              type="button"
+                              className="agy-btn agy-btn--xs"
+                              disabled={!isConnected || serialBusyKey !== null}
+                              onClick={() =>
+                                void handleStopSerial(session.sessionId)
+                              }
+                            >
+                              {serialBusyKey === session.sessionId
+                                ? "Stopping..."
+                                : "Stop Serial"}
+                            </button>
+                          ) : null}
+                          {session.spoolLogPath ? (
+                            <button
+                              type="button"
+                              className="agy-btn agy-btn--xs"
+                              disabled={!isConnected || isOpeningLog}
+                              onClick={() =>
+                                void handleInspectSpoolLog(
+                                  session.spoolLogPath!,
+                                  session.projectDir,
+                                )
+                              }
+                            >
+                              Inspect Spool Log
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="agy-mono agy-rack-hwid">
+                        Session: {session.sessionId}
+                      </div>
+                      {session.spoolLogPath ? (
+                        <div className="agy-mono agy-rack-hwid">
+                          Spool: {session.spoolLogPath}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div className="agy-rack-section">
+            <h3 className="agy-rack-heading">
               Active Spoolers ({spoolerEntries.length})
             </h3>
             {spoolerEntries.length === 0 ? (
               <p className="agy-empty-note">No active monitor spoolers.</p>
             ) : (
               <ul className="agy-rack-list">
-                {spoolerEntries.map(([port, spooler]) => (
-                  <li key={port} className="agy-rack-item">
-                    <div className="agy-rack-item-top">
-                      <span className="agy-mono agy-rack-port">{port}</span>
-                      {spooler.baudRate ? (
-                        <span className="agy-badge">
-                          {spooler.baudRate} baud
-                        </span>
-                      ) : null}
-                      {spooler.environment ? (
-                        <span className="agy-badge agy-badge--info">
-                          {spooler.environment}
-                        </span>
-                      ) : null}
-                    </div>
-                    {spooler.taskId ? (
-                      <div className="agy-mono agy-rack-hwid">
-                        Task: {spooler.taskId}
+                {spoolerEntries.map(([port, spooler]) => {
+                  const matchedSession =
+                    serialSessions.find(
+                      (s) =>
+                        s.path === port &&
+                        (s.state === "open" || s.state === "authorizing"),
+                    ) ?? serialSessions.find((s) => s.path === port);
+                  const spoolerSessionId =
+                    typeof spooler.sessionId === "string" &&
+                    spooler.sessionId.trim().length > 0
+                      ? spooler.sessionId
+                      : matchedSession?.sessionId;
+                  const spoolLogPath =
+                    (typeof spooler.spoolLogPath === "string" &&
+                    spooler.spoolLogPath.trim().length > 0
+                      ? spooler.spoolLogPath
+                      : undefined) ??
+                    (typeof spooler.logFile === "string" &&
+                    spooler.logFile.trim().length > 0
+                      ? spooler.logFile
+                      : undefined) ??
+                    matchedSession?.spoolLogPath;
+
+                  return (
+                    <li key={port} className="agy-rack-item">
+                      <div className="agy-rack-item-top">
+                        <span className="agy-mono agy-rack-port">{port}</span>
+                        {spooler.baudRate ? (
+                          <span className="agy-badge">
+                            {spooler.baudRate} baud
+                          </span>
+                        ) : null}
+                        {spooler.environment ? (
+                          <span className="agy-badge agy-badge--info">
+                            {spooler.environment}
+                          </span>
+                        ) : null}
+                        <div className="agy-rack-actions">
+                          {spoolerSessionId && !matchedSession ? (
+                            <button
+                              type="button"
+                              className="agy-btn agy-btn--xs"
+                              disabled={!isConnected || serialBusyKey !== null}
+                              onClick={() =>
+                                void handleStopSerial(spoolerSessionId)
+                              }
+                            >
+                              {serialBusyKey === spoolerSessionId
+                                ? "Stopping..."
+                                : "Stop Serial"}
+                            </button>
+                          ) : null}
+                          {spoolLogPath && !matchedSession?.spoolLogPath ? (
+                            <button
+                              type="button"
+                              className="agy-btn agy-btn--xs"
+                              disabled={!isConnected || isOpeningLog}
+                              onClick={() =>
+                                void handleInspectSpoolLog(
+                                  spoolLogPath,
+                                  typeof spooler.projectDir === "string"
+                                    ? spooler.projectDir
+                                    : undefined,
+                                )
+                              }
+                            >
+                              Inspect Spool Log
+                            </button>
+                          ) : null}
+                        </div>
                       </div>
-                    ) : null}
-                  </li>
-                ))}
+                      {spooler.taskId ? (
+                        <div className="agy-mono agy-rack-hwid">
+                          Task: {spooler.taskId}
+                        </div>
+                      ) : null}
+                      {spoolLogPath ? (
+                        <div className="agy-mono agy-rack-hwid">
+                          Spool: {spoolLogPath}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
         </section>
 
-        {/* Panel 4: Workspace Config */}
+        {/* Panel 4: Config & Deps */}
         <section
           id="cockpit-panel-config"
           role="tabpanel"
@@ -1516,12 +2452,50 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           }`}
         >
           <div className="agy-panel-header">
-            <h2 className="agy-panel-title">Workspace Config</h2>
-            {projectContext?.defaultEnvironment ? (
-              <span className="agy-badge agy-badge--info">
-                {projectContext.defaultEnvironment}
-              </span>
-            ) : null}
+            <div className="agy-panel-title-group">
+              <h2 className="agy-panel-title">Config &amp; Deps</h2>
+              {projectContext?.defaultEnvironment ? (
+                <span className="agy-badge agy-badge--info">
+                  {projectContext.defaultEnvironment}
+                </span>
+              ) : null}
+            </div>
+            <div className="agy-config-actions">
+              <button
+                type="button"
+                className="agy-btn agy-btn--xs"
+                disabled={
+                  !isConnected || !activeProjectDir || configBusyAction !== null
+                }
+                onClick={() => void handleRefreshConfig()}
+              >
+                {configBusyAction === "config"
+                  ? "Refreshing..."
+                  : "Refresh Config"}
+              </button>
+              <button
+                type="button"
+                className="agy-btn agy-btn--xs"
+                disabled={
+                  !isConnected || !activeProjectDir || configBusyAction !== null
+                }
+                onClick={() => void handleCheckDeps()}
+              >
+                {configBusyAction === "deps" ? "Checking..." : "Check Deps"}
+              </button>
+              <button
+                type="button"
+                className="agy-btn agy-btn--xs"
+                disabled={
+                  !isConnected || !activeProjectDir || configBusyAction !== null
+                }
+                onClick={() => void handleListInstalledLibs()}
+              >
+                {configBusyAction === "libs"
+                  ? "Listing..."
+                  : "List Installed Libs"}
+              </button>
+            </div>
           </div>
 
           {!projectContext ? (
@@ -1573,8 +2547,206 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
               <dd>{prefs.updatedAt ?? "Not saved yet"}</dd>
             </dl>
           )}
+
+          {projectContextDetails ? (
+            <div className="agy-rack-section">
+              <div className="agy-panel-title-group">
+                <h3 className="agy-rack-heading">Resolved Config &amp; Validation</h3>
+                {projectContextDetails.validation ? (
+                  <span
+                    className={`agy-badge ${
+                      projectContextDetails.validation.success
+                        ? "agy-badge--success"
+                        : "agy-badge--warning"
+                    }`}
+                  >
+                    {projectContextDetails.validation.success
+                      ? "Validation Passed"
+                      : "Validation Issues"}
+                  </span>
+                ) : null}
+              </div>
+              {projectContextDetails.validation?.missingConfigEntries.length ? (
+                <p className="agy-error-note">
+                  Missing config:{" "}
+                  {projectContextDetails.validation.missingConfigEntries.join(
+                    ", ",
+                  )}
+                </p>
+              ) : null}
+              {projectContextDetails.configSections.length === 0 ? (
+                <p className="agy-empty-note">No resolved config sections returned.</p>
+              ) : (
+                <ul className="agy-rack-list">
+                  {projectContextDetails.configSections.map((sec) => (
+                    <li key={sec.section} className="agy-rack-item">
+                      <div className="agy-mono agy-rack-port">
+                        [{sec.section}]
+                      </div>
+                      {sec.entries.map((entry) => (
+                        <div key={entry.key} className="agy-mono agy-rack-hwid">
+                          {entry.key} = {entry.value}
+                        </div>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : null}
+
+          {depsCheckResult ? (
+            <div className="agy-rack-section">
+              <div className="agy-panel-title-group">
+                <h3 className="agy-rack-heading">Dependency Check</h3>
+                <span
+                  className={`agy-badge ${
+                    depsCheckResult.ok
+                      ? "agy-badge--success"
+                      : "agy-badge--danger"
+                  }`}
+                >
+                  {depsCheckResult.ok ? "Deps OK" : "Deps Issues"}
+                </span>
+                {depsCheckResult.environment ? (
+                  <span className="agy-badge agy-mono">
+                    {depsCheckResult.environment}
+                  </span>
+                ) : null}
+                <span className="agy-badge">
+                  {depsCheckResult.counts.error} err /{" "}
+                  {depsCheckResult.counts.warning} warn /{" "}
+                  {depsCheckResult.counts.info} info
+                </span>
+              </div>
+              <p className="agy-subtitle">{depsCheckResult.summary}</p>
+              {depsCheckResult.issues.length > 0 ? (
+                <ul className="agy-rack-list">
+                  {depsCheckResult.issues.map((issue, idx) => (
+                    <li key={`${issue.severity}-${idx}`} className="agy-rack-item">
+                      <div className="agy-rack-item-top">
+                        <span
+                          className={`agy-badge ${
+                            issue.severity === "error"
+                              ? "agy-badge--danger"
+                              : issue.severity === "warning"
+                                ? "agy-badge--warning"
+                                : "agy-badge--info"
+                          }`}
+                        >
+                          {issue.severity}
+                        </span>
+                        {issue.library ? (
+                          <span className="agy-mono">{issue.library}</span>
+                        ) : null}
+                      </div>
+                      <div className="agy-subtitle">{issue.message}</div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+
+          {installedLibsResult ? (
+            <div className="agy-rack-section">
+              <div className="agy-panel-title-group">
+                <h3 className="agy-rack-heading">
+                  Installed Libraries ({installedLibsResult.total})
+                </h3>
+              </div>
+              {installedLibsResult.libraries.length === 0 ? (
+                <p className="agy-empty-note">No installed libraries found.</p>
+              ) : (
+                <ul className="agy-rack-list">
+                  {installedLibsResult.libraries.map((lib) => (
+                    <li
+                      key={`${lib.name}-${lib.version ?? "any"}`}
+                      className="agy-rack-item"
+                    >
+                      <div className="agy-rack-item-top">
+                        <span className="agy-mono agy-rack-port">{lib.name}</span>
+                        {lib.version ? (
+                          <span className="agy-badge agy-mono">
+                            {lib.version}
+                          </span>
+                        ) : null}
+                      </div>
+                      {lib.description ? (
+                        <div className="agy-subtitle">{lib.description}</div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : null}
         </section>
       </div>
+
+      {logOpenNotice ? (
+        <div className="agy-card agy-cockpit-notice" role="status">
+          <span className="agy-badge agy-badge--success">{logOpenNotice}</span>
+        </div>
+      ) : null}
+
+      {drawer.open && (
+        <aside className="agy-log-drawer" aria-label="Full Log Tail Drawer">
+          <div className="agy-log-drawer-header">
+            <div className="agy-panel-title-group">
+              <h3 className="agy-drawer-title">Full Log Tail</h3>
+              <span className="agy-badge">{drawer.bytesReturned} bytes</span>
+              {drawer.truncated ? (
+                <span className="agy-badge agy-badge--warning">Truncated</span>
+              ) : null}
+            </div>
+            <div className="agy-drawer-actions">
+              <button
+                type="button"
+                className="agy-btn agy-btn--xs"
+                disabled={drawer.loading}
+                onClick={() =>
+                  void readTailIntoDrawer({
+                    taskId: drawer.taskId,
+                    commandId: drawer.commandId,
+                    projectDir: activeProjectDir ?? undefined,
+                    logPath: drawer.requestedLogPath,
+                  })
+                }
+              >
+                {drawer.loading ? "Loading..." : "Reload"}
+              </button>
+              <button
+                type="button"
+                className="agy-btn agy-btn--xs"
+                onClick={() => setDrawer(INITIAL_DRAWER_STATE)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+
+          <div className="agy-log-meta-row">
+            <span className="agy-mono agy-cockpit-path">
+              {drawer.logPath ?? "In-memory tracker buffer"}
+            </span>
+          </div>
+
+          {drawer.loading ? (
+            <p className="agy-empty-note">Loading redacted log tail...</p>
+          ) : drawer.error ? (
+            <p role="alert" className="agy-error-note">
+              {drawer.error}
+            </p>
+          ) : (
+            <SafeAnsiLog
+              text={drawer.text}
+              className="agy-log-drawer-viewer"
+              emptyLabel="Log file is empty."
+            />
+          )}
+        </aside>
+      )}
     </main>
   );
 }
