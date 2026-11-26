@@ -5,9 +5,6 @@
 ### [docseed-39b92d45] In [`src/api/server.ts`](../src/api/server.ts#L498-L514), `POST /api/safety/approvals/:id/approve` and `/deny` require `requireApprovalAuthority`:
 `invariant · kind: semantic · anchors: src/api/server.ts · source_doc: docs/mcp-apps-investigation.md · evidence: doc:docs/mcp-apps-investigation.md`
 
-### [docseed-44e2e30a] **Hard Boundary:** `src/agy/` **never** imports [`src/api/server.ts`](../src/api/server.ts), [`src/index.ts`](../src/index.ts), `src/adapters/*`, `web/*`, or `plugins/platformio-mcp/*`. All runtime execution goes exclusively through `src/tools/*`, `src/core/*`, `src/utils/*`, `src/boards/*`, and the `portalEvents` bus in [`src/api/events.ts`](../src/api/events.ts).
-`invariant · kind: semantic · anchors: src/api/server.ts, src/index.ts, src/api/events.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
-
 ### [docseed-5e85cfa5] An `operator: true` `HttpOnly; SameSite=Strict` session cookie minted **exclusively** via [`getOperatorDashboardStatus`](../src/api/server.ts#L387-L389) (called only by local CLI `pio-agent dashboard --operator`), combined with exact `Origin` matching and `X-Pio-Dashboard-Approval: 1`; **OR**
 `invariant · kind: semantic · anchors: src/api/server.ts · source_doc: docs/mcp-apps-investigation.md · evidence: doc:docs/mcp-apps-investigation.md`
 

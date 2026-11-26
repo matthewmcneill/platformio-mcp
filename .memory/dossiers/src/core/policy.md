@@ -20,8 +20,10 @@
 ### [docseed-b1b81d1b] [MODIFY] [`src/core/policy/default-policy.ts`](../src/core/policy/default-policy.ts)
 `invariant · kind: semantic · anchors: src/core/policy/default-policy.ts · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
 
-### [docseed-b71ef77b] **Project & User Overrides Preserved**: Adding a workspace `.pio-mcp-policy.json` (e.g., `{"profile": "read_only"}` or `{"profile": "build_only"}`) or setting `PIO_MCP_POLICY_FILE` continues to restrict `pio-antigravity` automatically via [`loadEffectivePolicyState()`](../src/core/policy/load-policy.ts#L141-L233).
-`invariant · kind: semantic · anchors: src/core/policy/load-policy.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
-
 ### [docseed-bf6280a7] [NEW] [`src/core/policy/automation-policy.ts`](../src/core/policy/automation-policy.ts)
 `invariant · kind: semantic · anchors: src/core/policy/automation-policy.ts · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
+
+## Procedures / Recipes
+
+### [docseed-bc4638c3] **Default Strict Everywhere Else**: `policyBypassEnabled` in [`src/core/policy/bypass.ts`](../src/core/policy/bypass.ts) defaults strictly to `false` so existing CLI commands, legacy MCP server entrypoints, and policy tests behave 100% identically.
+`recipe · kind: procedural · anchors: src/core/policy/bypass.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`

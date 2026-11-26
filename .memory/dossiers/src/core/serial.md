@@ -2,9 +2,6 @@
 
 ## Invariants & contracts
 
-### [docseed-3c86a6e0] **Core Backing**: `SerialSessionManager` write path ([`src/core/serial/session-manager.ts`](../src/core/serial/session-manager.ts)).
-`invariant · kind: semantic · anchors: src/core/serial/session-manager.ts · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
-
 ### [docseed-e0acf2b3] **UI**: Dedicated side-pane terminal workbench backed by [`SerialSessionBuffer`](../src/core/serial/session-buffer.ts):
 `invariant · kind: semantic · anchors: src/core/serial/session-buffer.ts · source_doc: docs/mcp-apps-investigation.md · evidence: doc:docs/mcp-apps-investigation.md`
 

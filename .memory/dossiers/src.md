@@ -11,9 +11,6 @@
 ### [docseed-21c626a7] **`src/index.ts`** - Main entry point, stdio transport, tool registration
 `invariant · kind: semantic · anchors: src/index.ts · source_doc: implementation_plan.md · evidence: doc:implementation_plan.md`
 
-### [docseed-2e894bd4] **Purpose**: Single-call pre-flight snapshot collapsing project validation, declared environments, `src/` file inventory, `lib_deps`, build-cache status, firmware artifact paths, connected devices, and optional `platformio.ini` / system / policy metadata.
-`invariant · kind: semantic · anchors: src · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
-
 ### [docseed-37d0fe1e] Conversely, every MCP `tools/call` in [`src/index.ts`](../src/index.ts#L1848-L1853) executes with `actor: "agent"`, and [`src/mcp/tool-registry.ts`](../src/mcp/tool-registry.ts#L68-L98) requires every registered tool to exist in [`MCP_ACTIONS`](../src/core/action-catalog.ts) and pass [`dispatchAuthorizedAction`](../src/core/action-dispatcher.ts).
 `invariant · kind: semantic · anchors: src/index.ts, src/mcp/tool-registry.ts, src/core/action-catalog.ts, src/core/action-dispatcher.ts · source_doc: docs/mcp-apps-investigation.md · evidence: doc:docs/mcp-apps-investigation.md`
 

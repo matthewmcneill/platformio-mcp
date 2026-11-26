@@ -17,6 +17,9 @@
 ### [docseed-3f292ab5] [MODIFY] [`.skills/esp32-flash-monitor/SKILL.md`](../.skills/esp32-flash-monitor/SKILL.md)
 `invariant · kind: semantic · anchors: .skills/esp32-flash-monitor/SKILL.md · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
 
+### [docseed-4f1fd2cd] **Additive `package.json` Scripts** (existing scripts untouched):
+`invariant · kind: semantic · anchors: package.json · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
+
 ### [docseed-5136ec2d] [MODIFY] [`.agents/skills/pio-manager/SKILL.md`](../.agents/skills/pio-manager/SKILL.md)
 `invariant · kind: semantic · anchors: .agents/skills/pio-manager/SKILL.md · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
 
@@ -50,9 +53,6 @@
 ### [docseed-d9fb0755] [MODIFY] [`.skills/serial-diagnostics/SKILL.md`](../.skills/serial-diagnostics/SKILL.md)
 `invariant · kind: semantic · anchors: .skills/serial-diagnostics/SKILL.md · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
 
-### [docseed-ddeced1c] `audit_all_agent_actions: true` — preserves `.pio-mcp-workspace/audit/events.jsonl` trail.
-`invariant · kind: semantic · anchors: .pio-mcp-workspace/audit/events.jsonl · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
-
 ### [docseed-de959592] Dependency: `@modelcontextprotocol/ext-apps@^1.7.5` in [`package.json`](../package.json#L89).
 `invariant · kind: semantic · anchors: package.json · source_doc: docs/mcp-apps-investigation.md · evidence: doc:docs/mcp-apps-investigation.md`
 
@@ -69,9 +69,6 @@
 
 ### [docseed-76d301f2] [MODIFY] [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 `recipe · kind: procedural · anchors: .github/workflows/ci.yml · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
-
-### [docseed-79d433b2] **Additive `package.json` Scripts** (no changes to existing scripts):
-`recipe · kind: procedural · anchors: package.json · source_doc: docs/pio-antigravity-design-spec.md · evidence: doc:docs/pio-antigravity-design-spec.md`
 
 ### [docseed-8e303dea] The authoritative PlatformIO execution skill under [`.agents/skills/pio-manager/`](../.agents/skills/pio-manager/).
 `recipe · kind: procedural · anchors: .agents/skills/pio-manager · source_doc: docs/codex-plugin-implementation-plan.md · evidence: doc:docs/codex-plugin-implementation-plan.md`
