@@ -38,6 +38,7 @@ export interface UiPrefs {
   activeWorkspace?: string; // Currently selected PlatformIO project directory
   autoTrack?: boolean; // Whether UI follows latest agent workspace and task
   sourceFilter?: string; // Active task-stream source filter
+  hasLogsOnly?: boolean; // Whether Cockpit Tasks view filters to tasks with logs
   openTabs?: UiTabRef[]; // Currently open log/serial/file tabs
   serialFilters?: Record<string, string>; // Saved regex/text filter per serial port
   updatedAt?: string; // ISO-8601 timestamp of last atomic persistence
@@ -57,6 +58,7 @@ const UiPrefsSchema = z
     activeWorkspace: z.string().optional(),
     autoTrack: z.boolean().optional(),
     sourceFilter: z.string().optional(),
+    hasLogsOnly: z.boolean().optional(),
     openTabs: z.array(UiTabRefSchema).optional(),
     serialFilters: z.record(z.string(), z.string()).optional(),
     updatedAt: z.string().optional(),

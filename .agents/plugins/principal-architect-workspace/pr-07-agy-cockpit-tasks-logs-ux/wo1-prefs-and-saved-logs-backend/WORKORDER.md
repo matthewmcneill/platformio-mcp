@@ -4,7 +4,7 @@ wo_id: WO-07.1
 pr_id: PR-07
 title: Persist hasLogsOnly preference and list workspace saved logs in pio_app_snapshot
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/state/prefs-store.ts
 - src/agy/tools/app-only.ts
@@ -30,7 +30,22 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: c09f17ae6966d1ebc7010cd6ca1525f87714413510a68579012256dd6858f484
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 3
+  receipt_id: rcpt_a57977a97ff8
+  commit_sha: 1185d1db8314f6a50b12e3e59f162f666d460e62
+  files_modified:
+  - src/agy/state/prefs-store.ts
+  - src/agy/tools/app-only.ts
+  - tests/agy/app-only-mvp.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/prefs-store.ts"
+    "src/agy/tools/app-only.ts" && npm run agy:test: Duration  1.52s (transform 1.23s,
+    setup 0ms, import 2.59s, tests 2.10s, environment 2.03s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-07.1 — Persist `hasLogsOnly` Preference & List Saved Workspace Logs

@@ -37,9 +37,9 @@ work_orders:
   slug: wo1-prefs-and-saved-logs-backend
   title: Persist hasLogsOnly preference and list workspace saved logs in pio_app_snapshot
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 3
+  commit_sha: 1185d1db8314f6a50b12e3e59f162f666d460e62
 - id: WO-07.2
   slug: wo2-cockpit-tasks-logs-flow
   title: Overhaul Cockpit Tasks & Logs UX with attached logs, Has logs filter, smart

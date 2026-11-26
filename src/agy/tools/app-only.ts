@@ -7,6 +7,8 @@
  *
  * Provides:
  * - MAX_APP_LOG_TAIL_BYTES: Strict 128 KB ceiling for log tail reads.
+ * - MAX_SNAPSHOT_SAVED_LOGS: Maximum 30 saved workspace log entries in snapshots.
+ * - SavedWorkspaceLogEntry: Metadata shape for discovered workspace `.log` files.
  * - PioAppOnlyDeps: Dependencies injected into registerMvpAppTools.
  * - PioAppSnapshotInputSchema: Zod raw input shape for pio_app_snapshot.
  * - PioAppPollDeltaInputSchema: Zod raw input shape for pio_app_poll_delta.
@@ -14,6 +16,7 @@
  * - PioAppSavePrefsInputSchema: Zod raw input shape for pio_app_save_prefs.
  * - PioAppQuerySizeSymbolsInputSchema: Zod raw input shape for pio_app_query_size_symbols.
  * - PioAppManageWorkspacesInputSchema: Zod raw input shape for pio_app_manage_workspaces.
+ * - listWorkspaceSavedLogs: Symlink-safe scanner for `.pio-mcp-workspace/logs/`.
  * - registerMvpAppTools: Registers all 6 app-only tools on McpServer.
  */
 
@@ -67,6 +70,24 @@ const MAX_SIZE_SYMBOLS_LIMIT = 200;
 const MAX_SNAPSHOT_COMMANDS = 25;
 const MAX_SNAPSHOT_WORKSPACES = 50;
 const WORKSPACE_METADATA_DIR = ".pio-mcp-workspace";
+
+/** Maximum number of saved workspace `.log` entries returned by `pio_app_snapshot`. */
+export const MAX_SNAPSHOT_SAVED_LOGS = 30;
+
+// Supported subdirectories inside `<projectDir>/.pio-mcp-workspace/logs/`.
+const SAVED_LOG_SUBDIRS = ["build", "upload", "test", "serial"] as const;
+
+/**
+ * Metadata describing a regular `.log` file discovered inside a workspace's
+ * `.pio-mcp-workspace/logs/` directory tree.
+ */
+export interface SavedWorkspaceLogEntry {
+  path: string; // Absolute filesystem path to the regular `.log` file
+  name: string; // Base `.log` filename
+  category: string; // Log category (`logs`, `build`, `upload`, `test`, or `serial`)
+  sizeBytes: number; // File size in bytes
+  mtimeMs: number; // Last modification timestamp in milliseconds
+}
 
 /**
  * Dependencies required by the MVP app-only tool registrar.
@@ -123,6 +144,7 @@ export const PioAppSavePrefsInputSchema = {
   activeWorkspace: z.string().optional(),
   autoTrack: z.boolean().optional(),
   sourceFilter: z.string().optional(),
+  hasLogsOnly: z.boolean().optional(),
   openTabs: z.array(AppOpenTabInputSchema).max(50).optional(),
   serialFilters: z.record(z.string(), z.string()).optional(),
 };
@@ -535,6 +557,71 @@ function isSameWorkspacePath(left: string, right: string): boolean {
   return false;
 }
 
+function collectLogEntriesInDir(
+  dirPath: string,
+  category: string,
+  out: SavedWorkspaceLogEntry[],
+): void {
+  let dirEntries: string[];
+  try {
+    const dirStat = fs.lstatSync(dirPath);
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+      return;
+    }
+    dirEntries = fs.readdirSync(dirPath);
+  } catch {
+    return;
+  }
+
+  for (const entryName of dirEntries) {
+    if (!entryName.toLowerCase().endsWith(".log")) {
+      continue;
+    }
+
+    const entryPath = path.join(dirPath, entryName);
+    try {
+      const entryStat = fs.lstatSync(entryPath);
+      if (entryStat.isSymbolicLink() || !entryStat.isFile()) {
+        continue;
+      }
+      out.push({
+        path: entryPath,
+        name: entryName,
+        category,
+        sizeBytes: entryStat.size,
+        mtimeMs: entryStat.mtimeMs,
+      });
+    } catch {
+      // Skip transient ENOENT/EACCES entries without failing snapshot hydration.
+    }
+  }
+}
+
+/**
+ * Lists recent regular `.log` files under `<projectDir>/.pio-mcp-workspace/logs/`
+ * and its known subdirectories (`build`, `upload`, `test`, `serial`), skipping
+ * symlinks and non-regular files and capping at `MAX_SNAPSHOT_SAVED_LOGS` (30).
+ *
+ * @param projectDir - Active workspace directory to scan.
+ * @returns Saved log entries sorted newest `mtimeMs` first (tie-broken by `path`).
+ */
+export function listWorkspaceSavedLogs(
+  projectDir: string,
+): SavedWorkspaceLogEntry[] {
+  const logsRoot = path.resolve(projectDir, WORKSPACE_METADATA_DIR, "logs");
+  const collected: SavedWorkspaceLogEntry[] = [];
+
+  collectLogEntriesInDir(logsRoot, "logs", collected);
+  for (const subdir of SAVED_LOG_SUBDIRS) {
+    collectLogEntriesInDir(path.join(logsRoot, subdir), subdir, collected);
+  }
+
+  collected.sort(
+    (a, b) => b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path),
+  );
+  return collected.slice(0, MAX_SNAPSHOT_SAVED_LOGS);
+}
+
 /**
  * Registers the 6 app-only UI plumbing tools (`_meta.ui.visibility: ["app"]`)
  * on an Antigravity McpServer instance.
@@ -609,6 +696,11 @@ export function registerMvpAppTools(
             }
           }
 
+          const savedLogs =
+            activeProjectDir && fs.existsSync(activeProjectDir)
+              ? listWorkspaceSavedLogs(activeProjectDir)
+              : [];
+
           const payload = enforceStructuredContentCeiling(
             {
               activeProjectDir: activeProjectDir ?? null,
@@ -619,6 +711,7 @@ export function registerMvpAppTools(
               lockState,
               prefs,
               revision,
+              savedLogs,
               ...(projectContext !== undefined ? { projectContext } : {}),
             },
             MAX_APP_SNAPSHOT_BYTES,
@@ -915,6 +1008,9 @@ export function registerMvpAppTools(
           }
           if (args?.sourceFilter !== undefined) {
             patch.sourceFilter = args.sourceFilter;
+          }
+          if (args?.hasLogsOnly !== undefined) {
+            patch.hasLogsOnly = args.hasLogsOnly;
           }
           if (args?.openTabs !== undefined) {
             patch.openTabs = args.openTabs.map(normalizeOpenTab);

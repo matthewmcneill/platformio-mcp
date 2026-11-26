@@ -665,4 +665,159 @@ describe("Antigravity 6 app-only tools", () => {
       portalEvents.off("workspace_state", workspaceSpy);
     }
   });
+
+  it("persists hasLogsOnly round-trip via pio_app_save_prefs and pio_app_snapshot", async () => {
+    const enableRes = await client.callTool({
+      name: "pio_app_save_prefs",
+      arguments: { hasLogsOnly: true },
+    });
+    expect(enableRes.isError).toBeUndefined();
+    expect(enableRes.structuredContent).toMatchObject({
+      saved: true,
+      prefs: { hasLogsOnly: true },
+    });
+
+    const snapTrue = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: {},
+    });
+    expect(snapTrue.isError).toBeUndefined();
+    expect(snapTrue.structuredContent).toMatchObject({
+      prefs: { hasLogsOnly: true },
+    });
+
+    const disableRes = await client.callTool({
+      name: "pio_app_save_prefs",
+      arguments: { hasLogsOnly: false },
+    });
+    expect(disableRes.isError).toBeUndefined();
+    expect(disableRes.structuredContent).toMatchObject({
+      saved: true,
+      prefs: { hasLogsOnly: false },
+    });
+
+    const snapFalse = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: {},
+    });
+    expect(snapFalse.isError).toBeUndefined();
+    expect(snapFalse.structuredContent).toMatchObject({
+      prefs: { hasLogsOnly: false },
+    });
+    expect(new PrefsStore(pluginDataDir).get().hasLogsOnly).toBe(false);
+  });
+
+  it("discovers savedLogs newest-first, skips symlinks and non-regular/non-.log entries, caps at 30, and returns [] when absent", async () => {
+    // 1. Returns [] when .pio-mcp-workspace/logs/ does not exist.
+    const missingLogsSnap = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: {},
+    });
+    expect(missingLogsSnap.isError).toBeUndefined();
+    expect(
+      (missingLogsSnap.structuredContent as { savedLogs?: unknown[] }).savedLogs,
+    ).toEqual([]);
+
+    // 2. Populate root logs/ and all 4 subdirs plus symlink, non-.log file, and directory ending in .log.
+    const logsRoot = path.join(projectDir, ".pio-mcp-workspace", "logs");
+    const subdirs = ["build", "upload", "test", "serial"] as const;
+    for (const sub of subdirs) {
+      fs.mkdirSync(path.join(logsRoot, sub), { recursive: true });
+    }
+
+    const rootLog = path.join(logsRoot, "root-session.log");
+    const buildLogA = path.join(logsRoot, "build", "build-a.log");
+    const buildLogB = path.join(logsRoot, "build", "build-b.log");
+    const uploadLog = path.join(logsRoot, "upload", "upload-1.log");
+    const testLog = path.join(logsRoot, "test", "test-1.log");
+    const serialLog = path.join(logsRoot, "serial", "serial-1.log");
+
+    fs.writeFileSync(rootLog, "root", "utf8");
+    fs.writeFileSync(buildLogA, "buildA", "utf8");
+    fs.writeFileSync(buildLogB, "buildB", "utf8");
+    fs.writeFileSync(uploadLog, "upload", "utf8");
+    fs.writeFileSync(testLog, "test", "utf8");
+    fs.writeFileSync(serialLog, "serial", "utf8");
+
+    // Non-regular and non-.log entries that must be excluded.
+    fs.writeFileSync(path.join(logsRoot, "notes.txt"), "ignore", "utf8");
+    fs.mkdirSync(path.join(logsRoot, "dir-entry.log"), { recursive: true });
+    fs.mkdirSync(path.join(logsRoot, "other"), { recursive: true });
+    fs.writeFileSync(
+      path.join(logsRoot, "other", "ignored-subdir.log"),
+      "ignore",
+      "utf8",
+    );
+    fs.symlinkSync(buildLogA, path.join(logsRoot, "latest-build.log"));
+    fs.symlinkSync(
+      uploadLog,
+      path.join(logsRoot, "upload", "latest-upload.log"),
+    );
+
+    // Deterministic mtimes (with tie between buildLogA and buildLogB to test path tie-breaker).
+    const baseMs = 1_700_000_000_000;
+    fs.utimesSync(rootLog, new Date(baseMs + 1000), new Date(baseMs + 1000));
+    fs.utimesSync(testLog, new Date(baseMs + 2000), new Date(baseMs + 2000));
+    fs.utimesSync(uploadLog, new Date(baseMs + 3000), new Date(baseMs + 3000));
+    fs.utimesSync(buildLogB, new Date(baseMs + 4000), new Date(baseMs + 4000));
+    fs.utimesSync(buildLogA, new Date(baseMs + 4000), new Date(baseMs + 4000));
+    fs.utimesSync(serialLog, new Date(baseMs + 5000), new Date(baseMs + 5000));
+
+    const snap = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: {},
+    });
+    expect(snap.isError).toBeUndefined();
+    const savedLogs = (
+      snap.structuredContent as {
+        savedLogs: Array<{
+          path: string;
+          name: string;
+          category: string;
+          sizeBytes: number;
+          mtimeMs: number;
+        }>;
+      }
+    ).savedLogs;
+
+    expect(savedLogs.map((entry) => [entry.name, entry.category])).toEqual([
+      ["serial-1.log", "serial"],
+      ["build-a.log", "build"],
+      ["build-b.log", "build"],
+      ["upload-1.log", "upload"],
+      ["test-1.log", "test"],
+      ["root-session.log", "logs"],
+    ]);
+
+    for (const entry of savedLogs) {
+      expect(typeof entry.path).toBe("string");
+      expect(entry.sizeBytes).toBeGreaterThan(0);
+      expect(typeof entry.mtimeMs).toBe("number");
+    }
+
+    // 3. Verify 30-entry cap when > 30 .log files exist.
+    for (let i = 0; i < 32; i++) {
+      const extraPath = path.join(
+        logsRoot,
+        "build",
+        `extra-${String(i).padStart(2, "0")}.log`,
+      );
+      fs.writeFileSync(extraPath, `extra ${i}`, "utf8");
+      const ts = baseMs + 10_000 + i * 1000;
+      fs.utimesSync(extraPath, new Date(ts), new Date(ts));
+    }
+
+    const cappedSnap = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: {},
+    });
+    expect(cappedSnap.isError).toBeUndefined();
+    const cappedSc = cappedSnap.structuredContent as {
+      savedLogs: Array<{ name: string; mtimeMs: number }>;
+    };
+    expect(cappedSc.savedLogs).toHaveLength(30);
+    expect(cappedSc.savedLogs[0]?.name).toBe("extra-31.log");
+    expect(cappedSc.savedLogs[29]?.name).toBe("extra-02.log");
+    expect(measureJsonBytes(cappedSc)).toBeLessThan(256 * 1024);
+  });
 });
