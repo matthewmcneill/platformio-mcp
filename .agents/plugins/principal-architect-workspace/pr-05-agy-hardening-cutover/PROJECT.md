@@ -55,9 +55,9 @@ work_orders:
   slug: wo3-minimal-core-diff-cutover
   title: Minimal-Core-Mutation CI test gate and final design specification cutover
   complexity: mechanical
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: bd3abba68721ff0a08ba19a23974f76a8ff7a193
 ---
 
 # PR-05 — Concurrency & CSP Hardening, Full Regression Gate & Parallel Plugin Cutover

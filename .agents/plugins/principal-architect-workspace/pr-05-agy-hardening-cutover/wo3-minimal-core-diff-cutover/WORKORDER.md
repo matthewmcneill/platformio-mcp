@@ -4,7 +4,7 @@ wo_id: WO-05.3
 pr_id: PR-05
 title: Minimal-Core-Mutation CI test gate and final design specification cutover
 complexity: mechanical
-status: PENDING
+status: COMPLETED
 allowed_files:
 - tests/agy/minimal-core-mutation.test.ts
 - docs/pio-antigravity-design-spec.md
@@ -26,7 +26,21 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: af13c09e0fabe8ae1bb5e9fcf5657c2afdb59fca2f6ee9a59338a26125515a68
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_46b3195e657c
+  commit_sha: bd3abba68721ff0a08ba19a23974f76a8ff7a193
+  files_modified:
+  - docs/pio-antigravity-design-spec.md
+  - tests/agy/minimal-core-mutation.test.ts
+  verification_summary: npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    "src/core/action-dispatcher.ts" "src/core/policy/bypass.ts" "src/core/policy/load-policy.ts"
+    "src/core/policy/revision-guard.ts" && npm run agy:test && node plugins/pio-antigravity/scripts/install-dev-symlink.m
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-05.3 — Minimal-Core-Mutation CI Gate & Final Design Spec Cutover

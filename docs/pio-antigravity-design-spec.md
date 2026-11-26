@@ -8,7 +8,7 @@
 | **Fork Architecture** | Isolated additive layer (`src/agy/`, `apps/`, `plugins/pio-antigravity/`, `tests/agy/`) over Option-2 4-file policy bypass in `src/core/` with untouched `src/tools/`, `src/utils/`, `src/boards/`, `src/api/`, `src/index.ts`, and `web/` |
 | **Policy Posture** | **Option 2 Surgical 3-Choke-Point Policy Bypass** (`standalone` in-memory state enabled on `src/agy/index.ts` boot; default `false` elsewhere; zero `default-policy.yaml`, zero `ACTION_POLICY_MAP`, zero `.pio-mcp-policy.json` interference; safety annotations + `hardwareLockManager` + `redactSecretsInText` retained) |
 | **Protocol Stack** | `@modelcontextprotocol/sdk/server/mcp.js` (`McpServer`), `@modelcontextprotocol/ext-apps/server` (`registerAppTool`, `registerAppResource`, `RESOURCE_MIME_TYPE`), `@modelcontextprotocol/ext-apps` & `@modelcontextprotocol/ext-apps/react` (`v1.7.5`), Antigravity extensions (`com.google.antigravity/ui`, `com.google.antigravity/message`, `com.google.antigravity/toggle-aux-pane`) |
-| **Status** | `PR-01` Foundation Implemented (`14` MVP tools: `10` model + `4` app-only, `3` consolidated `ui://` resource endpoints, parallel `plugins/pio-antigravity/` bundle); `PR-02`–`PR-05` complete `28` tools (`22` model + `6` app-only) & single-file React MCP Apps |
+| **Status** | `PR-01`–`PR-05` Complete: Option-2 4-file surgical bypass, 28 standard tools = 22 model + 6 app-only + 2 optional advanced tools in `src/agy/tools/advanced.ts`, 3 consolidated single-file MCP Apps |
 
 ---
 
@@ -25,7 +25,7 @@
 | **Event Bus & Telemetry** | [`src/agy/state/event-tracker.ts`](../src/agy/state/event-tracker.ts) (`EventTracker`) attaches listeners to the `portalEvents` `EventEmitter` singleton exported by [`src/api/events.ts`](../src/api/events.ts) (`revision` counter, per-domain dirty flags, redacted log ring buffers, lazy 15s hardware scan). [`src/api/server.ts`](../src/api/server.ts) (Express/Socket.IO) is **never imported**. | **0** |
 | **MCP Server & Tool Catalog** | [`src/agy/index.ts`](../src/agy/index.ts) (`createAgyServer`) instantiates `McpServer` (`@modelcontextprotocol/sdk/server/mcp.js`) and registers tools/resources with `registerAppTool` and `registerAppResource` (`@modelcontextprotocol/ext-apps/server`). Completely bypasses [`src/index.ts`](../src/index.ts), `MCP_ACTIONS`, and `src/adapters/*`. | **0** |
 | **TypeScript Build** | Root [`tsconfig.json`](../tsconfig.json) already specifies `"include": ["src/**/*"]`, `"outDir": "./build"`, `"module": "NodeNext"`, and `"strict": true`. `src/agy/**/*.ts` compiles automatically into `build/agy/` with zero `tsconfig.json` edits. | **0** |
-| **MCP Apps Frontend (`apps/`)** | Dedicated Vite + React 18 + `@modelcontextprotocol/ext-apps` single-file workspace (`PR-02`–`PR-04`) producing **3 consolidated bundles**: `cockpit.html`, `serial.html`, `diagnostics.html`. Zero Ant Design, zero Socket.IO, zero imports from `web/`. Prior to `PR-02`, [`src/agy/resources.ts`](../src/agy/resources.ts) serves clean CSP-compliant placeholder HTML5 fallbacks. | **0** |
+| **MCP Apps Frontend (`apps/`)** | Dedicated Vite + React 18 + `@modelcontextprotocol/ext-apps` single-file workspace (`PR-02`–`PR-04`) producing **3 consolidated bundles**: `cockpit.html`, `serial.html`, `diagnostics.html`. Zero Ant Design, zero Socket.IO, zero imports from `web/`. [`src/agy/resources.ts`](../src/agy/resources.ts) serves these bundles from `apps/dist/` (or clean CSP-compliant placeholder HTML5 fallbacks if missing). | **0** |
 | **Plugin Packaging & Tests** | Symlink-safe parallel Antigravity plugin under `plugins/pio-antigravity/` and Node-only Vitest suite under `tests/agy/`. Coexists cleanly alongside `plugins/platformio-mcp/`. | **0** *(additive `agy:*` scripts in `package.json`)* |
 
 ### 1.2 One-Way Dependency Architecture
@@ -47,14 +47,14 @@ flowchart TB
     DISP["Unified Dispatcher + Result Envelope (dispatch.ts, result.ts)"]
     RES["3-Bundle UI Resource Registry (resources.ts)"]
     TRACK["EventTracker + PrefsStore (event-tracker.ts, prefs-store.ts)"]
-    MTOOLS["22 Model-Facing Tools (10 in PR-01)"]
-    ATOOLS["6 App-Only Tools (visibility: app; 4 in PR-01)"]
+    MTOOLS["22 Model-Facing Tools (10 in PR-01, 22 in PR-03)"]
+    ATOOLS["6 App-Only Tools (visibility: app; 4 in PR-01, 6 in PR-03)"]
   end
 
   subgraph Core["Existing Core + 4-File Option-2 Bypass"]
     BYPASS["src/core/policy/bypass.ts + 3 choke points"]
     TOOLS["src/tools/* (build, upload, monitor, analysis, agent, boards, libraries, ota, coredump, partition)"]
-    CORE["src/core/* (flash, serial/session-manager, esp-direct-upload, tasks, power, memory, target-resolution)"]
+    CORE["src/core/* (flash, serial/session-manager, esp-direct-upload, tasks, power, memory, target-resolution, port-diagnostics)"]
     UTILS["src/utils/* (lock-manager, command-registry, build-cache, workspace-registry, process-manager)"]
     BOARDS["src/boards/* (esp32-profile.ts)"]
     EVENTS["src/api/events.ts (portalEvents singleton only)"]
@@ -86,7 +86,7 @@ flowchart TB
 
 ### 2.1 Tool Design Principles
 
-1. **Collapse 70+ Redundant Tools to 22 Orthogonal Capabilities**: Eliminate legacy `pio_*` compatibility shims and overlapping `agent_*` wrappers so the model sees one unambiguous verb per intent (`10` model tools landed in `PR-01`; `+12` in `PR-03`). Two power-user tools (`pio_debug`, `pio_run_target`) are optionally gated behind `PIO_AGY_ENABLE_ADVANCED_TOOLS=true`.
+1. **Collapse 70+ Redundant Tools to 22 Orthogonal Capabilities**: Eliminate legacy `pio_*` compatibility shims and overlapping `agent_*` wrappers so the model sees one unambiguous verb per intent (`10` model tools landed in `PR-01`; `+12` in `PR-03`). Two power-user tools (`pio_debug`, `pio_run_target`) are optionally gated behind `PIO_AGY_ENABLE_ADVANCED_TOOLS=true` in [`src/agy/tools/advanced.ts`](../src/agy/tools/advanced.ts).
 2. **Strict Read-Only vs. Mutating Annotations**: Every inspection/diagnostic tool sets `readOnlyHint: true, destructiveHint: false` so Antigravity executes discovery uninterrupted. Physical hardware writes (`pio_flash`, `pio_serial_write`), destructive cleans (`pio_clean`), hardware tests (`pio_test`), package mutations (`pio_manage_packages`), and process/lock resets (`pio_task_control`) declare `destructiveHint: true` so Antigravity's native tool confirmation guards hardware side effects.
 3. **Dual-Payload Discipline & Strict `< 512 KB` Ceiling**: Every UI-bound tool returns concise text in `content` and typed JSON in `structuredContent` enforced strictly `< 512 KB` (`MAX_STRUCTURED_CONTENT_BYTES = 512 * 1024` in [`src/agy/result.ts`](../src/agy/result.ts)), keeping well below Antigravity's `1 MiB` trajectory limit.
 4. **Zero-Context UI Plumbing (`visibility: ["app"]`)**: Workbench hydration, delta polling, log-tail reading, UI preference persistence, ELF symbol paging, and workspace registration live exclusively in **6 `_meta.ui.visibility: ["app"]` tools** (`4` landed in `PR-01`, `+1` in `PR-02`, `+1` in `PR-03`). Raw MCP `tools/list` returns all registered tools (`14` in `PR-01`, `28` when complete); Antigravity filters `visibility: ["app"]` tools from the LLM while allowing `app.callServerTool()`.
@@ -99,11 +99,11 @@ flowchart TB
 | :-: | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :--- |
 | 1 | `pio_workbench` | `PR-01` | Discovery | `true` | `false` | `true` | `false` | `ui://pio-agy/cockpit/v1.html` (`aux_pane`, `global`; `cockpit`) |
 | 2 | `pio_project_context` | `PR-01` | Discovery | `true` | `false` | `true` | `false` | Text/JSON only |
-| 3 | `pio_devices` | `PR-01` | Discovery | `true` | `false` | `true` | `false` | Text/JSON in `PR-01`; `ui://pio-agy/diagnostics/v1.html` (`devices` in `PR-04`) |
+| 3 | `pio_devices` | `PR-01` | Discovery | `true` | `false` | `true` | `false` | `ui://pio-agy/diagnostics/v1.html` (`devices` in `PR-04`) |
 | 4 | `pio_task_status` | `PR-01` | Discovery | `true` | `false` | `true` | `false` | Text/JSON only |
-| 5 | `pio_build` | `PR-01` | Build/WS | `false` | `false` | `false` | `true` | Text/JSON in `PR-01`; `ui://pio-agy/diagnostics/v1.html` (`pipeline` in `PR-04`) |
+| 5 | `pio_build` | `PR-01` | Build/WS | `false` | `false` | `false` | `true` | `ui://pio-agy/diagnostics/v1.html` (`pipeline` in `PR-04`, explicit `operation: "build"`) |
 | 6 | `pio_clean` | `PR-01` | Build/WS | `false` | `true` | `true` | `false` | Text/JSON only |
-| 7 | `pio_flash` | `PR-01` | Hardware | `false` | `true` | `false` | `false` | Text/JSON in `PR-01`; `ui://pio-agy/diagnostics/v1.html` (`pipeline` in `PR-04`) |
+| 7 | `pio_flash` | `PR-01` | Hardware | `false` | `true` | `false` | `false` | `ui://pio-agy/diagnostics/v1.html` (`pipeline` in `PR-04`) |
 | 8 | `pio_task_control` | `PR-01` | Hardware | `false` | `true` | `true` | `false` | Text/JSON only |
 | 9 | `pio_decode_backtrace` | `PR-01` | Diagnostics | `true` | `false` | `true` | `false` | `ui://pio-agy/diagnostics/v1.html` (`inline`; `backtrace`) |
 | 10 | `pio_size_report` | `PR-01` | Diagnostics | `true` | `false` | `true` | `false` | `ui://pio-agy/diagnostics/v1.html` (`inline`; `size`) |
@@ -111,7 +111,7 @@ flowchart TB
 | 12 | `pio_libraries` | `PR-03` | Discovery | `true` | `false` | `true` | `true` | Text/JSON only |
 | 13 | `pio_project_init` | `PR-03` | Build/WS | `false` | `false` | `false` | `true` | Text/JSON only |
 | 14 | `pio_check` | `PR-03` | Build/WS | `false` | `false` | `false` | `true` | Text/JSON only |
-| 15 | `pio_test` | `PR-03` | Build/WS | `false` | `true` | `false` | `false` | `ui://pio-agy/diagnostics/v1.html` (`inline`; `pipeline` in `PR-04`) |
+| 15 | `pio_test` | `PR-03` | Build/WS | `false` | `true` | `false` | `false` | `ui://pio-agy/diagnostics/v1.html` (`inline`; `pipeline` in `PR-04`, explicit `operation: "test"`) |
 | 16 | `pio_manage_packages` | `PR-03` | Build/WS | `false` | `true` | `false` | `true` | Text/JSON only |
 | 17 | `pio_serial_monitor` | `PR-03` | Hardware | `false` | `false` | `false` | `false` | `ui://pio-agy/serial/v1.html` (`aux_pane`) |
 | 18 | `pio_serial_write` | `PR-03` | Hardware | `false` | `true` | `false` | `false` | Text/JSON only |
@@ -149,10 +149,10 @@ flowchart TB
    - **Core Backing**: `getProjectContext()` ([`src/tools/projects.ts`](../src/tools/projects.ts)), `agentValidateProject()` ([`src/tools/agent.ts`](../src/tools/agent.ts)), `getProjectConfig()`, `getSystemInfo()`, `getPolicyStatus()` ([`src/core/policy/status.ts`](../src/core/policy/status.ts)).
 
 3. **`pio_devices`** ([`src/agy/tools/devices.ts`](../src/agy/tools/devices.ts))
-   - **Purpose**: Lists attached serial hardware, resolves target bindings (`projectDir` + `environment` → port), shows active monitor spoolers and `hardwareLockManager` lock custody, and optionally runs port diagnostics (`diagnosePort`).
-   - **UI**: Text/JSON in `PR-01`; `ui://pio-agy/diagnostics/v1.html` (`widget: "devices"`) in `PR-04`.
+   - **Purpose**: Lists attached serial hardware, resolves target bindings (`projectDir` + `environment` → port), shows active monitor spoolers and `hardwareLockManager` lock custody, and optionally runs port diagnostics (`diagnosePort`) via direct `inspectPortDiagnostics` ([`src/core/devices/port-diagnostics.ts`](../src/core/devices/port-diagnostics.ts)) (zero `src/tools/run-target.ts` coupling).
+   - **UI**: `ui://pio-agy/diagnostics/v1.html` (`widget: "devices"`).
    - **Input Schema (`PioDevicesInputSchema`)**: `{ projectDir?: string, environment?: string, diagnosePort?: string }`
-   - **Core Backing**: `listDevices()` ([`src/tools/devices.ts`](../src/tools/devices.ts)), `resolveTarget()` ([`src/core/target-resolution.ts`](../src/core/target-resolution.ts)), `getSpoolerStates()` ([`src/tools/monitor.ts`](../src/tools/monitor.ts)), `hardwareLockManager.getLockStatus()`, `diagnoseTargetPortFailure()` ([`src/tools/run-target.ts`](../src/tools/run-target.ts)).
+   - **Core Backing**: `listDevices()` ([`src/tools/devices.ts`](../src/tools/devices.ts)), `resolveTarget()` ([`src/core/target-resolution.ts`](../src/core/target-resolution.ts)), `getSpoolerStates()` ([`src/tools/monitor.ts`](../src/tools/monitor.ts)), `hardwareLockManager.getLockStatus()`, `inspectPortDiagnostics()` ([`src/core/devices/port-diagnostics.ts`](../src/core/devices/port-diagnostics.ts)).
 
 4. **`pio_task_status`** ([`src/agy/tools/build.ts`](../src/agy/tools/build.ts))
    - **Purpose**: Inspects one background `taskId` (`mode: "task"`), lists project task history (`mode: "history"`), or summarizes recent global + workspace tasks when called with `{}` (`mode: "global"`).
@@ -160,7 +160,7 @@ flowchart TB
    - **Core Backing**: `checkTaskStatusSummaryCore()`, `listTaskHistoryCore()` ([`src/core/tasks.ts`](../src/core/tasks.ts)), `getCommandHistory()`, `getWorkspaces()`.
 
 5. **`pio_build`** ([`src/agy/tools/build.ts`](../src/agy/tools/build.ts))
-   - **UI**: Text/JSON in `PR-01`; `ui://pio-agy/diagnostics/v1.html` (`widget: "pipeline"`) in `PR-04`.
+   - **UI**: `ui://pio-agy/diagnostics/v1.html` (`widget: "pipeline"`, explicit `operation: "build"`).
    - **Input Schema (`PioBuildInputSchema`)**: `{ projectDir: string, environment?: string, verbose?: boolean, background?: boolean, jobs?: number, forceExecution?: boolean }`
    - **Core Backing**: Calls `agentBuildDiagnose()` ([`src/tools/agent.ts`](../src/tools/agent.ts)) for standard foreground builds (structured diagnostics, build-cache hit status, RAM/Flash summary); delegates to `buildProject()` ([`src/tools/build.ts`](../src/tools/build.ts)) when `background: true`, `jobs` is set, or `forceExecution: true`.
 
@@ -169,7 +169,7 @@ flowchart TB
    - **Core Backing**: `cleanProject()` ([`src/tools/build.ts`](../src/tools/build.ts)).
 
 7. **`pio_flash`** ([`src/agy/tools/flash.ts`](../src/agy/tools/flash.ts))
-   - **UI**: Text/JSON in `PR-01`; `ui://pio-agy/diagnostics/v1.html` (`widget: "pipeline"`) in `PR-04`.
+   - **UI**: `ui://pio-agy/diagnostics/v1.html` (`widget: "pipeline"`).
    - **Input Schema (`PioFlashInputSchema`)**: `{ projectDir: string, target?: "firmware" | "filesystem" | "ota", environment?: string, port?: string, host?: string, otaPort?: number, auth?: string, fastDirect?: boolean, noBuild?: boolean, appOnly?: boolean, beforeReset?: "default_reset" | "usb_reset" | "no_reset" | "no_reset_no_sync" | "default-reset" | "usb-reset" | "no-reset" | "no-reset-no-sync", bootloopRetryTimeoutMs?: number, verbose?: boolean, background?: boolean, startMonitorAfter?: boolean, verify?: { expect?: string[], failOn?: string[], timeoutSeconds?: number, stabilityWindowSeconds?: number, autoBuild?: boolean } }`
    - **Core Backing**:
      - `target === "ota"` → `executeOtaUpload()` ([`src/tools/ota.ts`](../src/tools/ota.ts)).
@@ -191,15 +191,15 @@ flowchart TB
     - **Input Schema (`PioSizeReportInputSchema`)**: `{ projectDir: string, environment: string, top?: number, filter?: string, expectedElfSha256?: string }`
     - **Core Backing**: `firmwareSizeReport()` ([`src/tools/analysis.ts`](../src/tools/analysis.ts)).
 
-#### Planned in `PR-03` (12 Additional Model-Facing Tools → 22 Total)
+#### Landed in `PR-03` (12 Additional Model-Facing Tools → 22 Total)
 
 11. **`pio_boards`**: `{ query?, boardId?, platform?, framework?, limit? }` → `searchBoards()`, `listBoards()`, `getBoardInfo()` ([`src/tools/boards.ts`](../src/tools/boards.ts)).
 12. **`pio_libraries`**: `{ mode: "installed" | "search" | "deps_check" | "outdated", projectDir?, environment?, query?, limit? }` → `listInstalledLibraries()`, `searchLibraries()`, `inspectDependencies()`, `executePackageAction()`.
 13. **`pio_project_init`**: `{ projectDir, board, framework?, platform? }` → `initProjectCore()` + `addWorkspace()`.
 14. **`pio_check`**: `{ projectDir, environment?, severity?, pattern?, tool?, skipPackages? }` → `checkProject()`.
-15. **`pio_test`**: `{ projectDir, environment?, filter?, ignore?, compileOnly?, withoutBuilding?, withoutUploading?, port? }` → `runTests()`.
+15. **`pio_test`**: `{ projectDir, environment?, filter?, ignore?, compileOnly?, withoutBuilding?, withoutUploading?, port? }` (`operation: "test"`) → `runTests()`.
 16. **`pio_manage_packages`**: `{ action: "install" | "update" | "uninstall", projectDir, library, environment? }` → `installLibrary()`, `updateLibrary()`, `uninstallLibrary()`.
-17. **`pio_serial_monitor`**: `{ action?: "status" | "start" | "stop" | "read" | "capture" | "health", projectDir?, port?, sessionId?, baudRate?, cursor?, durationSeconds?, expect?, maxLines? }` (`_meta.ui.resourceUri = "ui://pio-agy/serial/v1.html"`, `aux_pane` entrypoint) → unified `PolicySerialSessionService` singleton in `src/agy/state/serial-service.ts`.
+17. **`pio_serial_monitor`**: `{ action?: "status" | "start" | "stop" | "read" | "capture" | "health", projectDir?, port?, sessionId?, baudRate?, cursor?, durationSeconds?, expect?, maxLines? }` (`_meta.ui.resourceUri = "ui://pio-agy/serial/v1.html"`, `aux_pane` entrypoint) → unified `PolicySerialSessionService` singleton in [`src/agy/state/serial-service.ts`](../src/agy/state/serial-service.ts).
 18. **`pio_serial_write`**: `{ sessionId, data, appendNewline? }` (`destructiveHint: true`) → `PolicySerialSessionService` write path.
 19. **`pio_partition_table`**: `{ projectDir, environment? }` → `executePartitionTable()` (`ui://pio-agy/diagnostics/v1.html`, `widget: "partition"`).
 20. **`pio_partition_compare`**: `{ projectDir, environment?, port? }` → partition diff against connected device (`ui://pio-agy/diagnostics/v1.html`, `widget: "partition"`).
@@ -207,10 +207,10 @@ flowchart TB
 22. **`pio_telemetry_profile`**: `{ mode: "memory" | "power", projectDir, port?, baudRate?, seconds?, source?, stackUnit?, sleepThresholdMa? }` → `analyzeMemoryTelemetry()`, `analyzePowerObservations()` (`ui://pio-agy/diagnostics/v1.html`, `widget: "telemetry"`).
 
 > [!TIP]
-> **Optional Opt-In Advanced Tools (`PIO_AGY_ENABLE_ADVANCED_TOOLS=true`):**
+> **Optional Opt-In Advanced Tools (`PIO_AGY_ENABLE_ADVANCED_TOOLS=true`) in [`src/agy/tools/advanced.ts`](../src/agy/tools/advanced.ts):**
 > Power users running JTAG/SWD probes or custom SCons targets can opt into two gated tools without cluttering everyday model context:
 > - **`pio_debug`** (wrapping `debug_start` / `debug_cmd` / `debug_list` / `debug_stop`)
-> - **`pio_run_target`** (`destructiveHint: true`, wrapping `executeRunTargetAction()` in [`src/tools/run-target.ts`](../src/tools/run-target.ts) for custom targets or `erase_flash`).
+> - **`pio_run_target`** (`destructiveHint: true`, wrapping `classifyTargetEffects()` + `dispatchAuthorizedTarget()` + `buildTarget()` directly for custom targets or `erase_flash` without importing `src/tools/run-target.ts`).
 
 ---
 
@@ -231,9 +231,14 @@ All 6 UI plumbing tools are tagged `_meta: { ui: { visibility: ["app"] } }` so A
 
 ## 3. Consolidated MCP Apps UI Architecture (`apps/`) & Surface Specifications
 
-### 3.1 Three Consolidated Single-File Bundles & Realistic Size Ceilings
+### 3.1 Three Consolidated Single-File Bundles & Observed Size Ceilings
 
-Instead of maintaining 9 separate bundles, `apps/` produces **3 consolidated single-file HTML bundles** (`react`, `react-dom`, `@modelcontextprotocol/ext-apps`, `vite-plugin-singlefile`, zero Ant Design, zero Socket.IO, zero external CDNs):
+Instead of maintaining 9 separate bundles, `apps/` produces **3 consolidated single-file HTML bundles** (`react`, `react-dom`, `@modelcontextprotocol/ext-apps`, `vite-plugin-singlefile`, zero Ant Design, zero Socket.IO, zero external CDNs).
+
+Observed raw and gzip byte sizes from `apps/dist/` after `npm run agy:build`:
+1. **`cockpit.html`**: `672,866` bytes raw (`173,980` bytes gzip) — ceiling `< 1.2 MB` (`< 220 KiB` gzip).
+2. **`diagnostics.html`**: `751,763` bytes raw (`190,231` bytes gzip) — ceiling `< 950 KB` (`< 200 KiB` gzip).
+3. **`serial.html`**: `664,066` bytes raw (`173,334` bytes gzip) — ceiling `< 950 KB` (`< 190 KiB` gzip).
 
 | Resource URI | Entrypoint / Surface | `structuredContent.widget` Views | Bundle Budget | `prefersBorder` |
 | :--- | :--- | :--- | :---: | :---: |
@@ -304,16 +309,17 @@ src/agy/
 ├── state/
 │   ├── event-tracker.ts             # EventTracker, createEventTracker, eventTracker (portalEvents + lazy 15s scan)
 │   ├── prefs-store.ts               # PrefsStore, resolvePluginDataDir (--plugin-data / PIO_AGY_PLUGIN_DATA / ui-prefs.json)
-│   └── serial-service.ts            # [PR-03] Unified PolicySerialSessionService singleton + log teeing
+│   └── serial-service.ts            # Unified PolicySerialSessionService singleton + log teeing
 └── tools/
-    ├── workbench.ts                 # [PR-01] registerWorkbenchTool (pio_workbench)
-    ├── project.ts                   # [PR-01] registerProjectTools (pio_project_context; +boards/libs/init/packages in PR-03)
-    ├── devices.ts                   # [PR-01] registerDevicesTool (pio_devices)
-    ├── build.ts                     # [PR-01] registerBuildTools (pio_build, pio_clean, pio_task_status, pio_task_control; +check/test in PR-03)
-    ├── flash.ts                     # [PR-01] registerFlashTool (pio_flash)
-    ├── diagnostics.ts               # [PR-01] registerDiagnosticsTools (pio_decode_backtrace, pio_size_report; +partition/pin/telemetry in PR-03)
-    ├── serial.ts                    # [PR-03] registerSerialTools (pio_serial_monitor, pio_serial_write)
-    └── app-only.ts                  # [PR-01] registerMvpAppTools (snapshot, poll_delta, read_log_tail, save_prefs; +symbols/workspaces in PR-02/03)
+    ├── workbench.ts                 # registerWorkbenchTool (pio_workbench)
+    ├── project.ts                   # registerProjectTools (pio_project_context, boards, libs, init, packages)
+    ├── devices.ts                   # registerDevicesTool (pio_devices)
+    ├── build.ts                     # registerBuildTools (pio_build, pio_clean, pio_task_status, pio_task_control, check, test)
+    ├── flash.ts                     # registerFlashTool (pio_flash)
+    ├── diagnostics.ts               # registerDiagnosticsTools (pio_decode_backtrace, pio_size_report, partition, pin, telemetry)
+    ├── serial.ts                    # registerSerialTools (pio_serial_monitor, pio_serial_write)
+    ├── advanced.ts                  # Optional advanced tools (pio_debug, pio_run_target gated by PIO_AGY_ENABLE_ADVANCED_TOOLS)
+    └── app-only.ts                  # registerMvpAppTools (snapshot, poll_delta, read_log_tail, save_prefs, symbols, workspaces)
 ```
 
 ### 4.2 Lazy Event & Hardware Tracking (`event-tracker.ts`)
@@ -344,7 +350,7 @@ Instead of Express's always-on `setInterval(listDevices, 5000)` loop ([`src/api/
 ```text
 platformio-mcp/
 ├── src/agy/                                  # Antigravity-native McpServer, dispatcher, resources, state, tools
-├── apps/                                     # [PR-02–04] Vite single-file MCP Apps workspace (cockpit, serial, diagnostics)
+├── apps/                                     # Vite single-file MCP Apps workspace (cockpit, serial, diagnostics)
 ├── plugins/
 │   ├── platformio-mcp/                       # UNCHANGED legacy Codex/browser plugin
 │   └── pio-antigravity/                      # Parallel Antigravity plugin
@@ -360,7 +366,7 @@ platformio-mcp/
 │       └── skills/
 │           └── pio-antigravity/
 │               └── SKILL.md                  # Curated workflow skill
-└── tests/agy/                                # Node-only Vitest suite (policy-bypass, server-core, mvp-tools, app-only-mvp, server-protocol)
+└── tests/agy/                                # Node-only Vitest suite + apps/src/__tests__/ jsdom suite
 ```
 
 ### 5.2 Exact Antigravity Plugin Manifests & Symlink-Safe Launcher
@@ -416,14 +422,19 @@ platformio-mcp/
 ### 5.3 Coexistence, Additive Scripts & Fast Iteration
 
 1. **Additive `package.json` Scripts** (existing scripts untouched):
-   - `"agy:build": "tsc"` (`PR-02` expands to `"npm run agy:build:apps && tsc"`)
-   - `"agy:test": "vitest run tests/agy"`
+   - `"agy:build": "tsc && npm run agy:build:apps"`
+   - `"agy:build:apps": "npm --prefix apps run build"`
+   - `"agy:test": "PIO_AGY_REQUIRE_BUNDLES=1 vitest run tests/agy && npm --prefix apps test"`
    - `"agy:install:dev": "node plugins/pio-antigravity/scripts/install-dev-symlink.mjs"`
-2. **Parallel Install**:
-   - Run `npm run agy:build && npm run agy:install:dev` (`--dry-run` previews without touching disk; `PIO_AGY_PLUGINS_DIR` overrides target for tests).
-   - Zero collision with `platformio-mcp`: plugin names (`pio-antigravity` vs `platformio-mcp`) and MCP namespaces (`pio-antigravity_pio` vs `platformio-mcp_platformio`) are distinct while UART locks in `~/.platformio-mcp` remain shared.
-3. **Zero-Rebuild UI Iteration**:
-   - Set `PIO_AGY_APP_HTML_DIR=/path/to/apps/dist` in `mcp_config.json` during UI development; `loadAppHtml()` picks up updated single-file HTML on panel reopen without restarting the server.
+2. **Test & Build Split (`B5`)**:
+   - **Node-Only Suite**: `tests/agy/*.test.ts` (zero React/DOM imports; executes via `npm run agy:test`).
+   - **jsdom React Suite**: `apps/src/__tests__/*.test.tsx` (executes via `npm --prefix apps test`).
+   - Root `vitest.config.ts` excludes `apps/**` so Vitest root runs avoid JSDOM/React bundling conflicts.
+3. **Live Cutover & Plugin Refresh Steps**:
+   - Run `npm run agy:build && npm run agy:install:dev` (or `--dry-run` to preview).
+   - In Antigravity, invoke `RefreshMcpServers` with `{"serverName":"pio-antigravity_pio"}` to reload the MCP server process.
+   - Access the plugin via the plugin page link [PIO Antigravity](customization://pio-antigravity) (keyed on plugin directory `pio-antigravity`) or the side-pane `+` menu.
+   - Coexists safely alongside `platformio-mcp_platformio`.
 
 ---
 
@@ -444,6 +455,6 @@ platformio-mcp/
 | Gate | Automated / Manual Check | Pass Criteria |
 | :--- | :--- | :--- |
 | **Type Safety & Lint** | `npm run agy:build && npx tsc --noEmit` & scoped `npx eslint` | Zero TS or ESLint errors across `src/agy/**/*.ts` and the 4 Option-2 policy files. |
-| **Node-Only Server & Protocol Tests** | `npm run agy:test` (`tests/agy/*.test.ts`) | Direct `build/agy/index.js` and symlinked `launch-pio-agy.mjs` over `StdioClientTransport` expose exact `tools/list` (`14` in `PR-01`, `28` when complete), `pio_workbench({})` works, all 3 `ui://` resources serve `text/html;profile=mcp-app` with empty CSP (`default-src 'none'`), and `structuredContent < 512 KB`. |
+| **Node-Only Server & Protocol Tests** | `npm run agy:test` (`tests/agy/*.test.ts`) | Direct `build/agy/index.js` and symlinked `launch-pio-agy.mjs` over `StdioClientTransport` expose exact `tools/list` (`28` standard tools), `pio_workbench({})` works, all 3 `ui://` resources serve `text/html;profile=mcp-app` with empty CSP (`default-src 'none'`), and `structuredContent < 512 KB`. |
 | **Legacy Zero Regression** | `npx vitest run tests` (with documented pre-existing exclusions) | Existing `platformio-mcp` unit and policy tests pass 100% unchanged with bypass defaulting to `false`. |
 | **Live Antigravity Smoke Test** | Install via `npm run agy:install:dev` and open `pio-antigravity_pio` | Appears in side-pane `+` menu & left sidebar (`aux_pane` & `global`), hydrates on `{}`, switches theme live, opens files via `toggle-aux-pane`, and shares `~/.platformio-mcp` UART locks cleanly. |
