@@ -33,9 +33,9 @@ work_orders:
   title: Fix buildAugmentedPath PATH precedence in launch-pio-agy.mjs and add regression
     tests
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 3
+  commit_sha: 69e61845713f111888e3f6e6b899260c15b90028
 - id: WO-06.2
   slug: wo2-build-task-model-text
   title: Enrich pio_build and pio_task_status model-facing text with log paths, actions,

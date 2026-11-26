@@ -8,7 +8,7 @@
  *
  * Provides:
  * - pathsReferToSameFile: Symlink-safe path equality helper.
- * - buildAugmentedPath: Prepends PlatformIO and Homebrew bin dirs when present.
+ * - buildAugmentedPath: Appends missing fallback Homebrew and PlatformIO bin dirs after existing PATH entries.
  * - resolveLauncherPaths: Resolves canonical repoRoot and build/agy/index.js path.
  * - launchPioAgy: Validates built entrypoint and spawns node with stdio/signals.
  */
@@ -50,8 +50,10 @@ export function pathsReferToSameFile(
 }
 
 /**
- * Prepends `~/.platformio/penv/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`
- * to `PATH` when those directories exist on disk and are not already present.
+ * Appends missing fallback bin directories (`/opt/homebrew/bin`,
+ * `/usr/local/bin`, and `~/.platformio/penv/bin`) after existing `PATH` entries
+ * to preserve caller `PATH` precedence while deduplicating and skipping missing
+ * directories.
  *
  * @param {string} [existingPath] Current PATH string.
  * @param {{ homeDir?: string, delimiter?: string, dirExists?: (dir: string) => boolean, platform?: NodeJS.Platform }} [options] Injectable overrides for tests.
@@ -75,9 +77,9 @@ export function buildAugmentedPath(
     });
 
   const candidates = [
-    join(homeDir, ".platformio", "penv", "bin"),
     "/opt/homebrew/bin",
     "/usr/local/bin",
+    join(homeDir, ".platformio", "penv", "bin"),
   ];
 
   const currentEntries = existingPath
@@ -87,16 +89,16 @@ export function buildAugmentedPath(
     platform === "win32" ? entry.toLowerCase() : entry;
   const seen = new Set(currentEntries.map(normalizeEntry));
 
-  const prepended = [];
+  const appended = [];
   for (const candidate of candidates) {
     const key = normalizeEntry(candidate);
     if (!seen.has(key) && dirExists(candidate)) {
       seen.add(key);
-      prepended.push(candidate);
+      appended.push(candidate);
     }
   }
 
-  return [...prepended, ...currentEntries].join(delimiter);
+  return [...currentEntries, ...appended].join(delimiter);
 }
 
 /**

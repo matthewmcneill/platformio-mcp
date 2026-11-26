@@ -394,7 +394,75 @@ describe("launch-pio-agy.mjs & install-dev-symlink.mjs", () => {
       dirExists: (dir) => existingDirs.has(dir),
     });
 
-    expect(augmented).toBe(`${penvBin}:/opt/homebrew/bin:/usr/bin:/bin`);
+    expect(augmented).toBe(`/opt/homebrew/bin:/usr/bin:/bin:${penvBin}`);
+  });
+
+  it("preserves caller PATH precedence when appending all existing fallback dirs", () => {
+    const fakeHome = "/tmp/fake-home";
+    const penvBin = path.join(fakeHome, ".platformio", "penv", "bin");
+    const existingDirs = new Set([
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+      penvBin,
+    ]);
+
+    const augmented = buildAugmentedPath("/custom/venv/bin:/usr/bin:/bin", {
+      homeDir: fakeHome,
+      delimiter: ":",
+      platform: "darwin",
+      dirExists: (dir) => existingDirs.has(dir),
+    });
+
+    expect(augmented).toBe(
+      `/custom/venv/bin:/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin:${penvBin}`,
+    );
+  });
+
+  it("skips non-existent fallback directories on disk", () => {
+    const fakeHome = "/tmp/fake-home";
+    const existingDirs = new Set(["/usr/local/bin"]);
+
+    const augmented = buildAugmentedPath("/custom/bin:/usr/bin", {
+      homeDir: fakeHome,
+      delimiter: ":",
+      platform: "darwin",
+      dirExists: (dir) => existingDirs.has(dir),
+    });
+
+    expect(augmented).toBe("/custom/bin:/usr/bin:/usr/local/bin");
+  });
+
+  it("handles empty existingPath and deduplicates case-insensitively on win32", () => {
+    const fakeHome = "/tmp/fake-home";
+    const penvBin = path.join(fakeHome, ".platformio", "penv", "bin");
+    const existingDirs = new Set([
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+      penvBin,
+    ]);
+
+    const fromEmpty = buildAugmentedPath("", {
+      homeDir: fakeHome,
+      delimiter: ":",
+      platform: "darwin",
+      dirExists: (dir) => existingDirs.has(dir),
+    });
+    expect(fromEmpty).toBe(
+      `/opt/homebrew/bin:/usr/local/bin:${penvBin}`,
+    );
+
+    const winAugmented = buildAugmentedPath(
+      `/OPT/HOMEBREW/BIN;${penvBin.toUpperCase()};C:\\Windows\\System32`,
+      {
+        homeDir: fakeHome,
+        delimiter: ";",
+        platform: "win32",
+        dirExists: (dir) => existingDirs.has(dir),
+      },
+    );
+    expect(winAugmented).toBe(
+      `/OPT/HOMEBREW/BIN;${penvBin.toUpperCase()};C:\\Windows\\System32;/usr/local/bin`,
+    );
   });
 
   it("resolves symlinked plugin path via realpathSync to repo build/agy/index.js", () => {

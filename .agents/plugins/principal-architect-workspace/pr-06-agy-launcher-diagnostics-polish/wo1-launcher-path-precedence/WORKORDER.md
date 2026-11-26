@@ -5,7 +5,7 @@ pr_id: PR-06
 title: Fix buildAugmentedPath PATH precedence in launch-pio-agy.mjs and add regression
   tests
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - plugins/pio-antigravity/scripts/launch-pio-agy.mjs
 - tests/agy/server-protocol.test.ts
@@ -30,7 +30,21 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: ebe64a9459e5738487639f73c841ebf6282186e83b60b63db701d308d05cf193
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 3
+  receipt_id: rcpt_476f86ea85e7
+  commit_sha: 69e61845713f111888e3f6e6b899260c15b90028
+  files_modified:
+  - plugins/pio-antigravity/scripts/launch-pio-agy.mjs
+  - tests/agy/server-protocol.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/tools/build.ts"
+    && npm run agy:test: Duration  1.58s (transform 1.07s, setup 0ms, import 2.09s,
+    tests 2.63s, environment 1.96s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-06.1 — Fix Launcher `PATH` Precedence (`buildAugmentedPath`)
