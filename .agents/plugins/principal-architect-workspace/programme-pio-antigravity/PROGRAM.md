@@ -43,6 +43,7 @@ prs:
   - src/agy/index.ts
   - tests/agy/**
   - package.json
+  - vitest.config.ts
   required_skills:
   - mcp-app-development
   - house-style-docs

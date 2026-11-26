@@ -17,6 +17,7 @@ charter:
   - src/agy/index.ts
   - tests/agy/**
   - package.json
+  - vitest.config.ts
   required_skills:
   - mcp-app-development
   - house-style-docs
@@ -29,7 +30,7 @@ charter:
     --exclude tests/port-claim-concurrency.test.ts --exclude tests/cli-entrypoint.test.ts
     --exclude tests/codex-plugin-skills.test.ts
   charter_locked: true
-  charter_hash: 4e3d1883990029212b62f1cb7fcf72f68b0d41c214dcbd76107cc8653cb207d2
+  charter_hash: 604dd4ac4b30eb89f215020988b3365cfeb9542f83bdf78e961f6975e839eb94
 status: PLANNED
 approved_at: null
 github_pr: null
@@ -46,6 +47,7 @@ Deliver **`PR-02` (`pr-02-agy-cockpit-mvp`)** on stacked branch `feat/pr-02-agy-
 1. **Isolated `apps/` Single-File Vite Workspace & Shared Runtime (`WO-02.1`, `complexity: architect`)**:
    - Create `apps/` (`package.json`, committed `package-lock.json` (`B3`), `tsconfig.json`, `vite.config.ts` with Vite + React 18 + `@vitejs/plugin-react` + `vite-plugin-singlefile` + `@modelcontextprotocol/ext-apps` + Vitest `jsdom` for `apps/src/__tests__/`).
    - Add `apps/scripts/build-apps.mjs` building single-file self-contained HTML bundles (`apps/dist/cockpit.html`, `apps/dist/diagnostics.html`). Note: `apps/dist/` and `apps/node_modules/` are ignored by root `.gitignore` (`dist/` and `node_modules/`).
+   - Add `"apps/**"` alongside `"web/**"` in root `vitest.config.ts` `exclude` so Vitest's `tests` substring filter does not run React/jsdom `apps/src/__tests__/` suites under root `node_modules`.
    - Update root `package.json` additive `agy:*` scripts only:
      - `"agy:build:apps": "npm --prefix apps run build"`
      - `"agy:build": "tsc && npm run agy:build:apps"`
