@@ -189,3 +189,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | Timestamp (UTC) | Event | PR / Branch | Notes |
 |---|---|---|---|
 | 2026-11-26T13:52Z | Programme Initialized (`prog-pio-antigravity`) | Base: `feat/fast-direct-upload-bootloop-catch` (`9a9f22d0`) | Enrolled `local_git` / `external` (`repo-memory`) / `autonomous`. Approved Option 2 (4-file surgical policy bypass) + 28-tool / 3-bundle architecture. Ready to lock `PR-01` Charter. |
+| 2026-11-26T15:37Z | `PR-01` Graduated | `feat/pr-01-agy-server-foundation` (`d1c04716`) | Audit Round 1 `APPROVED`; 4/4 WOs completed on Attempt 1; 4-file Option-2 `src/core/` diff verified; 14 MVP tools + 3 UI URIs + parallel `plugins/pio-antigravity/` landed. Locking `PR-02` Charter. |

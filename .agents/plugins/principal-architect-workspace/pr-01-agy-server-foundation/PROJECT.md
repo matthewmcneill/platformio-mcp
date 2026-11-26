@@ -43,28 +43,28 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 1
-  commit_sha: 16d484b188aea24a81e0fab7de879863fe6b78c6
+  commit_sha: 311d9f4f02ae3a9f0864a1c1aa7fc4e803db1866
 - id: WO-01.2
   slug: wo2-mvp-model-tools
   title: 10 MVP model-facing tools & registration in src/agy/index.ts
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 311d9f4f02ae3a9f0864a1c1aa7fc4e803db1866
+  commit_sha: 6383ddd325c01e16203efe028a19d2ef89bdbb9f
 - id: WO-01.3
   slug: wo3-mvp-app-tools
   title: 4 MVP app-only tools (visibility app) & registration
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 5bd6792f076f3e94d171c71ea2e19bd49e1b10bd
+  commit_sha: e91e53d3c5d112b0188a0aece6f7a9903402241a
 - id: WO-01.4
   slug: wo4-plugin-launcher-docs
   title: Antigravity plugin, symlink launcher, npm scripts & design spec v3 sync
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 28ab92a4dbaadc747fff7f337d408bb6d5e997a3
+  commit_sha: 6b74363f1eca147f12767a4e8d64550e86f17ba4
 ---
 
 # PR-01 — Core Antigravity MCP Server, Option-2 Policy Bypass, Symlink Launcher & MVP Tools
