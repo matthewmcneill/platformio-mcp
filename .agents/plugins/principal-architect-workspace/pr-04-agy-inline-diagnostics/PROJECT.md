@@ -64,9 +64,9 @@ work_orders:
   title: Bind UI_URIS.diagnostics and widget discriminators across build, test, flash,
     devices, and Node gates
   complexity: mechanical
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 71a59307e4bd3ba44b8dd0f77cc4a854c463fa46
 ---
 
 # PR-04 — Unified Diagnostics Remaining 5 Views (partition, pin-audit, telemetry, pipeline, devices)

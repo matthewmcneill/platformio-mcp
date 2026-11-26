@@ -5,7 +5,7 @@ pr_id: PR-04
 title: Bind UI_URIS.diagnostics and widget discriminators across build, test, flash,
   devices, and Node gates
 complexity: mechanical
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/build.ts
 - src/agy/tools/flash.ts
@@ -47,7 +47,28 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: c59f17c51ebb565045a73536b7e0319cf023bdb8339853e188f57ea92ce5883a
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_63e45a080c2a
+  commit_sha: 71a59307e4bd3ba44b8dd0f77cc4a854c463fa46
+  files_modified:
+  - src/agy/tools/build.ts
+  - src/agy/tools/devices.ts
+  - src/agy/tools/diagnostics.ts
+  - src/agy/tools/flash.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/pr03-project-build-tools.test.ts
+  - tests/agy/pr03-serial-diag-tools.test.ts
+  - tests/agy/server-protocol.test.ts
+  - tests/agy/ui-bundles.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  1.37s (transform 725ms, setup 0ms, import 1.45s,
+    tests 1.84s, environment 1.57s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-04.4 — Bind Inline Diagnostics URIs (`pio_build`, `pio_test`, `pio_flash`, `pio_devices`) & Node Gate
