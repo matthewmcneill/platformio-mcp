@@ -2,8 +2,9 @@
  * PIO Firmware Diagnostics Type Definitions & Payload Normalizers
  * Defines strongly typed client-side contracts for `pio_decode_backtrace` (both
  * `backtrace` and `coredump` modes), `pio_size_report`, `pio_app_query_size_symbols`,
- * `pio_partition_table`, `pio_partition_compare`, and `pio_pin_audit`, along with
- * defensive structuredContent parsers and path formatting helpers.
+ * `pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`, and
+ * `pio_telemetry_profile`, along with defensive structuredContent parsers and
+ * path formatting helpers.
  *
  * Provides:
  * - DiagnosticsAppProps: Props accepted by `<DiagnosticsApp />`.
@@ -33,6 +34,15 @@
  * - PinAuditProfileData: Pin risk classification lists for a board family.
  * - PinAuditBoardProfile: Fallback ESP32 board profile metadata.
  * - PinAuditPayload: Typed `widget === "pin-audit"` normalized payload.
+ * - PowerTimelineBucket: Single current bucket in a power telemetry timeline.
+ * - PowerAnalysisStats: Normalized current/energy/sleep statistics from `analyzePowerObservations`.
+ * - PowerTelemetryPayload: Typed `mode === "power"` payload from `pio_telemetry_profile`.
+ * - MemoryMetricStats: Per-metric heap trend statistics from `memoryMetricStatistics`.
+ * - MemoryTaskStack: Per-task stack high-water mark summary with unit provenance.
+ * - MemoryFragmentationInfo: Paired free-heap / largest-block fragmentation hint.
+ * - MemoryTelemetrySampleEntry: Single chronological memory telemetry sample.
+ * - MemoryTelemetryPayload: Typed `mode === "memory"` payload from `pio_telemetry_profile`.
+ * - ParsedTelemetryWidget: Discriminated union for power vs memory telemetry payloads.
  * - isAbsoluteFilePath: Validates POSIX/Windows/UNC absolute file paths for `openWorkspaceFile`.
  * - resolveWorkspacePath: Resolves relative workspace file paths against `projectDir`.
  * - formatFileLocation: Formats `file:line` labels safely.
@@ -42,6 +52,7 @@
  * - parseQuerySizeSymbolsPayload: Normalizes `pio_app_query_size_symbols` responses.
  * - parsePartitionWidgetPayload: Normalizes unknown structuredContent into {@link PartitionReportPayload}.
  * - parsePinAuditWidgetPayload: Normalizes unknown structuredContent into {@link PinAuditPayload}.
+ * - parseTelemetryWidgetPayload: Normalizes unknown structuredContent into {@link ParsedTelemetryWidget}.
  * - extractDiagnosticsErrorMessage: Extracts concise error text from failed CallToolResult.
  */
 
@@ -405,6 +416,152 @@ export interface PinAuditPayload {
   boardReport: PinAuditBoardReport | null; // Optional cached board intelligence report
   esp32Profile: PinAuditBoardProfile | null; // Optional baseline ESP32 profile fallback
 }
+
+/**
+ * Single time-bucketed average current measurement from power telemetry analysis.
+ */
+export interface PowerTimelineBucket {
+  tS: number; // Elapsed timestamp at bucket start in seconds
+  avgMa: number | null; // Mean bucket current in mA, or null for empty gap buckets
+}
+
+/**
+ * Normalized current, energy, sleep-state, and timeline statistics for power telemetry.
+ */
+export interface PowerAnalysisStats {
+  averageMa: number; // Mean current across captured observations in mA
+  minMa: number; // Minimum observed current in mA
+  maxMa: number; // Maximum observed current in mA
+  p95Ma: number | null; // 95th-percentile current in mA
+  sampleCount: number; // Number of analyzed current observations
+  durationS: number; // Observation span in seconds
+  voltageMv: number | null; // Reference or parsed supply voltage in mV
+  chargeUah: number | null; // Estimated charge consumed in uAh
+  energyMwh: number | null; // Estimated energy consumed in mWh
+  thresholdMa: number; // Sleep vs active threshold in mA
+  thresholdSource: string | null; // Threshold origin (argument, auto_bimodal, auto_median)
+  sleepFraction: number | null; // Fraction of samples at or below threshold
+  sleepAvgMa: number | null; // Mean current during sleep-state samples in mA
+  activeAvgMa: number | null; // Mean current during active-state samples in mA
+  timeline: PowerTimelineBucket[]; // Time-bucketed current waveform series
+  battery1000MahHours: number | null; // Server-computed ideal 1000 mAh runtime estimate in hours
+  provenance: string | null; // Measurement provenance (external_meter, firmware_estimate, etc.)
+  batteryEstimateBasis: string | null; // Explicit disclaimer basis for battery runtime estimate
+}
+
+/**
+ * Typed `mode === "power"` payload from `pio_telemetry_profile` (`ppk2`, `serial`, `session`, `lines`).
+ */
+export interface PowerTelemetryPayload {
+  mode: "power"; // Discriminator for current/power profiling telemetry
+  source: string; // Measurement source (`ppk2`, `serial`, `session`, `lines`)
+  ok: boolean; // True when collection succeeded with >= 1 valid observation
+  projectDir: string; // Validated project workspace root
+  summary: string; // Concise diagnostic summary sentence
+  ppk2Mode: string | null; // PPK2 operating mode (strictly `"ampere"` passive mode)
+  port: string | null; // Serial or PPK2 meter port path
+  dutPort: string | null; // Optional device-under-test serial port bound alongside PPK2
+  sessionId: string | null; // Serial session ID when captured from an active session
+  seconds: number | null; // Requested capture window in seconds
+  rawSampleCount: number | null; // Raw 100 kHz PPK2 sample count when reported
+  collectionComplete: boolean | null; // True when capture completed without drops/truncation
+  outputOffWritten: boolean | null; // True when PPK2 cleanup sent output-off command
+  currentLimitMa: number | null; // Software trip current limit in mA
+  voltageMv: number | null; // Calibration/measured voltage in mV
+  provenance: string | null; // Top-level measurement provenance
+  lineCount: number | null; // Total serial lines inspected (lines/serial/session)
+  unparsedLines: number | null; // Unrecognized lines skipped during parsing
+  error: string | null; // Optional error code when capture failed or was incomplete
+  analysis: PowerAnalysisStats | null; // Normalized power statistics (null when 0 readings)
+}
+
+/**
+ * Bounded byte-valued memory metric summary computed by `memoryMetricStatistics`.
+ */
+export interface MemoryMetricStats {
+  metric: string; // Metric key (e.g. `free_heap`, `largest_free_block`)
+  unit: string; // Unit label (`"bytes"`)
+  samples: number; // Number of valid byte observations for this metric
+  first: number; // First observed byte value
+  last: number; // Most recent observed byte value
+  min: number; // Minimum observed byte value
+  max: number; // Maximum observed byte value
+  fittedChange: number; // Linear trend delta across the sample window in bytes
+  bytesPerSample: number; // Linear slope per sample index
+  bytesPerSecond: number | null; // Linear slope per second when monotonic timestamps exist
+  verdict: string; // Window verdict (`stable`, `growing`, `shrinking`, `insufficient_samples`)
+  leakSuspected: boolean; // Heuristic flag when free heap shrinks or allocated grows
+}
+
+/**
+ * Per-task FreeRTOS stack high-water mark summary with unit provenance.
+ */
+export interface MemoryTaskStack {
+  task: string; // Task name
+  samples: number; // Total stack samples observed for this task
+  knownByteSamples: number; // Samples with unambiguous byte units
+  unknownUnitSamples: number; // Samples whose unit (bytes vs words) was unknown
+  stackFreeBytes: number | null; // Minimum observed free stack bytes, or null when unit unknown
+  warning: boolean | null; // True when free bytes fell below stackWarnBytes threshold
+  lastBytes: number | null; // Most recent free stack bytes, or null when unit unknown
+}
+
+/**
+ * Paired `free_heap` and `largest_free_block` fragmentation hint.
+ */
+export interface MemoryFragmentationInfo {
+  available: boolean; // True when valid paired observations established a ratio
+  ratio: number | null; // `largestFreeBlock / freeHeap` ratio (0..1)
+  fragmented: boolean | null; // True when ratio < 0.5
+  freeHeap: number | null; // Paired free heap bytes
+  largestFreeBlock: number | null; // Paired largest allocatable block bytes
+  reason: string | null; // Reason unavailable when `available === false`
+  line: number | null; // Zero-based source line index of the paired observation
+}
+
+/**
+ * Single parsed heap or stack observation from `parseMemoryTelemetry`.
+ */
+export interface MemoryTelemetrySampleEntry {
+  line: number; // Zero-based input line number
+  metric: string; // Normalized metric identifier
+  value: number; // Parsed numeric value (bytes when unit === "bytes")
+  unit: string; // `"bytes"` or `"unknown"`
+  task: string | null; // Optional RTOS task name for stack watermarks
+  elapsedSeconds: number | null; // Optional monotonic sample timestamp in seconds
+}
+
+/**
+ * Typed `mode === "memory"` payload from `pio_telemetry_profile`.
+ */
+export interface MemoryTelemetryPayload {
+  mode: "memory"; // Discriminator for heap/stack memory profiling telemetry
+  source: string; // Capture source (`lines`, `session`, `serial`)
+  ok: boolean | null; // Collection health status when captured from serial/session
+  recognized: boolean; // True when >= 1 memory observation was parsed
+  formats: string[]; // Detected telemetry parser formats
+  sampleCount: number; // Total recognized observations
+  metrics: Record<string, MemoryMetricStats>; // Per-metric statistical summaries
+  stacks: MemoryTaskStack[]; // Per-task stack high-water mark rows
+  fragmentation: MemoryFragmentationInfo | null; // Paired fragmentation hint or null
+  samples: MemoryTelemetrySampleEntry[]; // Up to last 200 chronological parsed samples
+  samplesTruncated: boolean; // True when sample history exceeded 200 points
+  unknownUnitSamples: number; // Count of samples with ambiguous bytes-vs-words units
+  lineCount: number; // Total input lines scanned
+  summary: string; // Human-readable window summary
+  projectDir: string; // Validated project workspace root
+  sessionId: string | null; // Serial session ID when captured from an active session
+  port: string | null; // Serial port when captured via serial
+  durationSeconds: number | null; // Collection duration in seconds
+  collectionComplete: boolean | null; // True when capture completed without drops/truncation
+}
+
+/**
+ * Discriminated union covering both `power` and `memory` telemetry modes.
+ */
+export type ParsedTelemetryWidget =
+  | PowerTelemetryPayload
+  | MemoryTelemetryPayload;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -1134,6 +1291,320 @@ export function parsePinAuditWidgetPayload(raw: unknown): PinAuditPayload {
     findings,
     boardReport: parseBoardReport(rec.boardReport),
     esp32Profile: parseEsp32Profile(rec.esp32Profile),
+  };
+}
+
+function parsePowerTimeline(value: unknown): PowerTimelineBucket[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const buckets: PowerTimelineBucket[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const rec = asRecord(value[i]);
+    if (!rec) continue;
+    const tS = asNumber(rec.t_s ?? rec.tS) ?? i;
+    const avgMa = asNumber(rec.avg_ma ?? rec.avgMa) ?? null;
+    buckets.push({ tS, avgMa });
+  }
+  return buckets;
+}
+
+function parsePowerAnalysis(
+  statsRec: Record<string, unknown>,
+  fallbackRec: Record<string, unknown>,
+): PowerAnalysisStats | null {
+  const averageMa = asNumber(statsRec.average_ma ?? statsRec.averageMa);
+  const minMa = asNumber(statsRec.min_ma ?? statsRec.minMa);
+  const maxMa = asNumber(statsRec.max_ma ?? statsRec.maxMa);
+  const timeline = parsePowerTimeline(statsRec.timeline);
+
+  if (
+    averageMa === undefined &&
+    minMa === undefined &&
+    maxMa === undefined &&
+    timeline.length === 0
+  ) {
+    return null;
+  }
+
+  const validBucketVals = timeline
+    .map((b) => b.avgMa)
+    .filter((v): v is number => v !== null);
+  const fallbackMean =
+    validBucketVals.length > 0
+      ? validBucketVals.reduce((sum, v) => sum + v / validBucketVals.length, 0)
+      : 0;
+  const resolvedAvg = averageMa ?? fallbackMean;
+  const resolvedMin =
+    minMa ??
+    (validBucketVals.length > 0 ? Math.min(...validBucketVals) : resolvedAvg);
+  const resolvedMax =
+    maxMa ??
+    (validBucketVals.length > 0 ? Math.max(...validBucketVals) : resolvedAvg);
+
+  return {
+    averageMa: resolvedAvg,
+    minMa: resolvedMin,
+    maxMa: resolvedMax,
+    p95Ma: asNumber(statsRec.p95_ma ?? statsRec.p95Ma) ?? null,
+    sampleCount:
+      asNumber(
+        statsRec.sample_count ??
+          statsRec.sampleCount ??
+          fallbackRec.sample_count ??
+          fallbackRec.sampleCount,
+      ) ?? 0,
+    durationS:
+      asNumber(
+        statsRec.duration_s ??
+          statsRec.durationS ??
+          fallbackRec.collection_duration_s ??
+          fallbackRec.collectionDurationSeconds,
+      ) ?? 0,
+    voltageMv:
+      asNumber(
+        statsRec.voltage_mv ??
+          statsRec.voltageMv ??
+          fallbackRec.voltage_mv ??
+          fallbackRec.voltageMv,
+      ) ?? null,
+    chargeUah:
+      asNumber(
+        statsRec.charge_uah ??
+          statsRec.chargeUah ??
+          fallbackRec.charge_uah ??
+          fallbackRec.chargeUah,
+      ) ?? null,
+    energyMwh:
+      asNumber(
+        statsRec.energy_mwh ??
+          statsRec.energyMwh ??
+          fallbackRec.energy_mwh ??
+          fallbackRec.energyMwh,
+      ) ?? null,
+    thresholdMa:
+      asNumber(statsRec.threshold_ma ?? statsRec.thresholdMa) ??
+      (resolvedMin + resolvedMax) / 2,
+    thresholdSource:
+      asString(statsRec.threshold_source ?? statsRec.thresholdSource) ?? null,
+    sleepFraction:
+      asNumber(statsRec.sleep_fraction ?? statsRec.sleepFraction) ?? null,
+    sleepAvgMa:
+      asNumber(statsRec.sleep_avg_ma ?? statsRec.sleepAvgMa) ?? null,
+    activeAvgMa:
+      asNumber(statsRec.active_avg_ma ?? statsRec.activeAvgMa) ?? null,
+    timeline,
+    battery1000MahHours:
+      asNumber(
+        statsRec.battery_1000mah_hours ?? statsRec.battery1000MahHours,
+      ) ?? null,
+    provenance:
+      asString(statsRec.provenance ?? fallbackRec.provenance) ?? null,
+    batteryEstimateBasis:
+      asString(
+        statsRec.battery_estimate_basis ?? statsRec.batteryEstimateBasis,
+      ) ?? null,
+  };
+}
+
+function parseMemoryMetrics(
+  value: unknown,
+): Record<string, MemoryMetricStats> {
+  const rec = asRecord(value);
+  if (!rec) {
+    return {};
+  }
+  const result: Record<string, MemoryMetricStats> = {};
+  for (const [key, entryRaw] of Object.entries(rec)) {
+    const entry = asRecord(entryRaw);
+    if (!entry) continue;
+    const metric = asString(entry.metric) ?? key;
+    const first = asNumber(entry.first) ?? 0;
+    const last = asNumber(entry.last) ?? first;
+    const min = asNumber(entry.min) ?? Math.min(first, last);
+    const max = asNumber(entry.max) ?? Math.max(first, last);
+    result[key] = {
+      metric,
+      unit: asString(entry.unit) ?? "bytes",
+      samples: asNumber(entry.samples) ?? 0,
+      first,
+      last,
+      min,
+      max,
+      fittedChange: asNumber(entry.fittedChange ?? entry.fitted_change) ?? 0,
+      bytesPerSample:
+        asNumber(entry.bytesPerSample ?? entry.bytes_per_sample) ?? 0,
+      bytesPerSecond:
+        asNumber(entry.bytesPerSecond ?? entry.bytes_per_second) ?? null,
+      verdict: asString(entry.verdict) ?? "insufficient_samples",
+      leakSuspected:
+        asBoolean(entry.leakSuspected ?? entry.leak_suspected) ?? false,
+    };
+  }
+  return result;
+}
+
+function parseMemoryStacks(value: unknown): MemoryTaskStack[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const stacks: MemoryTaskStack[] = [];
+  for (const item of value) {
+    const rec = asRecord(item);
+    if (!rec) continue;
+    const task = asString(rec.task);
+    if (!task) continue;
+    stacks.push({
+      task,
+      samples: asNumber(rec.samples) ?? 0,
+      knownByteSamples:
+        asNumber(rec.knownByteSamples ?? rec.known_byte_samples) ?? 0,
+      unknownUnitSamples:
+        asNumber(rec.unknownUnitSamples ?? rec.unknown_unit_samples) ?? 0,
+      stackFreeBytes:
+        asNumber(rec.stackFreeBytes ?? rec.stack_free_bytes) ?? null,
+      warning: asBoolean(rec.warning) ?? null,
+      lastBytes: asNumber(rec.lastBytes ?? rec.last_bytes) ?? null,
+    });
+  }
+  return stacks;
+}
+
+function parseMemoryFragmentation(
+  value: unknown,
+): MemoryFragmentationInfo | null {
+  const rec = asRecord(value);
+  if (!rec) {
+    return null;
+  }
+  return {
+    available: asBoolean(rec.available) ?? false,
+    ratio: asNumber(rec.ratio) ?? null,
+    fragmented: asBoolean(rec.fragmented) ?? null,
+    freeHeap: asNumber(rec.freeHeap ?? rec.free_heap) ?? null,
+    largestFreeBlock:
+      asNumber(rec.largestFreeBlock ?? rec.largest_free_block) ?? null,
+    reason: asString(rec.reason) ?? null,
+    line: asNumber(rec.line) ?? null,
+  };
+}
+
+function parseMemorySamples(value: unknown): MemoryTelemetrySampleEntry[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const samples: MemoryTelemetrySampleEntry[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const rec = asRecord(value[i]);
+    if (!rec) continue;
+    const metric = asString(rec.metric);
+    const numValue = asNumber(rec.value);
+    if (!metric || numValue === undefined) continue;
+    samples.push({
+      line: asNumber(rec.line) ?? i,
+      metric,
+      value: numValue,
+      unit: asString(rec.unit) ?? "unknown",
+      task: asString(rec.task) ?? null,
+      elapsedSeconds:
+        asNumber(rec.elapsedSeconds ?? rec.elapsed_seconds) ?? null,
+    });
+  }
+  return samples;
+}
+
+/**
+ * Normalizes an arbitrary `widget === "telemetry"` structuredContent object into
+ * either {@link PowerTelemetryPayload} or {@link MemoryTelemetryPayload}.
+ * Handles nested `analysis` (`lines`/`serial`/`session`), flat `ppk2` (`ampere`),
+ * empty/zero-reading `analysis: null` states, and partial memory telemetry safely.
+ *
+ * @param raw - Untyped `toolResult.structuredContent` object.
+ * @returns Normalized power or memory telemetry payload.
+ */
+export function parseTelemetryWidgetPayload(
+  raw: unknown,
+): ParsedTelemetryWidget {
+  const rec = asRecord(raw) ?? {};
+  const isMemory =
+    rec.mode === "memory" ||
+    "metrics" in rec ||
+    "stacks" in rec ||
+    "fragmentation" in rec ||
+    "recognized" in rec;
+
+  if (isMemory) {
+    const samples = parseMemorySamples(rec.samples);
+    return {
+      mode: "memory",
+      source: asString(rec.source) ?? "lines",
+      ok: asBoolean(rec.ok) ?? null,
+      recognized: asBoolean(rec.recognized) ?? samples.length > 0,
+      formats: asStringArray(rec.formats),
+      sampleCount:
+        asNumber(rec.sampleCount ?? rec.sample_count) ?? samples.length,
+      metrics: parseMemoryMetrics(rec.metrics),
+      stacks: parseMemoryStacks(rec.stacks),
+      fragmentation: parseMemoryFragmentation(rec.fragmentation),
+      samples,
+      samplesTruncated:
+        asBoolean(rec.samplesTruncated ?? rec.samples_truncated) ?? false,
+      unknownUnitSamples:
+        asNumber(rec.unknownUnitSamples ?? rec.unknown_unit_samples) ?? 0,
+      lineCount: asNumber(rec.lineCount ?? rec.line_count) ?? 0,
+      summary: asString(rec.summary) ?? "",
+      projectDir: asString(rec.projectDir) ?? "",
+      sessionId: asString(rec.sessionId ?? rec.session_id) ?? null,
+      port: asString(rec.port) ?? null,
+      durationSeconds:
+        asNumber(rec.durationSeconds ?? rec.duration_seconds) ?? null,
+      collectionComplete:
+        asBoolean(rec.collectionComplete ?? rec.collection_complete) ?? null,
+    };
+  }
+
+  const explicitNullAnalysis = "analysis" in rec && rec.analysis === null;
+  const statsRec = explicitNullAnalysis
+    ? null
+    : (asRecord(rec.analysis) ?? rec);
+  const analysis = statsRec ? parsePowerAnalysis(statsRec, rec) : null;
+  const source = asString(rec.source) ?? "serial";
+  const ppk2Mode =
+    asString(
+      rec.ppk2Mode ??
+        (source === "ppk2" && rec.mode !== "power" ? rec.mode : undefined),
+    ) ?? null;
+
+  return {
+    mode: "power",
+    source,
+    ok: asBoolean(rec.ok) ?? analysis !== null,
+    projectDir: asString(rec.projectDir) ?? "",
+    summary: asString(rec.summary) ?? "",
+    ppk2Mode,
+    port: asString(rec.port) ?? null,
+    dutPort: asString(rec.dutPort ?? rec.dut_port) ?? null,
+    sessionId: asString(rec.sessionId ?? rec.session_id) ?? null,
+    seconds: asNumber(rec.seconds) ?? null,
+    rawSampleCount:
+      asNumber(rec.raw_sample_count ?? rec.rawSampleCount) ?? null,
+    collectionComplete:
+      asBoolean(rec.collectionComplete ?? rec.collection_complete) ?? null,
+    outputOffWritten:
+      asBoolean(rec.output_off_written ?? rec.outputOffWritten) ?? null,
+    currentLimitMa:
+      asNumber(rec.current_limit_ma ?? rec.currentLimitMa) ?? null,
+    voltageMv:
+      analysis?.voltageMv ??
+      asNumber(rec.voltage_mv ?? rec.voltageMv) ??
+      null,
+    provenance:
+      analysis?.provenance ?? asString(rec.provenance) ?? null,
+    lineCount: asNumber(rec.lineCount ?? rec.line_count) ?? null,
+    unparsedLines:
+      asNumber(rec.unparsedLines ?? rec.unparsed_lines) ?? null,
+    error: asString(rec.error) ?? null,
+    analysis,
   };
 }
 

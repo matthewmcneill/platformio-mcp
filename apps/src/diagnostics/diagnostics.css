@@ -210,3 +210,121 @@
   color: var(--agy-text-success);
   font-weight: 600;
 }
+
+/* Telemetry View (Power Waveform, Client Sliders, Memory Sparklines & Stacks) */
+.agy-diag-tel-waveform-svg {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  height: auto;
+}
+
+.agy-diag-tel-spark-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.agy-diag-tel-spark-svg {
+  display: block;
+  width: 100%;
+  max-height: 88px;
+  height: auto;
+}
+
+.agy-diag-tel-grid-line {
+  stroke: var(--agy-border-secondary);
+  stroke-width: 1;
+}
+
+.agy-diag-tel-line {
+  fill: none;
+  stroke: var(--agy-text-info);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.agy-diag-tel-area {
+  fill: var(--agy-bg-info);
+}
+
+.agy-diag-tel-dot {
+  fill: var(--agy-text-info);
+}
+
+.agy-diag-tel-threshold-line {
+  stroke: var(--agy-text-warning);
+  stroke-width: 1.5;
+}
+
+.agy-diag-tel-threshold-label {
+  fill: var(--agy-text-warning);
+  font-family: var(--agy-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.agy-diag-tel-empty {
+  margin-top: 6px;
+}
+
+.agy-diag-tel-stats {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px;
+}
+
+.agy-diag-tel-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--agy-radius-sm);
+  border: 1px solid var(--agy-border-secondary);
+  background: var(--agy-bg-primary);
+  font-size: 12px;
+}
+
+.agy-diag-tel-controls {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agy-diag-tel-slider-row {
+  display: grid;
+  grid-template-columns: 150px 1fr 84px;
+  align-items: center;
+  gap: 8px;
+}
+
+.agy-diag-tel-range {
+  width: 100%;
+  accent-color: var(--agy-ring-primary);
+  cursor: pointer;
+}
+
+.agy-diag-tel-slider-val {
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-diag-tel-runtime-banner {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--agy-border-secondary);
+}
+
+.agy-diag-tel-bar-unknown {
+  background: var(--agy-text-warning);
+  opacity: 0.7;
+}

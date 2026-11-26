@@ -3,7 +3,7 @@
  * Connects to the Antigravity MCP Apps host via `useAgyHostContext`, manages a
  * shared bounded `RpcQueue`, handles loading/cancellation/error lifecycles, and
  * routes `toolResult.structuredContent.widget` across `backtrace`, `size`,
- * `partition`, `pin-audit`, and clean placeholder cards for deferred widgets.
+ * `partition`, `pin-audit`, `telemetry`, and clean placeholder cards for deferred widgets.
  *
  * Provides:
  * - DiagnosticsApp: Connected React 18 multi-view Diagnostics shell component.
@@ -17,12 +17,14 @@ import { BacktraceView } from "./BacktraceView";
 import { PartitionView } from "./PartitionView";
 import { PinAuditView } from "./PinAuditView";
 import { SizeView } from "./SizeView";
+import { TelemetryView } from "./TelemetryView";
 import {
   extractDiagnosticsErrorMessage,
   parseBacktraceWidget,
   parsePartitionWidgetPayload,
   parsePinAuditWidgetPayload,
   parseSizeReportPayload,
+  parseTelemetryWidgetPayload,
   type DiagnosticsAppProps,
 } from "./types";
 
@@ -231,6 +233,22 @@ export function DiagnosticsApp({
         data-surface={isGlobalSurface ? "global" : "pane"}
       >
         <PinAuditView
+          app={app}
+          payload={parsed}
+          isGlobalSurface={isGlobalSurface}
+        />
+      </main>
+    );
+  }
+
+  if (widget === "telemetry") {
+    const parsed = parseTelemetryWidgetPayload(toolResult.structuredContent);
+    return (
+      <main
+        className="agy-shell"
+        data-surface={isGlobalSurface ? "global" : "pane"}
+      >
+        <TelemetryView
           app={app}
           payload={parsed}
           isGlobalSurface={isGlobalSurface}

@@ -1,10 +1,11 @@
 /**
  * Unit & Integration Tests for Unified Inline PIO Firmware Diagnostics (`DiagnosticsApp`)
  * Exercises multi-view widget routing (`backtrace`, `size`, `partition`, `pin-audit`,
- * unknown placeholder), `backtrace` & `coredump` mode rendering, host capability gates,
- * `toggle-aux-pane` file jumps with copyable fallback, `SizeView` gauges & live search,
- * `PartitionView` offline SVG map/table/fit/issues and compare-mode device diffs, and
- * `PinAuditView` GPIO safety matrix (`boardReport` & `esp32Profile` fallback) and swap actions.
+ * `telemetry`, unknown placeholder), `backtrace` & `coredump` mode rendering, host
+ * capability gates, `toggle-aux-pane` file jumps with copyable fallback, `SizeView`
+ * gauges & live search, `PartitionView` offline SVG map/table/fit/issues and
+ * compare-mode device diffs, `PinAuditView` GPIO safety matrix, and `TelemetryView`
+ * power (PPK2/serial/empty + client-side sliders) & memory (sparklines/fragmentation/stacks).
  *
  * Provides:
  * - Vitest jsdom suite for `apps/src/diagnostics/**`.
@@ -1308,5 +1309,454 @@ describe("DiagnosticsApp", () => {
     expect(
       screen.queryByRole("button", { name: "Swap to Safe GPIO" }),
     ).toBeNull();
+  });
+
+  it("renders telemetry power mode (ppk2 passive ampere), handles SVG gaps & client-side sliders with zero toolCalls", async () => {
+    const host = createMockHostTransport();
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "1000 complete PPK2 windows" }],
+        structuredContent: {
+          widget: "telemetry",
+          mode: "power",
+          ppk2Mode: "ampere",
+          source: "ppk2",
+          ok: true,
+          projectDir: "/Users/dev/esp32-sensor",
+          port: "/dev/cu.usbmodemPPK2",
+          dutPort: "/dev/cu.usbmodemDUT1",
+          seconds: 10,
+          sample_count: 1000,
+          raw_sample_count: 1000000,
+          collection_complete: true,
+          output_off_written: true,
+          current_limit_ma: 500,
+          voltage_mv: 3300,
+          provenance: "external_meter",
+          average_ma: 20,
+          min_ma: 1.5,
+          max_ma: 80,
+          p95_ma: 68,
+          duration_s: 10,
+          charge_uah: 55.556,
+          energy_mwh: 0.1833,
+          threshold_ma: 10,
+          threshold_source: "auto_bimodal",
+          sleep_fraction: 0.5,
+          sleep_avg_ma: 2,
+          active_avg_ma: 45,
+          battery_1000mah_hours: 50,
+          battery_estimate_basis:
+            "ideal_capacity_at_observed_average_excludes_losses",
+          timeline: [
+            { t_s: 0, avg_ma: 2 },
+            { t_s: 2.5, avg_ma: 4 },
+            { t_s: 5, avg_ma: null },
+            { t_s: 7.5, avg_ma: 35 },
+            { t_s: 10, avg_ma: 65 },
+          ],
+          summary: "1000 complete PPK2 current windows collected.",
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("telemetry-view")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("ppk2")).toBeInTheDocument();
+    expect(screen.getByText("ampere (passive)")).toBeInTheDocument();
+    expect(screen.getByText("external_meter")).toBeInTheDocument();
+    expect(screen.getByText("Port: /dev/cu.usbmodemPPK2")).toBeInTheDocument();
+    expect(screen.getByText("DUT: /dev/cu.usbmodemDUT1")).toBeInTheDocument();
+    expect(screen.getByText("Output Off: written")).toBeInTheDocument();
+
+    // SVG chart has no xmlns and no NaN coordinates across null gaps
+    const svg = screen.getByRole("img", { name: "Current Waveform Chart" });
+    expect(svg).toBeInTheDocument();
+    expect(svg.getAttribute("xmlns")).toBeNull();
+    expect(svg.innerHTML).not.toContain("NaN");
+
+    // Initial projected runtime at 1000 mAh / 20 mA = 50.0 h (2.1 days)
+    expect(
+      screen.getByText("Projected Runtime: 50.0 h (2.1 days)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Sleep Share: 50.0%/)).toBeInTheDocument();
+
+    const thresholdLineBefore = screen.getByTestId("sleep-threshold-line");
+    const yBefore = thresholdLineBefore.getAttribute("y1");
+
+    // Move Sleep Threshold slider to 40 mA (covers t=0, 2.5, 7.5 => 3/4 buckets = 75.0%)
+    const thresholdSlider = screen.getByLabelText("Sleep Threshold (mA)");
+    fireEvent.change(thresholdSlider, { target: { value: "40" } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("sleep-threshold-line")).toHaveAttribute(
+        "data-threshold-ma",
+        "40",
+      );
+      expect(
+        screen.getByTestId("sleep-threshold-line").getAttribute("y1"),
+      ).not.toBe(yBefore);
+      expect(
+        screen.getByText("Sleep Share: 75.0% (3/4 buckets)"),
+      ).toBeInTheDocument();
+    });
+
+    // Move Battery Capacity slider to 2000 mAh => 2000 / 20 = 100.0 h (4.2 days)
+    const capacitySlider = screen.getByLabelText("Battery Capacity (mAh)");
+    fireEvent.change(capacitySlider, { target: { value: "2000" } });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Projected Runtime: 100.0 h (4.2 days)"),
+      ).toBeInTheDocument();
+    });
+
+    // Strict guarantee: ZERO server tool RPCs from interactive sliders
+    expect(host.toolCalls).toHaveLength(0);
+
+    // Capability-gated Attach Telemetry Summary & Analyze Telemetry actions
+    fireEvent.click(
+      screen.getByRole("button", { name: "Attach Telemetry Summary" }),
+    );
+    await waitFor(() => {
+      expect(host.modelContextRequests).toHaveLength(1);
+      expect(JSON.stringify(host.modelContextRequests[0])).toContain(
+        "2000 mAh",
+      );
+      expect(
+        screen.getByRole("button", { name: "Summary Attached" }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Telemetry" }));
+    await waitFor(() => {
+      expect(host.messageRequests).toHaveLength(1);
+      expect(host.messageRequests[0]).toMatchObject({ role: "user" });
+      expect(
+        screen.getByText("Sent telemetry analysis request to chat"),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("handles nested serial/lines power analysis, constant min==max series, and analysis: null empty state", async () => {
+    const host = createMockHostTransport();
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    // Constant min==max nested analysis
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "5 observations analyzed" }],
+        structuredContent: {
+          widget: "telemetry",
+          mode: "power",
+          source: "lines",
+          ok: true,
+          projectDir: "/Users/dev/esp32-sensor",
+          lineCount: 5,
+          unparsedLines: 0,
+          analysis: {
+            average_ma: 12.5,
+            min_ma: 12.5,
+            max_ma: 12.5,
+            p95_ma: 12.5,
+            sample_count: 5,
+            duration_s: 0,
+            voltage_mv: null,
+            charge_uah: 0,
+            energy_mwh: null,
+            threshold_ma: 12.5,
+            threshold_source: "auto_median",
+            sleep_fraction: 1,
+            sleep_avg_ma: 12.5,
+            active_avg_ma: null,
+            timeline: [{ t_s: 0, avg_ma: 12.5 }],
+            battery_1000mah_hours: 80,
+            provenance: "unspecified_serial",
+          },
+          summary: "5 serial current observations analyzed from 5 supplied lines.",
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("telemetry-view")).toBeInTheDocument();
+    });
+
+    const svg = screen.getByRole("img", { name: "Current Waveform Chart" });
+    expect(svg.innerHTML).not.toContain("NaN");
+    expect(screen.getByText("12.50 mA", { selector: ".agy-diag-tel-slider-val" })).toBeInTheDocument();
+
+    // Empty readings (analysis: null)
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "No readings" }],
+        structuredContent: {
+          widget: "telemetry",
+          mode: "power",
+          source: "lines",
+          ok: false,
+          projectDir: "/Users/dev/esp32-sensor",
+          lineCount: 12,
+          unparsedLines: 12,
+          analysis: null,
+          summary: "No current readings captured; check meter output, baud and pattern.",
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("power-empty-state")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText("Inspected 12 line(s) (12 unparsed)."),
+    ).toBeInTheDocument();
+  });
+
+  it("renders telemetry memory mode sparklines, fragmentation, per-task stack bars with unknown-unit clarity, and hides actions on global surface", async () => {
+    const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
+    });
+
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Memory profile ready" }],
+        structuredContent: {
+          widget: "telemetry",
+          mode: "memory",
+          source: "serial",
+          ok: true,
+          recognized: true,
+          formats: ["esp_idf_heap_info", "freertos_task_table"],
+          sampleCount: 8,
+          lineCount: 14,
+          unknownUnitSamples: 2,
+          samplesTruncated: false,
+          projectDir: "/Users/dev/esp32-sensor",
+          port: "/dev/cu.usbserial-0001",
+          durationSeconds: 5.2,
+          collectionComplete: true,
+          summary:
+            "8 memory observations in 14 lines; trends describe this sample window and do not confirm a leak.",
+          metrics: {
+            free_heap: {
+              metric: "free_heap",
+              unit: "bytes",
+              samples: 3,
+              first: 180000,
+              last: 150000,
+              min: 150000,
+              max: 180000,
+              fittedChange: -30000,
+              bytesPerSample: -15000,
+              bytesPerSecond: -6000,
+              verdict: "shrinking",
+              leakSuspected: true,
+            },
+            largest_free_block: {
+              metric: "largest_free_block",
+              unit: "bytes",
+              samples: 3,
+              first: 110000,
+              last: 60000,
+              min: 60000,
+              max: 110000,
+              fittedChange: -50000,
+              bytesPerSample: -25000,
+              bytesPerSecond: null,
+              verdict: "shrinking",
+              leakSuspected: true,
+            },
+          },
+          fragmentation: {
+            line: 10,
+            available: true,
+            ratio: 0.4,
+            fragmented: true,
+            freeHeap: 150000,
+            largestFreeBlock: 60000,
+          },
+          stacks: [
+            {
+              task: "sensorTask",
+              samples: 2,
+              knownByteSamples: 2,
+              unknownUnitSamples: 0,
+              stackFreeBytes: 384,
+              warning: true,
+              lastBytes: 384,
+            },
+            {
+              task: "wifiTask",
+              samples: 2,
+              knownByteSamples: 0,
+              unknownUnitSamples: 2,
+              stackFreeBytes: null,
+              warning: null,
+              lastBytes: null,
+            },
+          ],
+          samples: [
+            { line: 1, metric: "free_heap", value: 180000, unit: "bytes" },
+            { line: 2, metric: "largest_free_block", value: 110000, unit: "bytes" },
+            { line: 5, metric: "free_heap", value: 165000, unit: "bytes" },
+            { line: 6, metric: "largest_free_block", value: 80000, unit: "bytes" },
+            { line: 9, metric: "free_heap", value: 150000, unit: "bytes" },
+            { line: 10, metric: "largest_free_block", value: 60000, unit: "bytes" },
+          ],
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("telemetry-view")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Heap & Stack Memory Telemetry")).toBeInTheDocument();
+    expect(screen.getByText("esp_idf_heap_info")).toBeInTheDocument();
+    expect(screen.getByText("2 unknown-unit sample(s)")).toBeInTheDocument();
+    expect(screen.getByText("Global Surface")).toBeInTheDocument();
+
+    // SVG sparklines without xmlns or NaN
+    const freeHeapSvg = screen.getByRole("img", {
+      name: "free_heap sparkline",
+    });
+    const blockSvg = screen.getByRole("img", {
+      name: "largest_free_block sparkline",
+    });
+    expect(freeHeapSvg.getAttribute("xmlns")).toBeNull();
+    expect(freeHeapSvg.innerHTML).not.toContain("NaN");
+    expect(blockSvg.getAttribute("xmlns")).toBeNull();
+    expect(blockSvg.innerHTML).not.toContain("NaN");
+    expect(screen.getAllByText("Leak suspected")).toHaveLength(2);
+
+    // Fragmentation bar & badge
+    expect(screen.getByText("Fragmented (40.0%)")).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Largest free block ratio" }),
+    ).toHaveAttribute("aria-valuenow", "40");
+
+    // Per-task stacks: low-stack warning + unknown unit clarity
+    const stacksSection = screen.getByLabelText("Task Stack High-Water Marks");
+    expect(within(stacksSection).getByText("sensorTask")).toBeInTheDocument();
+    expect(
+      within(stacksSection).getByText("Low Stack Warning"),
+    ).toBeInTheDocument();
+    expect(within(stacksSection).getByText("wifiTask")).toBeInTheDocument();
+    expect(
+      within(stacksSection).getByText("Unknown unit (bytes vs words)"),
+    ).toBeInTheDocument();
+    expect(
+      within(stacksSection).getByText("Unit unverified"),
+    ).toBeInTheDocument();
+
+    // Capability-gated actions hidden on global surface
+    expect(
+      screen.queryByRole("button", { name: "Attach Telemetry Summary" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Analyze Telemetry" }),
+    ).toBeNull();
+  });
+
+  it("handles empty power timeline threshold comparison and 1-point/summary-only memory edge cases", async () => {
+    const host = createMockHostTransport();
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    // Power with analysis present but empty timeline: []
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Power summary" }],
+        structuredContent: {
+          widget: "telemetry",
+          mode: "power",
+          source: "session",
+          ok: true,
+          analysis: {
+            average_ma: 25,
+            min_ma: 5,
+            max_ma: 60,
+            sample_count: 10,
+            duration_s: 2,
+            threshold_ma: 15,
+            timeline: [],
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("power-empty-state")).toBeInTheDocument();
+      expect(screen.getByText("Between Min and Avg")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Sleep Threshold (mA)"), {
+      target: { value: "40" },
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Between Avg and Max")).toBeInTheDocument();
+    });
+
+    // Memory with 1-point sample, summary-only metric, and unavailable fragmentation
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Single memory sample" }],
+        structuredContent: {
+          widget: "telemetry",
+          mode: "memory",
+          source: "lines",
+          recognized: true,
+          sampleCount: 1,
+          lineCount: 2,
+          metrics: {
+            free_heap: {
+              metric: "free_heap",
+              unit: "bytes",
+              samples: 1,
+              first: 120000,
+              last: 120000,
+              min: 120000,
+              max: 120000,
+              verdict: "insufficient_samples",
+              leakSuspected: false,
+            },
+            largest_free_block: {
+              metric: "largest_free_block",
+              unit: "bytes",
+              samples: 1,
+              first: 64000,
+              last: 64000,
+              min: 64000,
+              max: 64000,
+              verdict: "insufficient_samples",
+              leakSuspected: false,
+            },
+          },
+          fragmentation: {
+            available: false,
+            reason: "inconsistent_or_zero_free_heap",
+          },
+          stacks: [],
+          samples: [
+            { line: 0, metric: "free_heap", value: 120000, unit: "bytes" },
+          ],
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Fragmentation unavailable: inconsistent_or_zero_free_heap"),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("img", { name: "free_heap sparkline" }).innerHTML,
+    ).not.toContain("NaN");
+    expect(screen.getByText("Summary metrics only")).toBeInTheDocument();
   });
 });

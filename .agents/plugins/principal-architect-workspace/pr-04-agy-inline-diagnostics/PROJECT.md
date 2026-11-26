@@ -48,9 +48,9 @@ work_orders:
   title: Power (PPK2/serial) and Heap/Stack Telemetry SVG views with interactive client
     sliders
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 5021a9e67383aebe2a203da4bfcecd397ed0fc6a
 - id: WO-04.3
   slug: wo3-pipeline-devices-views
   title: Build/Flash/HIL/Test Pipeline stepper and Connected Devices/Port Diagnosis
