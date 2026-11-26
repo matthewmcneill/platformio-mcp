@@ -13,6 +13,7 @@ allowed_files:
 - src/agy/tools/advanced.ts
 - src/agy/index.ts
 - tests/agy/pr03-serial-diag-tools.test.ts
+- tests/agy/pr03-project-build-tools.test.ts
 - tests/agy/server-core.test.ts
 - tests/agy/mvp-tools.test.ts
 - tests/agy/app-only-mvp.test.ts
@@ -41,7 +42,7 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
   && npm run agy:test
 max_attempts: 5
 max_structural_failures: 2
-spec_hash: 0d51993bcf206b0812246f8b7772fff7a140f39e7b4287a123374ea2d8817ca4
+spec_hash: 31a5c0080f7905e70a6db19f7cede774aa17c5e695efeea7d8d479e8d214c671
 completion: null
 ---
 
@@ -138,7 +139,7 @@ Preserve `pio_decode_backtrace` and `pio_size_report` unchanged and add 4 tools 
   - `pio_serial_monitor` (`{}`, `start`, `read`, `capture`, `health`, `stop`, UI metadata/entrypoint) & `pio_serial_write` (`destructiveHint: true`, redacted ledger).
   - `pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`, `pio_telemetry_profile` (`memory` + `power` serial + `ppk2` strictly `"ampere"` mode).
   - `PIO_AGY_ENABLE_ADVANCED_TOOLS=true` exposing `pio_debug` and `pio_run_target` (default omitted) + zero `src/tools/run-target.ts` import in `advanced.ts` and zero `src/adapters/*` imports in `src/agy/`.
-- Update `tests/agy/mvp-tools.test.ts`, `tests/agy/app-only-mvp.test.ts`, `tests/agy/server-protocol.test.ts` (to 27 tools: 22 model + 5 app-only), and extend `tests/agy/server-core.test.ts` import isolation regex if helpful to explicitly assert `advanced.ts` never imports `tools/run-target`.
+- Update `tests/agy/mvp-tools.test.ts`, `tests/agy/app-only-mvp.test.ts`, `tests/agy/server-protocol.test.ts` (to 27 tools: 22 model + 5 app-only), `tests/agy/pr03-project-build-tools.test.ts` (use `toBeGreaterThanOrEqual(21)` so tool count check stays stacked-WO-safe, and include `buildTarget` in the `src/tools/build.js` mock), and extend `tests/agy/server-core.test.ts` import isolation regex to explicitly assert `advanced.ts` never imports `tools/run-target`.
 
 ## 3. Verification & Acceptance
 - Run `npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts" && npm run agy:test` cleanly.
