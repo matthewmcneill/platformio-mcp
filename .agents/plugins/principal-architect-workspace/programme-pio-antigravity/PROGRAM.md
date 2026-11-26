@@ -131,6 +131,28 @@ prs:
   - house-style-docs
   status: GRADUATED
   github_pr: null
+- id: PR-07
+  slug: pr-07-agy-cockpit-tasks-logs-ux
+  title: 'Overhaul Cockpit Tasks & Logs UX: attach logs to tasks, hide logless Log
+    buttons, add Has logs filter & saved log browser'
+  branch: feat/pr-07-agy-cockpit-tasks-logs-ux
+  base_branch: feat/pr-06-agy-launcher-diagnostics-polish
+  depends_on:
+  - PR-06
+  allowed_modules:
+  - src/agy/state/prefs-store.ts
+  - src/agy/tools/app-only.ts
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/shared/styles.css
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  - tests/agy/app-only-mvp.test.ts
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  status: PLANNED
+  github_pr: null
 ---
 
 # PIO Antigravity: Native MCP Apps Workbench & Curated Server
@@ -203,6 +225,8 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
    - Hardening tests (`RpcQueue` stress, capability gating, CSP static checks, bundle size ceiling CI tests, Minimal-Core-Mutation assertion `tests/agy/minimal-core-mutation.test.ts`), symlink install dry-run validation, and updated docs/design-spec cutover.
 6. **`PR-06` (`feat/pr-06-agy-launcher-diagnostics-polish`, stacked on `PR-05`)**:
    - Fixes `buildAugmentedPath` in `plugins/pio-antigravity/scripts/launch-pio-agy.mjs` to append missing fallback bin directories (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.platformio/penv/bin`) after existing `PATH` entries, and enriches model-facing `text` in `src/agy/tools/build.ts` (`pio_build`, `pio_task_status`) with log paths, actions, failure evidence, and task summaries.
+7. **`PR-07` (`feat/pr-07-agy-cockpit-tasks-logs-ux`, stacked on `PR-06`)**:
+   - Overhauls PIO Workbench Cockpit Tasks & Logs UX: attaches logs cleanly to tasks (removing the detached `Logs` top-level tab while keeping `focus: "logs"` compatible), hides `Log` buttons & `Open Full Log` when tasks lack logs, adds persisted `Has logs` filter (`hasLogsOnly`), prevents logless scan tasks from stealing `Auto-track` selection, and exposes saved `.pio-mcp-workspace/logs/` files (`savedLogs`) with auto-tail loading & saved-log picker.
 
 ---
 
@@ -217,3 +241,5 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-26T19:58Z | `PR-04` Graduated | `feat/pr-04-agy-inline-diagnostics` (`1bb9d0ed`) | Audit Round 1 `APPROVED` (`73ddc249`); all 7 inline diagnostic views landed inside `diagnostics.html` (`734K` raw, `< 950 KB`); `pio_build`/`pio_test`/`pio_flash`/`pio_devices` bound to `UI_URIS.diagnostics`; Option-2 4-file `src/core/` diff intact. Locking `PR-05` Charter. |
 | 2026-11-26T20:38Z | `PR-05` Graduated & Programme `COMPLETED` | `feat/pr-05-agy-hardening-cutover` (`858712f3` / `bba99754`) | Audit Round 2 `APPROVED` (`a028a567`); 4/4 WOs completed (`WO-05.4` `ts.preProcessFile` AST import scan); `cockpit.html` `657.1 KiB`, `diagnostics.html` `734.1 KiB`, `serial.html` `648.5 KiB`; `tests/agy` 65/65, `apps` 60/60, legacy `vitest` 260/260 files (`2,135` passed, `3` skipped); strictly 4-file Option-2 `src/core/` diff verified. |
 | 2026-11-26T22:42Z | `PR-06` Chartered | `feat/pr-06-agy-launcher-diagnostics-polish` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to fix `launch-pio-agy.mjs` PATH precedence (append fallback dirs) and surface `rawLogPath`, `evidence`, and task summaries in `pio_build` / `pio_task_status` model-facing text. Dispatching Tier 2 PA. |
+| 2026-11-26T23:14Z | `PR-06` Graduated | `feat/pr-06-agy-launcher-diagnostics-polish` (`8db1ff19`) | Audit Round 1 `APPROVED` (`7d294a4a`); `WO-06.1` (`5bc4f3ae`) + `WO-06.2` (`7ff5c272`); `tests/agy` 71/71, `apps` 60/60 passed; strictly 4-file `src/core/` Option-2 diff intact; live-refreshed `pio-antigravity_pio`. |
+| 2026-11-26T23:16Z | `PR-07` Chartered | `feat/pr-07-agy-cockpit-tasks-logs-ux` | Chartered Tasks & Logs UX overhaul (attach logs to tasks, hide logless `Log` buttons, add persisted `Has logs` filter, smarter `Auto-track`, `savedLogs` browser + auto-tail). Creating branch & dispatching Tier 2 PA. |
