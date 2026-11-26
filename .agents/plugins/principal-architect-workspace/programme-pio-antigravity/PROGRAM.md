@@ -129,7 +129,7 @@ prs:
   - tests/agy/mvp-tools.test.ts
   required_skills:
   - house-style-docs
-  status: PLANNED
+  status: GRADUATED
   github_pr: null
 ---
 

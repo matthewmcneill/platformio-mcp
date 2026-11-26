@@ -24,7 +24,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 6c2ab6f23b3b1e71113c5069a04fb92b92bc02b9b2b35738b6149760d32389d4
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-26T22:45:29.948692Z'
 github_pr: null
 work_orders:
@@ -77,3 +77,16 @@ Deliver `PR-06` (`feat/pr-06-agy-launcher-diagnostics-polish`) stacked cleanly o
 2. Fast-forward `feat/pr-06-agy-launcher-diagnostics-polish`, execute the full Charter `verification_floor` (`npm run agy:build`, `npx tsc --noEmit`, `npx eslint "src/agy/tools/build.ts"`, `npm run agy:test`), complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-06` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-06` / `pr-06-agy-launcher-diagnostics-polish` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-26
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`7ff5c2722e14`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-06.1 | COMPLETED | 3 | `69e61845713f` |
+| WO-06.2 | COMPLETED | 2 | `5bc4f3ae8995` |
+<!-- pa:graduation-summary end -->
