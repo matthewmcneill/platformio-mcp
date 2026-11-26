@@ -5,7 +5,7 @@ pr_id: PR-06
 title: Enrich pio_build and pio_task_status model-facing text with log paths, actions,
   evidence, and task summaries
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/build.ts
 - tests/agy/mvp-tools.test.ts
@@ -41,7 +41,21 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 2629dbdbcef2574578fd43975b3afab7b6e207a92bec51276a199d5bececf0d8
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 2
+  receipt_id: rcpt_ea51179cac67
+  commit_sha: 5bc4f3ae89950606085b38cca084cb224ab47e67
+  files_modified:
+  - src/agy/tools/build.ts
+  - tests/agy/mvp-tools.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/tools/build.ts"
+    && npm run agy:test: Duration  1.45s (transform 958ms, setup 0ms, import 2.01s,
+    tests 2.16s, environment 2.25s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-06.2 — Enrich `pio_build` and `pio_task_status` Model-Facing Text

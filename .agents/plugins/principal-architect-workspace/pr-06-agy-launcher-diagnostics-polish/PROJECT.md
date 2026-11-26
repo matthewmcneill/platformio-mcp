@@ -41,9 +41,9 @@ work_orders:
   title: Enrich pio_build and pio_task_status model-facing text with log paths, actions,
     evidence, and task summaries
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 2
+  commit_sha: 5bc4f3ae89950606085b38cca084cb224ab47e67
 ---
 
 # PR-06 — Fix launcher PATH precedence and enrich pio_build / pio_task_status model text

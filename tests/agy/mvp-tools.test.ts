@@ -1148,4 +1148,465 @@ describe("Antigravity 22 model-facing tools", () => {
     });
     expect(hoistedMocks.agentBuildDiagnose).not.toHaveBeenCalled();
   });
+
+  it("enriches pio_build model-facing text across foreground, raw, and background modes", async () => {
+    const getText = (res: Awaited<ReturnType<typeof client.callTool>>) => {
+      const content = res.content as Array<{ type: string; text?: string }>;
+      expect(content[0]?.type).toBe("text");
+      return content[0]?.text ?? "";
+    };
+
+    // 1. Foreground success (agentBuildDiagnose) with cacheHit, memory, firmware, deduplicated logs & actions.
+    hoistedMocks.agentBuildDiagnose.mockResolvedValueOnce({
+      success: true,
+      projectDir,
+      environment: "esp32s3",
+      cacheHit: true,
+      ramUsageBytes: 42112,
+      flashUsageBytes: 318464,
+      firmwarePath: path.join(projectDir, ".pio/build/esp32s3/firmware.bin"),
+      rawLogPath: "/tmp/build-fg-ok.log",
+      diagnostic: {
+        success: true,
+        stage: "build",
+        severity: "info",
+        summary: "Cached build artifact is up to date",
+        evidence: [],
+        recommendedAction: "Flash firmware to /dev/cu.usbmodem101",
+        safeToAutoRetry: false,
+        rawLogPath: "/tmp/build-fg-ok.log",
+        timestamp: "2026-11-26T00:00:00.000Z",
+      },
+      nextSteps: [
+        "Flash firmware to /dev/cu.usbmodem101",
+        "Run pio_size_report to inspect symbol sizes",
+        "Step 3",
+        "Step 4",
+        "Step 5 should be capped",
+      ],
+    });
+
+    const fgOkRes = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir, environment: "esp32s3" },
+    });
+    const fgOkText = getText(fgOkRes);
+    expect(fgOkText).toContain(
+      "Build succeeded (esp32s3, cache hit): Cached build artifact is up to date",
+    );
+    expect(fgOkText).toContain("RAM: 42112 bytes");
+    expect(fgOkText).toContain("Flash: 318464 bytes");
+    expect(fgOkText).toContain(
+      `Firmware: ${path.join(projectDir, ".pio/build/esp32s3/firmware.bin")}`,
+    );
+    expect(fgOkText).toContain("Log: /tmp/build-fg-ok.log");
+    expect(fgOkText).toContain("Actions:");
+    expect(fgOkText).toContain("  - Flash firmware to /dev/cu.usbmodem101");
+    expect(fgOkText).toContain("  - Run pio_size_report to inspect symbol sizes");
+    expect(fgOkText).not.toContain("Step 5 should be capped");
+
+    // 2. Foreground failure (agentBuildDiagnose) with errorType, bounded evidence, and actions.
+    const longEvidenceLine = `fatal error: ${"x".repeat(300)}`;
+    hoistedMocks.agentBuildDiagnose.mockResolvedValueOnce({
+      success: false,
+      projectDir,
+      environment: "esp32s3",
+      rawLogPath: "/tmp/build-fg-fail.log",
+      diagnostic: {
+        success: false,
+        stage: "build",
+        errorType: "MissingHeader",
+        severity: "error",
+        summary: "Missing header file during compilation",
+        evidence: [
+          "src/main.cpp:4:10: fatal error: missing_dep.h: No such file or directory",
+          longEvidenceLine,
+          "line 3",
+          "line 4",
+          "line 5",
+          "line 6 should be truncated",
+        ],
+        recommendedAction: "Install missing library or fix include path",
+        safeToAutoRetry: false,
+        rawLogPath: "/tmp/build-fg-fail-diag.log",
+        timestamp: "2026-11-26T00:00:00.000Z",
+      },
+      nextSteps: [],
+    });
+
+    const fgFailRes = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir, environment: "esp32s3" },
+    });
+    const fgFailText = getText(fgFailRes);
+    expect(fgFailText).toContain(
+      "Build failed (esp32s3) [MissingHeader]: Missing header file during compilation",
+    );
+    expect(fgFailText).toContain(
+      "Logs: /tmp/build-fg-fail.log, /tmp/build-fg-fail-diag.log",
+    );
+    expect(fgFailText).toContain(
+      "Action: Install missing library or fix include path",
+    );
+    expect(fgFailText).toContain("Evidence:");
+    expect(fgFailText).toContain(
+      "  - src/main.cpp:4:10: fatal error: missing_dep.h: No such file or directory",
+    );
+    expect(fgFailText).not.toContain("line 6 should be truncated");
+    const boundedBullet = fgFailText
+      .split("\n")
+      .find((l) => l.startsWith("  - fatal error:"));
+    expect(boundedBullet).toBeDefined();
+    expect(boundedBullet!.length).toBeLessThanOrEqual(244);
+    expect(boundedBullet!.endsWith("...")).toBe(true);
+
+    // 3. Raw foreground build (jobs) failure falling back to structuredErrors, plus success.
+    hoistedMocks.buildProject.mockResolvedValueOnce({
+      success: false,
+      environment: "esp32dev",
+      rawLogPath: "/tmp/raw-fail.log",
+      diagnostic: {
+        success: false,
+        stage: "build",
+        errorType: "SyntaxError",
+        severity: "error",
+        summary: "SyntaxError: expected ';' before '}'",
+        evidence: [],
+        recommendedAction: "Fix syntax error in src/app.cpp",
+        safeToAutoRetry: false,
+        timestamp: "2026-11-26T00:00:00.000Z",
+      },
+      structuredErrors: [
+        {
+          category: "syntax",
+          file: "src/app.cpp",
+          line: 42,
+          message: "expected ';' before '}' token",
+          raw: "src/app.cpp:42:5: error: expected ';' before '}' token",
+        },
+      ],
+      nextSteps: ["Fix syntax error in src/app.cpp"],
+    });
+
+    const rawFailRes = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir, environment: "esp32dev", jobs: 4 },
+    });
+    const rawFailText = getText(rawFailRes);
+    // Does not repeat [SyntaxError] because summary already starts with SyntaxError.
+    expect(rawFailText).toContain(
+      "Build failed (esp32dev): SyntaxError: expected ';' before '}'",
+    );
+    expect(rawFailText).not.toContain("[SyntaxError]");
+    expect(rawFailText).toContain("Log: /tmp/raw-fail.log");
+    expect(rawFailText).toContain("Action: Fix syntax error in src/app.cpp");
+    expect(rawFailText).toContain(
+      "  - src/app.cpp:42 expected ';' before '}' token",
+    );
+
+    // Raw foreground build failure falling back to trailing output lines when evidence/errors absent.
+    hoistedMocks.buildProject.mockResolvedValueOnce({
+      success: false,
+      environment: "esp32dev",
+      output: "line1\n\nline2\nline3\nline4\nline5\n",
+    });
+    const rawOutputFallback = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir, environment: "esp32dev", forceExecution: true },
+    });
+    const rawOutputText = getText(rawOutputFallback);
+    expect(rawOutputText).toContain("Build failed (esp32dev).");
+    expect(rawOutputText).toContain("Evidence:");
+    expect(rawOutputText).not.toContain("  - line1");
+    expect(rawOutputText).toContain("  - line2");
+    expect(rawOutputText).toContain("  - line5");
+
+    // Raw foreground build success.
+    hoistedMocks.buildProject.mockResolvedValueOnce({
+      success: true,
+      environment: "esp32dev",
+      ramUsageBytes: 1024,
+      flashUsageBytes: 20480,
+      firmwarePath: "/tmp/firmware.bin",
+      rawLogPath: "/tmp/raw-ok.log",
+    });
+    const rawOkRes = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir, environment: "esp32dev", jobs: 2 },
+    });
+    const rawOkText = getText(rawOkRes);
+    expect(rawOkText).toContain("Build succeeded (esp32dev).");
+    expect(rawOkText).toContain("RAM: 1024 bytes | Flash: 20480 bytes");
+    expect(rawOkText).toContain("Firmware: /tmp/firmware.bin");
+    expect(rawOkText).toContain("Log: /tmp/raw-ok.log");
+
+    // 4. Background build dispatch.
+    hoistedMocks.buildProject.mockResolvedValueOnce({
+      status: "running",
+      taskId: "bg-task-99",
+      environment: "esp32s3",
+      logPaths: ["/tmp/bg-99.log", "/tmp/bg-99.err.log"],
+    });
+    const bgRes = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir, environment: "esp32s3", background: true },
+    });
+    const bgText = getText(bgRes);
+    expect(bgText).toContain(
+      "Build started in background (taskId: bg-task-99, environment: esp32s3).",
+    );
+    expect(bgText).toContain("Logs: /tmp/bg-99.log, /tmp/bg-99.err.log");
+    expect(bgText).toContain(
+      'Action: Poll pio_task_status with taskId="bg-task-99" to inspect progress and logs.',
+    );
+  });
+
+  it("enriches pio_task_status model-facing text across task, history, and global modes", async () => {
+    const getText = (res: Awaited<ReturnType<typeof client.callTool>>) => {
+      const content = res.content as Array<{ type: string; text?: string }>;
+      expect(content[0]?.type).toBe("text");
+      return content[0]?.text ?? "";
+    };
+
+    // 1a. mode: "task" running without diagnostic action -> log + output tail + poll/cancel hint.
+    hoistedMocks.checkTaskStatusSummaryCore.mockResolvedValueOnce({
+      taskId: "task-run-1",
+      status: "running",
+      type: "build",
+      logPath: "/tmp/run-1.log",
+      logPaths: ["/tmp/run-1.log"],
+      output: Array.from({ length: 12 }, (_, i) => `compile step ${i + 1}`).join(
+        "\n",
+      ),
+      raw: {
+        status: "success",
+        targetStatus: "running",
+        taskId: "task-run-1",
+        logPaths: ["/tmp/run-1.log"],
+        output: "...",
+      },
+    });
+
+    const runningTaskRes = await client.callTool({
+      name: "pio_task_status",
+      arguments: { taskId: "task-run-1", projectDir },
+    });
+    const runningTaskText = getText(runningTaskRes);
+    expect(runningTaskText).toContain("Task task-run-1 (build): running");
+    expect(runningTaskText).toContain("Log: /tmp/run-1.log");
+    expect(runningTaskText).toContain("Output tail:");
+    expect(runningTaskText).not.toContain("compile step 4");
+    expect(runningTaskText).toContain("compile step 5");
+    expect(runningTaskText).toContain("compile step 12");
+    expect(runningTaskText).toContain("pio_task_status");
+    expect(runningTaskText).toContain("pio_task_control");
+
+    // 1b. mode: "task" failed with diagnostic + single-line "Task ID not found" style output.
+    hoistedMocks.checkTaskStatusSummaryCore.mockResolvedValueOnce({
+      taskId: "task-fail-2",
+      status: "failed",
+      type: "upload",
+      logPaths: ["/tmp/fail-2.log"],
+      output: "esptool fatal error: Failed to connect to ESP32",
+      raw: {
+        status: "success",
+        targetStatus: "failed",
+        taskId: "task-fail-2",
+        logPaths: ["/tmp/fail-2.log"],
+        output: "esptool fatal error: Failed to connect to ESP32",
+        diagnostic: {
+          success: false,
+          stage: "upload",
+          errorType: "UploadSyncFailed",
+          severity: "error",
+          summary: "Bootloader sync timed out",
+          evidence: ["A fatal error occurred: Failed to connect to ESP32"],
+          recommendedAction: "Hold BOOT button and retry upload",
+          safeToAutoRetry: false,
+          rawLogPath: "/tmp/fail-2-diag.log",
+          timestamp: "2026-11-26T00:00:00.000Z",
+        },
+      },
+    });
+
+    const failedTaskRes = await client.callTool({
+      name: "pio_task_status",
+      arguments: { taskId: "task-fail-2", projectDir },
+    });
+    const failedTaskText = getText(failedTaskRes);
+    expect(failedTaskText).toContain(
+      "Task task-fail-2 (upload): failed [UploadSyncFailed]",
+    );
+    expect(failedTaskText).toContain(
+      "Logs: /tmp/fail-2.log, /tmp/fail-2-diag.log",
+    );
+    expect(failedTaskText).toContain("Diagnostic: Bootloader sync timed out");
+    expect(failedTaskText).toContain(
+      "Action: Hold BOOT button and retry upload",
+    );
+    expect(failedTaskText).toContain("Evidence:");
+    expect(failedTaskText).toContain(
+      "  - A fatal error occurred: Failed to connect to ESP32",
+    );
+    expect(failedTaskText).toContain(
+      "Output: esptool fatal error: Failed to connect to ESP32",
+    );
+
+    // 2. mode: "history" with >15 tasks, metadata fields, status filter, and truncation notice.
+    const historyItems = Array.from({ length: 17 }, (_, i) => ({
+      commandId: `cmd-${i + 1}`,
+      taskId: `task-hist-${i + 1}`,
+      type: i === 0 ? "upload" : "build",
+      status: "error",
+      startedAt: `2026-11-26T00:${String(i).padStart(2, "0")}:00.000Z`,
+      port: i === 0 ? "/dev/cu.usbmodem101" : undefined,
+      exitCode: 2,
+      logPaths: [`/tmp/hist-${i + 1}.log`],
+      error: i === 0 ? "Upload failed on port" : undefined,
+    }));
+    hoistedMocks.listTaskHistoryCore.mockResolvedValueOnce({
+      tasks: historyItems,
+      observedAt: "2026-11-26T01:00:00.000Z",
+    });
+
+    const historyRes = await client.callTool({
+      name: "pio_task_status",
+      arguments: { projectDir, status: "error" },
+    });
+    const historyText = getText(historyRes);
+    expect(historyText).toContain(
+      `Found 17 task(s) in ${projectDir} (status=error).`,
+    );
+    expect(historyText).toContain(
+      '- task-hist-1 (upload): error | exit=2, port=/dev/cu.usbmodem101, startedAt=2026-11-26T00:00:00.000Z, log=/tmp/hist-1.log, error="Upload failed on port"',
+    );
+    expect(historyText).not.toContain("task-hist-16");
+    expect(historyText).toContain("... and 2 more task(s).");
+
+    // 3. mode: "global" summarizing workspaces and shared task summary lines.
+    const secondWorkspace = path.join(tempRoot, "firmware-two");
+    fs.mkdirSync(secondWorkspace, { recursive: true });
+    hoistedMocks.getWorkspaces.mockResolvedValueOnce([
+      projectDir,
+      secondWorkspace,
+    ]);
+    hoistedMocks.listTaskHistoryCore
+      .mockResolvedValueOnce({
+        tasks: [
+          {
+            commandId: "cmd-g1",
+            taskId: "global-task-1",
+            type: "build",
+            status: "success",
+            startedAt: "2026-11-26T02:00:00.000Z",
+            exitCode: 0,
+            logPaths: ["/tmp/global-1.log"],
+          },
+        ],
+        observedAt: "2026-11-26T02:01:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        tasks: [],
+        observedAt: "2026-11-26T02:01:00.000Z",
+      });
+
+    const globalRes = await client.callTool({
+      name: "pio_task_status",
+      arguments: { status: "success" },
+    });
+    const globalText = getText(globalRes);
+    expect(globalText).toContain(
+      "Global summary: 1 recent task(s) across 2 known workspace(s) (status=success).",
+    );
+    expect(globalText).toContain(
+      `Workspaces: ${projectDir}, ${secondWorkspace}`,
+    );
+    expect(globalText).toContain(
+      "- global-task-1 (build): success | exit=0, startedAt=2026-11-26T02:00:00.000Z, log=/tmp/global-1.log",
+    );
+  });
+
+  it("redacts secrets in enriched pio_build and pio_task_status model-facing text", async () => {
+    hoistedMocks.agentBuildDiagnose.mockResolvedValueOnce({
+      success: false,
+      projectDir,
+      environment: "esp32s3",
+      rawLogPath: "/tmp/secret-build.log",
+      diagnostic: {
+        success: false,
+        stage: "build",
+        errorType: "Unknown",
+        severity: "error",
+        summary: "Build failed with leaked GITHUB_TOKEN=ghp_superSecret12345",
+        evidence: [
+          "env GITHUB_TOKEN=ghp_superSecret12345 rejected",
+          "wifi_password=mySecretWifiPass99",
+        ],
+        recommendedAction: "Remove token=secretValue123 from build flags",
+        safeToAutoRetry: false,
+        timestamp: "2026-11-26T00:00:00.000Z",
+      },
+      nextSteps: [],
+    });
+
+    const buildRes = await client.callTool({
+      name: "pio_build",
+      arguments: { projectDir, environment: "esp32s3" },
+    });
+    const buildText = (
+      buildRes.content as Array<{ type: string; text?: string }>
+    )[0]?.text ?? "";
+    expect(buildText).toContain("[REDACTED_SECRET]");
+    expect(buildText).not.toContain("ghp_superSecret12345");
+    expect(buildText).not.toContain("mySecretWifiPass99");
+    expect(buildText).not.toContain("secretValue123");
+
+    hoistedMocks.checkTaskStatusSummaryCore.mockResolvedValueOnce({
+      taskId: "task-sec-1",
+      status: "failed",
+      type: "build",
+      logPaths: ["/tmp/sec.log"],
+      output: "curl -H 'Authorization: Bearer abcdef1234567890' failed",
+      raw: {
+        status: "success",
+        targetStatus: "failed",
+        taskId: "task-sec-1",
+        logPaths: ["/tmp/sec.log"],
+        output: "curl -H 'Authorization: Bearer abcdef1234567890' failed",
+      },
+    });
+    const taskRes = await client.callTool({
+      name: "pio_task_status",
+      arguments: { taskId: "task-sec-1", projectDir },
+    });
+    const taskText = (
+      taskRes.content as Array<{ type: string; text?: string }>
+    )[0]?.text ?? "";
+    expect(taskText).toContain("[REDACTED_SECRET]");
+    expect(taskText).not.toContain("abcdef1234567890");
+
+    hoistedMocks.listTaskHistoryCore.mockResolvedValueOnce({
+      tasks: [
+        {
+          commandId: "cmd-sec",
+          taskId: "task-hist-sec",
+          type: "build",
+          status: "error",
+          startedAt: "2026-11-26T00:00:00.000Z",
+          logPaths: [],
+          error: "Failed with OPENAI_API_KEY=sk-secret999999",
+        },
+      ],
+      observedAt: "2026-11-26T00:01:00.000Z",
+    });
+    const histRes = await client.callTool({
+      name: "pio_task_status",
+      arguments: { projectDir },
+    });
+    const histText = (
+      histRes.content as Array<{ type: string; text?: string }>
+    )[0]?.text ?? "";
+    expect(histText).toContain("[REDACTED_SECRET]");
+    expect(histText).not.toContain("sk-secret999999");
+  });
 });
