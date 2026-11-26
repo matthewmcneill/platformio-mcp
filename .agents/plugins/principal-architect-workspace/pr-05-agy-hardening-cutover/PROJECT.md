@@ -63,9 +63,9 @@ work_orders:
   title: Remediate Audit Round 1 BLOCKING-1 multiline import extraction in minimal-core-mutation
     test
   complexity: mechanical
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 05b6be5a74e9a7a6b2147758ba96d2f8ad662d92
 ---
 
 # PR-05 — Concurrency & CSP Hardening, Full Regression Gate & Parallel Plugin Cutover

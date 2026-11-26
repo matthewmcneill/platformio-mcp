@@ -5,7 +5,7 @@ pr_id: PR-05
 title: Remediate Audit Round 1 BLOCKING-1 multiline import extraction in minimal-core-mutation
   test
 complexity: mechanical
-status: PENDING
+status: COMPLETED
 allowed_files:
 - tests/agy/minimal-core-mutation.test.ts
 forbidden_files:
@@ -27,7 +27,20 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: b89f3ae61ccd984630681e51edcebd1bb301dc8af66a93671697ac97a7cf46cc
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_d1e8573ca2ea
+  commit_sha: 05b6be5a74e9a7a6b2147758ba96d2f8ad662d92
+  files_modified:
+  - tests/agy/minimal-core-mutation.test.ts
+  verification_summary: npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    "src/core/action-dispatcher.ts" "src/core/policy/bypass.ts" "src/core/policy/load-policy.ts"
+    "src/core/policy/revision-guard.ts" && npm run agy:test && node plugins/pio-antigravity/scripts/install-dev-symlink.m
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-05.4 — Audit Round 1 Remediation (`BLOCKING-1`: Multiline Import Extraction)
