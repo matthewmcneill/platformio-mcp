@@ -186,3 +186,22 @@ Deliver `PR-03` (`feat/pr-03-agy-full-tools-serial`) stacked cleanly on `feat/pr
 | WO-03.4 | COMPLETED | 1 | `bf6367dead77` |
 | WO-03.5 | COMPLETED | 1 | `1e2a8b0f4612` |
 <!-- pa:graduation-summary end -->
+
+### Session Log (`memory_mode: external`)
+
+| Work Order | Outcome | Verified Commit | Receipt | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-03.1` | COMPLETED | `37130cd1` | `rcpt_5b30a0b123da` | `pio_boards`, `pio_libraries`, `pio_project_init`, `pio_manage_packages`, `pio_check`, `pio_test` (`21` tools) |
+| `WO-03.2` | COMPLETED | `b98448fd` | `rcpt_3b4ff9fc48f1` | Unified `AgySerialService` (`src/agy/state/serial-service.ts`), `pio_serial_monitor`, `pio_serial_write`, `pio_partition_table`, `pio_partition_compare`, `pio_pin_audit`, `pio_telemetry_profile`, `PIO_AGY_ENABLE_ADVANCED_TOOLS` gate (`27` tools) |
+| `WO-03.3` | COMPLETED | `bf6367de` | `rcpt_2caa452cabf7` | `pio_app_manage_workspaces` (`{ recordCommand: false, emitActivity: false }`), full Cockpit Option-2 controls (`28` tools) |
+| `WO-03.4` | COMPLETED | `9bb01c51` | `rcpt_4a091e29df30` | `apps/serial.html` + `apps/src/serial/**` (`apps/dist/serial.html`), isolated `server-core.test.ts` placeholder fallback tests, 3-bundle + 28-tool protocol gates |
+| `WO-03.5` | COMPLETED | `9fa6a6ec` | `rcpt_b7c277eae29a` | Audit Round 1 fixes (`{ recordCommand: false, emitActivity: false }` on `status`/`read`, `structuredClone` `activeSession`/`sessions`, `resolveSafeSpoolLogDir` preflight + `sessions.stop` rollback, `pio_workbench` empty `activeWorkspace` fallback, regression tests) |
+| Audit R2 | APPROVED | `f4510c8c` -> `b90c2ffb` | — | Cold-Firewall Audit Round 2 (`0` blocking, `0` non-blocking findings) |
+| Graduation | GRADUATED | `def85b39` | — | `pa pr graduate PR-03` (`tests/agy`: 9 files / 56 passed; `apps`: 5 files / 39 passed; legacy `vitest`: 258 files / 2126 passed, 3 skipped; Minimal-Core-Mutation: `0` files) |
+
+### Landed Artifacts & PR-04 Base Interfaces
+- **Bundles (`apps/dist/`)**:
+  - `cockpit.html`: `672,866 B` (`657.1 KiB`) raw / `169.9 KiB` Vite gzip (`172,215 B` / `168.2 KiB` gzip-9)
+  - `diagnostics.html`: `653,239 B` (`637.9 KiB`) raw / `165.4 KiB` Vite gzip (`167,626 B` / `163.7 KiB` gzip-9)
+  - `serial.html`: `664,066 B` (`648.5 KiB`) raw / `169.3 KiB` gzip (`171,642 B` / `167.6 KiB` gzip-9)
+- **Tools Ready for `PR-04` Diagnostics Inline Views**: `pio_partition_table` (`widget: "partition"`), `pio_partition_compare` (`widget: "partition"`), `pio_pin_audit` (`widget: "pin-audit"`), `pio_telemetry_profile` (`widget: "telemetry"`), `pio_devices` / `pio_workbench` (`UI_URIS.diagnostics` remains ready for `partition`, `pin-audit`, `telemetry`, `pipeline`, `devices` views in `apps/src/diagnostics/**`).
