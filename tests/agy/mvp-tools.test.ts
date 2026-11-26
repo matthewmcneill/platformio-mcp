@@ -25,7 +25,7 @@ const hoistedMocks = vi.hoisted(() => ({
   listDevices: vi.fn(),
   resolveTarget: vi.fn(),
   getSpoolerStates: vi.fn(),
-  diagnoseTargetPortFailure: vi.fn(),
+  inspectPortDiagnostics: vi.fn(),
   buildProject: vi.fn(),
   buildTarget: vi.fn(),
   cleanProject: vi.fn(),
@@ -77,8 +77,8 @@ vi.mock("../../src/tools/monitor.js", () => ({
   getSpoolerStates: hoistedMocks.getSpoolerStates,
 }));
 
-vi.mock("../../src/tools/run-target.js", () => ({
-  diagnoseTargetPortFailure: hoistedMocks.diagnoseTargetPortFailure,
+vi.mock("../../src/core/devices/port-diagnostics.js", () => ({
+  inspectPortDiagnostics: hoistedMocks.inspectPortDiagnostics,
 }));
 
 vi.mock("../../src/tools/build.js", () => ({
@@ -551,10 +551,14 @@ describe("Antigravity 22 model-facing tools", () => {
       summary: "Resolved esp32s3 on /dev/cu.usbmodem101.",
       nextSteps: [],
     });
-    hoistedMocks.diagnoseTargetPortFailure.mockResolvedValue({
-      port: "/dev/cu.usbmodem101",
-      hint: "Inspect the retained command log and selected device.",
-      diagnosis_status: "observed",
+    hoistedMocks.inspectPortDiagnostics.mockResolvedValue({
+      exists: true,
+      in_device_list: true,
+      permission: { readable: true, writable: true },
+      held_by_processes: [],
+      process_check: "lsof",
+      process_check_complete: true,
+      platform: "darwin",
     });
 
     const res = await client.callTool({
@@ -571,11 +575,9 @@ describe("Antigravity 22 model-facing tools", () => {
       projectDir,
       environment: "esp32s3",
     });
-    expect(hoistedMocks.diagnoseTargetPortFailure).toHaveBeenCalledWith(
+    expect(hoistedMocks.inspectPortDiagnostics).toHaveBeenCalledWith(
       "/dev/cu.usbmodem101",
-      "port_diagnose",
-      projectDir,
-      { actor: "agent" },
+      true,
     );
 
     const sc = res.structuredContent as Record<string, unknown>;
@@ -584,7 +586,36 @@ describe("Antigravity 22 model-facing tools", () => {
     expect(sc.environment).toBe("esp32s3");
     expect(sc.count).toBe(1);
     expect(sc.targetResolution).toMatchObject({ status: "resolved" });
-    expect(sc.portDiagnosis).toMatchObject({ diagnosis_status: "observed" });
+    expect(sc.portDiagnosis).toMatchObject({
+      port: "/dev/cu.usbmodem101",
+      diagnosis_status: "observed",
+      exists: true,
+      in_device_list: true,
+      hint: "Inspect the retained command log and selected device.",
+    });
+
+    // Verify catch fallback produces diagnosis_status: "unavailable".
+    hoistedMocks.inspectPortDiagnostics.mockRejectedValueOnce(
+      new Error("Invalid port name."),
+    );
+    const errDiagRes = await client.callTool({
+      name: "pio_devices",
+      arguments: {
+        diagnosePort: "/dev/cu.missing",
+      },
+    });
+    expect(errDiagRes.isError).toBeUndefined();
+    expect(hoistedMocks.inspectPortDiagnostics).toHaveBeenLastCalledWith(
+      "/dev/cu.missing",
+      false,
+    );
+    expect(
+      (errDiagRes.structuredContent as Record<string, unknown>).portDiagnosis,
+    ).toMatchObject({
+      port: "/dev/cu.missing",
+      diagnosis_status: "unavailable",
+      hint: "Invalid port name.",
+    });
   });
 
   it("routes pio_build, pio_clean, pio_task_status, and pio_task_control correctly", async () => {
@@ -611,9 +642,10 @@ describe("Antigravity 22 model-facing tools", () => {
       arguments: { projectDir, environment: "esp32s3", verbose: true },
     });
     expect(fgBuild.isError).toBeUndefined();
-    expect((fgBuild.structuredContent as Record<string, unknown>).widget).toBe(
-      "pipeline",
-    );
+    expect(fgBuild.structuredContent).toMatchObject({
+      widget: "pipeline",
+      operation: "build",
+    });
     expect(hoistedMocks.agentBuildDiagnose).toHaveBeenCalledWith(
       projectDir,
       "esp32s3",
@@ -634,9 +666,10 @@ describe("Antigravity 22 model-facing tools", () => {
       },
     });
     expect(bgBuild.isError).toBeUndefined();
-    expect((bgBuild.structuredContent as Record<string, unknown>).widget).toBe(
-      "pipeline",
-    );
+    expect(bgBuild.structuredContent).toMatchObject({
+      widget: "pipeline",
+      operation: "build",
+    });
     expect(hoistedMocks.buildProject).toHaveBeenCalledWith(
       projectDir,
       "esp32s3",

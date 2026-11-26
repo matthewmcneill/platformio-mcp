@@ -198,6 +198,7 @@ export function registerBuildTools(server: McpServer): void {
                 widget: "pipeline",
                 projectDir,
                 ...result,
+                operation: "build",
               },
             });
           }
@@ -214,6 +215,7 @@ export function registerBuildTools(server: McpServer): void {
             structuredContent: {
               widget: "pipeline",
               ...result,
+              operation: "build",
             },
           });
         },
@@ -631,6 +633,7 @@ export function registerBuildTools(server: McpServer): void {
               widget: "pipeline",
               projectDir,
               ...result,
+              operation: "test",
             },
           });
         },

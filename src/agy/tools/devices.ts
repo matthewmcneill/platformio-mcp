@@ -13,13 +13,12 @@
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { inspectPortDiagnostics } from "../../core/devices/port-diagnostics.js";
 import { resolveTarget } from "../../core/target-resolution.js";
 import { listDevices } from "../../tools/devices.js";
 import { getSpoolerStates } from "../../tools/monitor.js";
-import { diagnoseTargetPortFailure } from "../../tools/run-target.js";
 import type { SerialDevice } from "../../types.js";
 import { hardwareLockManager } from "../../utils/lock-manager.js";
-import { getWorkspaces } from "../../utils/workspace-registry.js";
 import { dispatchAgyTool } from "../dispatch.js";
 import { UI_URIS } from "../resources.js";
 import { buildAgyToolResult } from "../result.js";
@@ -43,24 +42,6 @@ export const PioDevicesInputSchema = {
   environment: z.string().optional(),
   diagnosePort: z.string().optional(),
 };
-
-async function resolveDiagnosisWorkspace(
-  explicitDir: string | undefined,
-  deps?: PioDevicesDeps,
-): Promise<string> {
-  if (explicitDir) return explicitDir;
-  const fromPrefs = deps?.prefsStore?.get().activeWorkspace;
-  if (fromPrefs) return fromPrefs;
-  const fromTracker = deps?.tracker?.getLastWorkspaceDir();
-  if (fromTracker) return fromTracker;
-  try {
-    const workspaces = await getWorkspaces();
-    if (workspaces[0]) return workspaces[0];
-  } catch {
-    // Fall back to process.cwd() when workspace registry is unavailable.
-  }
-  return process.cwd();
-}
 
 /**
  * Registers the `pio_devices` tool on `server`.
@@ -112,18 +93,37 @@ export function registerDevicesTool(
           const spoolers = getSpoolerStates();
           const lockState = hardwareLockManager.getLockStatus();
 
-          let portDiagnosis: unknown;
-          if (args?.diagnosePort && args.diagnosePort.trim().length > 0) {
-            const resolvedProjectDir = await resolveDiagnosisWorkspace(
-              ctx.projectDir,
-              deps,
-            );
-            portDiagnosis = await diagnoseTargetPortFailure(
-              args.diagnosePort.trim(),
-              "port_diagnose",
-              resolvedProjectDir,
-              { actor: "agent" },
-            );
+          let portDiagnosis: Record<string, unknown> | undefined;
+          const targetPort = args?.diagnosePort?.trim();
+          if (targetPort && targetPort.length > 0) {
+            const listed = devices.some((d) => d.port === targetPort);
+            try {
+              const observation = await inspectPortDiagnostics(
+                targetPort,
+                listed,
+              );
+              const hint =
+                observation.exists === false
+                  ? "Check the device connection and selected port."
+                  : observation.held_by_processes.length > 0
+                    ? "Close the process holding the selected port before flashing."
+                    : "Inspect the retained command log and selected device.";
+              portDiagnosis = {
+                port: targetPort,
+                hint,
+                ...observation,
+                diagnosis_status: "observed",
+              };
+            } catch (error) {
+              portDiagnosis = {
+                port: targetPort,
+                hint:
+                  error instanceof Error
+                    ? error.message
+                    : "Inspect the retained command log and selected device.",
+                diagnosis_status: "unavailable",
+              };
+            }
           }
 
           const summaryLines = [

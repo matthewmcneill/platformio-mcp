@@ -27,6 +27,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DiagnosticsApp } from "../diagnostics/DiagnosticsApp";
+import { parsePipelineWidgetPayload } from "../diagnostics/types";
 
 interface RecordedToolCall {
   name: string;
@@ -2217,5 +2218,44 @@ describe("DiagnosticsApp", () => {
     expect(
       screen.queryByRole("button", { name: "Investigate Port" }),
     ).toBeNull();
+  });
+
+  it("infers explicit operation='test' (and 'build') in parsePipelineWidgetPayload without testReport and renders test pipeline", async () => {
+    const parsedTest = parsePipelineWidgetPayload({
+      widget: "pipeline",
+      operation: "test",
+      port: "/dev/cu.usbmodem101",
+      success: true,
+    });
+    expect(parsedTest.operation).toBe("test");
+    expect(parsedTest.port).toBe("/dev/cu.usbmodem101");
+    expect(parsedTest.success).toBe(true);
+
+    const parsedBuild = parsePipelineWidgetPayload({
+      widget: "pipeline",
+      operation: "build",
+      port: "/dev/cu.usbmodem101",
+      success: true,
+    });
+    expect(parsedBuild.operation).toBe("build");
+
+    const host = createMockHostTransport();
+    render(<DiagnosticsApp transport={host.transport} autoResize={false} />);
+
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Tests passed" }],
+        structuredContent: {
+          widget: "pipeline",
+          operation: "test",
+          port: "/dev/cu.usbmodem101",
+          success: true,
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Firmware Unit Test Pipeline")).toBeInTheDocument();
+    });
   });
 });

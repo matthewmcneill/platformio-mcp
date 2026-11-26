@@ -5,7 +5,7 @@ pr_id: PR-05
 title: Audit carryover fixes, CSP bundle checks, and Node/React concurrency & XSS
   hardening tests
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/build.ts
 - src/agy/tools/devices.ts
@@ -38,7 +38,28 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 16121d048288e45b1424cdbfb2d3afec30f487cd87b22f656297bc8fe27ba70e
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_1a5572994d27
+  commit_sha: f18eaf8021e2716e31b0efb1821e12a8127bba9a
+  files_modified:
+  - apps/src/__tests__/diagnostics.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  - apps/src/diagnostics/types.ts
+  - src/agy/tools/build.ts
+  - src/agy/tools/devices.ts
+  - tests/agy/hardening.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/pr03-project-build-tools.test.ts
+  - tests/agy/ui-bundles.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/**/*.ts"
+    && npm run agy:test: Duration  1.42s (transform 869ms, setup 0ms, import 1.77s,
+    tests 2.45s, environment 1.89s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-05.1 — Hardening Suite, Carryover Fixes & CSP Bundle Gate

@@ -601,9 +601,10 @@ describe("PR-03 project, discovery, package, check, and test model tools", () =>
       },
     });
     expect(testRes.isError).toBeUndefined();
-    expect((testRes.structuredContent as Record<string, unknown>).widget).toBe(
-      "pipeline",
-    );
+    expect(testRes.structuredContent).toMatchObject({
+      widget: "pipeline",
+      operation: "test",
+    });
     expect(hoistedMocks.runTests).toHaveBeenCalledWith(
       projectDir,
       "native",
@@ -629,9 +630,10 @@ describe("PR-03 project, discovery, package, check, and test model tools", () =>
       arguments: { projectDir, background: true },
     });
     expect(bgTestRes.isError).toBeUndefined();
-    expect(
-      (bgTestRes.structuredContent as Record<string, unknown>).widget,
-    ).toBe("pipeline");
+    expect(bgTestRes.structuredContent).toMatchObject({
+      widget: "pipeline",
+      operation: "test",
+    });
     expect((bgTestRes.content[0] as { text: string }).text).toContain(
       "test-task-99",
     );

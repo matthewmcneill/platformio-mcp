@@ -40,9 +40,9 @@ work_orders:
   title: Audit carryover fixes, CSP bundle checks, and Node/React concurrency & XSS
     hardening tests
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: f18eaf8021e2716e31b0efb1821e12a8127bba9a
 - id: WO-05.2
   slug: wo2-plugin-docs-polish
   title: Update plugin SKILL.md and AGENTS.md (<4KB) to 28-tool / 3-app surface and

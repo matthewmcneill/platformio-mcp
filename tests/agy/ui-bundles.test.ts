@@ -35,20 +35,27 @@ const DIAGNOSTICS_WIDGET_DISCRIMINATORS = [
   "devices",
 ] as const;
 
-function collectDiagnosticsSourceFiles(dir: string): string[] {
+function collectAppSourceFiles(dir: string): string[] {
   const files: string[] = [];
   if (!fs.existsSync(dir)) return files;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (entry.name === "__tests__") continue;
-      files.push(...collectDiagnosticsSourceFiles(fullPath));
+      files.push(...collectAppSourceFiles(fullPath));
     } else if (/\.(?:ts|tsx|css|html)$/.test(entry.name)) {
       files.push(fullPath);
     }
   }
   return files;
 }
+
+const APP_SOURCE_FILES = [
+  ...collectAppSourceFiles(path.resolve("apps/src")),
+  path.resolve("apps/cockpit.html"),
+  path.resolve("apps/diagnostics.html"),
+  path.resolve("apps/serial.html"),
+];
 
 describe("UI Resource Bundles & CI Bundle Gate", () => {
   const requireBundles = process.env.PIO_AGY_REQUIRE_BUNDLES === "1";
@@ -101,6 +108,25 @@ describe("UI Resource Bundles & CI Bundle Gate", () => {
       expect(res.html).not.toContain("https://");
     } finally {
       statSpy.mockRestore();
+    }
+  });
+
+  it("enforces zero dangerouslySetInnerHTML, eval, new Function, and network URLs across all app sources", () => {
+    expect(APP_SOURCE_FILES.length).toBeGreaterThanOrEqual(15);
+    for (const sourceFile of APP_SOURCE_FILES) {
+      const sourceText = fs.readFileSync(sourceFile, "utf8");
+      expect(
+        sourceText,
+        `dangerouslySetInnerHTML forbidden in ${sourceFile}`,
+      ).not.toMatch(/\bdangerouslySetInnerHTML\b/);
+      expect(
+        sourceText,
+        `eval / new Function forbidden in ${sourceFile}`,
+      ).not.toMatch(/\b(?:eval\s*\(|new\s+Function\s*\()/);
+      expect(
+        sourceText,
+        `External http(s) URL forbidden in ${sourceFile}`,
+      ).not.toMatch(/https?:\/\//i);
     }
   });
 
@@ -166,8 +192,15 @@ describe("UI Resource Bundles & CI Bundle Gate", () => {
         expect(loaded.html).toMatch(/<!doctype html>/i);
         expect(loaded.html).toMatch(/<\/html>/i);
         expect(loaded.html).not.toContain("Bundle pending");
+        expect(loaded.html).toMatch(/<script\b/i);
+        expect(loaded.html).not.toMatch(/<script\b[^>]*\bsrc\s*=/i);
         expect(loaded.html).not.toMatch(
-          /<(?:script|link)\b[^>]*(?:\bsrc|\bhref)\s*=\s*["']https?:\/\//i,
+          /<(?:script|link)\b[^>]*(?:\bsrc|\bhref)\s*=\s*["']?https?:\/\//i,
+        );
+        expect(loaded.html).not.toMatch(/\beval\s*\(/);
+        expect(loaded.html).not.toMatch(/\bnew\s+Function\s*\(/);
+        expect(loaded.html).not.toMatch(
+          /\bdangerouslySetInnerHTML\s*[:=](?!=)/,
         );
 
         if (bundle.name === "diagnostics") {
@@ -176,16 +209,6 @@ describe("UI Resource Bundles & CI Bundle Gate", () => {
               loaded.html,
               `diagnostics.html missing widget discriminator '${discriminator}'`,
             ).toContain(discriminator);
-          }
-
-          for (const sourceFile of collectDiagnosticsSourceFiles(
-            path.resolve("apps/src/diagnostics"),
-          )) {
-            const sourceText = fs.readFileSync(sourceFile, "utf8");
-            expect(
-              sourceText,
-              `dangerouslySetInnerHTML forbidden in ${sourceFile}`,
-            ).not.toMatch(/\bdangerouslySetInnerHTML\b/);
           }
         }
       }

@@ -1948,6 +1948,17 @@ function inferPipelineOperation(
   testReport: PipelineTestReport | null,
   testReportError: string | null,
 ): PipelineOperation {
+  const explicitOp = asString(rec.operation);
+  if (
+    explicitOp === "build" ||
+    explicitOp === "flash" ||
+    explicitOp === "filesystem" ||
+    explicitOp === "ota" ||
+    explicitOp === "verify" ||
+    explicitOp === "test"
+  ) {
+    return explicitOp;
+  }
   if (
     rec.verified === true ||
     asString(rec.verificationStatus) !== undefined ||
