@@ -37,9 +37,9 @@ work_orders:
   slug: wo1-prefs-selected-envs
   title: Persist per-workspace selectedEnvs in PrefsStore and pio_app_save_prefs
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 2
+  commit_sha: fc25a565f4e631872afb9d36bc1a5a290f0be14a
 - id: WO-08.2
   slug: wo2-new-task-drawer-and-filter-bar
   title: Redesign Cockpit Command Launcher as collapsible New Task drawer and move

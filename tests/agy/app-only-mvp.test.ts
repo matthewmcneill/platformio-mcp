@@ -707,6 +707,57 @@ describe("Antigravity 6 app-only tools", () => {
     expect(new PrefsStore(pluginDataDir).get().hasLogsOnly).toBe(false);
   });
 
+  it("persists and merges per-workspace selectedEnvs across workspaces via pio_app_save_prefs and pio_app_snapshot", async () => {
+    const firstSaveRes = await client.callTool({
+      name: "pio_app_save_prefs",
+      arguments: {
+        selectedEnvs: { "/tmp/ws-a": "esp32s3" },
+      },
+    });
+    expect(firstSaveRes.isError).toBeUndefined();
+    expect(firstSaveRes.structuredContent).toMatchObject({
+      saved: true,
+      prefs: {
+        selectedEnvs: { "/tmp/ws-a": "esp32s3" },
+      },
+    });
+
+    const secondSaveRes = await client.callTool({
+      name: "pio_app_save_prefs",
+      arguments: {
+        selectedEnvs: { "/tmp/ws-b": "nucleo_f401re" },
+      },
+    });
+    expect(secondSaveRes.isError).toBeUndefined();
+    expect(secondSaveRes.structuredContent).toMatchObject({
+      saved: true,
+      prefs: {
+        selectedEnvs: {
+          "/tmp/ws-a": "esp32s3",
+          "/tmp/ws-b": "nucleo_f401re",
+        },
+      },
+    });
+
+    const snapRes = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: {},
+    });
+    expect(snapRes.isError).toBeUndefined();
+    expect(snapRes.structuredContent).toMatchObject({
+      prefs: {
+        selectedEnvs: {
+          "/tmp/ws-a": "esp32s3",
+          "/tmp/ws-b": "nucleo_f401re",
+        },
+      },
+    });
+    expect(new PrefsStore(pluginDataDir).get().selectedEnvs).toEqual({
+      "/tmp/ws-a": "esp32s3",
+      "/tmp/ws-b": "nucleo_f401re",
+    });
+  });
+
   it("discovers savedLogs newest-first, skips symlinks and non-regular/non-.log entries, caps at 30, and returns [] when absent", async () => {
     // 1. Returns [] when .pio-mcp-workspace/logs/ does not exist.
     const missingLogsSnap = await client.callTool({

@@ -4,7 +4,7 @@ wo_id: WO-08.1
 pr_id: PR-08
 title: Persist per-workspace selectedEnvs in PrefsStore and pio_app_save_prefs
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/state/prefs-store.ts
 - src/agy/tools/app-only.ts
@@ -31,7 +31,23 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: d956b587b6a14818d3ef3cc43306c00efc4175bca6d2f64c245a3d8353b2c292
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 2
+  receipt_id: rcpt_2046b868c0e9
+  commit_sha: fc25a565f4e631872afb9d36bc1a5a290f0be14a
+  files_modified:
+  - src/agy/state/prefs-store.ts
+  - src/agy/tools/app-only.ts
+  - tests/agy/app-only-mvp.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/prefs-store.ts"
+    "src/agy/tools/app-only.ts" && npx vitest run tests/agy/app-only-mvp.test.ts:
+    Duration  777ms (transform 468ms, setup 12ms, import 636ms, tests 71ms, environment
+    0ms)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-08.1 — Persist Per-Workspace `selectedEnvs` in `PrefsStore` & `pio_app_save_prefs`

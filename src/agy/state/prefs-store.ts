@@ -41,6 +41,7 @@ export interface UiPrefs {
   hasLogsOnly?: boolean; // Whether Cockpit Tasks view filters to tasks with logs
   openTabs?: UiTabRef[]; // Currently open log/serial/file tabs
   serialFilters?: Record<string, string>; // Saved regex/text filter per serial port
+  selectedEnvs?: Record<string, string>; // Remembered PlatformIO environment per workspace path
   updatedAt?: string; // ISO-8601 timestamp of last atomic persistence
 }
 
@@ -61,6 +62,7 @@ const UiPrefsSchema = z
     hasLogsOnly: z.boolean().optional(),
     openTabs: z.array(UiTabRefSchema).optional(),
     serialFilters: z.record(z.string(), z.string()).optional(),
+    selectedEnvs: z.record(z.string(), z.string()).optional(),
     updatedAt: z.string().optional(),
   })
   .passthrough();
@@ -147,6 +149,14 @@ export class PrefsStore {
     const next: UiPrefs = {
       ...current,
       ...patch,
+      ...(patch.selectedEnvs !== undefined
+        ? {
+            selectedEnvs: {
+              ...(current.selectedEnvs ?? {}),
+              ...patch.selectedEnvs,
+            },
+          }
+        : {}),
       updatedAt: new Date().toISOString(),
     };
 

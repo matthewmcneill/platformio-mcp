@@ -147,6 +147,7 @@ export const PioAppSavePrefsInputSchema = {
   hasLogsOnly: z.boolean().optional(),
   openTabs: z.array(AppOpenTabInputSchema).max(50).optional(),
   serialFilters: z.record(z.string(), z.string()).optional(),
+  selectedEnvs: z.record(z.string(), z.string()).optional(),
 };
 
 /**
@@ -1017,6 +1018,9 @@ export function registerMvpAppTools(
           }
           if (args?.serialFilters !== undefined) {
             patch.serialFilters = args.serialFilters;
+          }
+          if (args?.selectedEnvs !== undefined) {
+            patch.selectedEnvs = args.selectedEnvs;
           }
 
           const saved = deps.prefsStore.save(patch);
