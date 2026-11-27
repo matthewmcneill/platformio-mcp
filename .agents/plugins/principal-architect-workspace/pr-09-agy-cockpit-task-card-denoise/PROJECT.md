@@ -24,7 +24,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: fc9d9c0908e63fa427f7b9a6c002a0acffafc54f2d11f30da109b18d018ed4f2
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-27T14:13:19.883495Z'
 github_pr: null
 work_orders:
@@ -69,3 +69,15 @@ Deliver `PR-09` (`feat/pr-09-agy-cockpit-task-card-denoise`) stacked on `feat/pr
 2. Fast-forward `feat/pr-09-agy-cockpit-task-card-denoise`, run the full Charter `verification_floor`, check `cockpit.html < 1.2 MB` raw / `< 220 KiB` gzip, `0` `dangerouslySetInnerHTML` in `apps/src/`, and the strictly 4-file Option-2 `src/core/` diff, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-09` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-09` / `pr-09-agy-cockpit-task-card-denoise` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-27
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`5e8112fb71f8`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-09.1 | COMPLETED | 3 | `27603e355ac2` |
+<!-- pa:graduation-summary end -->
