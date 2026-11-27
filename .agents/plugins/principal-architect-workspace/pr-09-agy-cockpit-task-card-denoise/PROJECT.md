@@ -24,7 +24,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: fc9d9c0908e63fa427f7b9a6c002a0acffafc54f2d11f30da109b18d018ed4f2
-status: APPROVED
+status: STAGED_FOR_AUDIT
 approved_at: '2026-11-27T14:13:19.883495Z'
 github_pr: null
 work_orders:
