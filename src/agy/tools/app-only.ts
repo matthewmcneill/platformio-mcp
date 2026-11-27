@@ -8,6 +8,7 @@
  * Provides:
  * - MAX_APP_LOG_TAIL_BYTES: Strict 128 KB ceiling for log tail reads.
  * - MAX_SNAPSHOT_SAVED_LOGS: Maximum 30 saved workspace log entries in snapshots.
+ * - MAX_COMMAND_PAYLOAD_BYTES: Strict 2 KB ceiling for compacted MCP request/response payloads.
  * - SavedWorkspaceLogEntry: Metadata shape for discovered workspace `.log` files.
  * - PioAppOnlyDeps: Dependencies injected into registerMvpAppTools.
  * - PioAppSnapshotInputSchema: Zod raw input shape for pio_app_snapshot.
@@ -16,6 +17,7 @@
  * - PioAppSavePrefsInputSchema: Zod raw input shape for pio_app_save_prefs.
  * - PioAppQuerySizeSymbolsInputSchema: Zod raw input shape for pio_app_query_size_symbols.
  * - PioAppManageWorkspacesInputSchema: Zod raw input shape for pio_app_manage_workspaces.
+ * - compactCommandRecord: Serializes a CommandRecord with secret redaction and bounded payloads.
  * - listWorkspaceSavedLogs: Symlink-safe scanner for `.pio-mcp-workspace/logs/`.
  * - registerMvpAppTools: Registers all 6 app-only tools on McpServer.
  */
@@ -73,6 +75,11 @@ const WORKSPACE_METADATA_DIR = ".pio-mcp-workspace";
 
 /** Maximum number of saved workspace `.log` entries returned by `pio_app_snapshot`. */
 export const MAX_SNAPSHOT_SAVED_LOGS = 30;
+
+/** Maximum UTF-8 byte budget for compacted `mcpRequest` and `mcpResponse` command payloads (2 KiB). */
+export const MAX_COMMAND_PAYLOAD_BYTES = 2048;
+
+const TRUNCATED_STRING_SUFFIX = "... [truncated]";
 
 // Supported subdirectories inside `<projectDir>/.pio-mcp-workspace/logs/`.
 const SAVED_LOG_SUBDIRS = ["build", "upload", "test", "serial"] as const;
@@ -175,23 +182,163 @@ export const PioAppManageWorkspacesInputSchema = {
   dir: z.string().optional(),
 };
 
-function compactCommandRecord(record: CommandRecord): Record<string, unknown> {
+function sliceWithoutLoneSurrogate(text: string, maxChars: number): string {
+  if (maxChars <= 0) {
+    return "";
+  }
+  let end = Math.min(text.length, maxChars);
+  if (end > 0 && end < text.length) {
+    const lastCode = text.charCodeAt(end - 1);
+    if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+      end -= 1;
+    }
+  }
+  return text.slice(0, end);
+}
+
+function truncateStringToJsonBytes(
+  value: string,
+  suffix: string,
+  maxBytes: number,
+): string {
+  const suffixBytes = Buffer.byteLength(JSON.stringify(suffix), "utf8");
+  if (suffixBytes > maxBytes) {
+    let lo = 0;
+    let hi = value.length;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi + 1) / 2);
+      const candidate = sliceWithoutLoneSurrogate(value, mid);
+      if (Buffer.byteLength(JSON.stringify(candidate), "utf8") <= maxBytes) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return sliceWithoutLoneSurrogate(value, lo);
+  }
+
+  let lo = 0;
+  let hi = value.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi + 1) / 2);
+    const candidate = `${sliceWithoutLoneSurrogate(value, mid)}${suffix}`;
+    if (Buffer.byteLength(JSON.stringify(candidate), "utf8") <= maxBytes) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return `${sliceWithoutLoneSurrogate(value, lo)}${suffix}`;
+}
+
+function boundCommandPayload(
+  value: unknown,
+  maxBytes: number = MAX_COMMAND_PAYLOAD_BYTES,
+): unknown {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  const redacted = redactUnknownSecrets(value);
+
+  let serialized: string | undefined;
+  let isJsonSerializable = true;
+  try {
+    serialized = JSON.stringify(redacted);
+  } catch {
+    serialized = undefined;
+    isJsonSerializable = false;
+  }
+
+  if (serialized === undefined) {
+    serialized = String(redacted);
+    isJsonSerializable = false;
+  }
+
+  if (Buffer.byteLength(serialized, "utf8") <= maxBytes) {
+    return isJsonSerializable ? redacted : serialized;
+  }
+
+  if (typeof redacted === "string") {
+    return truncateStringToJsonBytes(redacted, TRUNCATED_STRING_SUFFIX, maxBytes);
+  }
+
+  const initialPreviewMaxChars = Math.max(128, maxBytes - 64);
+  const basePreview = sliceWithoutLoneSurrogate(serialized, initialPreviewMaxChars);
+  const buildPreviewResult = (
+    preview: string,
+  ): { truncated: true; preview: string } => ({
+    truncated: true,
+    preview,
+  });
+
+  const initialCandidate = buildPreviewResult(`${basePreview}...`);
+  if (Buffer.byteLength(JSON.stringify(initialCandidate), "utf8") <= maxBytes) {
+    return initialCandidate;
+  }
+
+  const minPreviewBytes = Buffer.byteLength(
+    JSON.stringify(buildPreviewResult("...")),
+    "utf8",
+  );
+  if (minPreviewBytes > maxBytes) {
+    return { truncated: true, preview: "" };
+  }
+
+  let lo = 0;
+  let hi = basePreview.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi + 1) / 2);
+    const candidate = buildPreviewResult(
+      `${sliceWithoutLoneSurrogate(basePreview, mid)}...`,
+    );
+    if (Buffer.byteLength(JSON.stringify(candidate), "utf8") <= maxBytes) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+
+  return buildPreviewResult(`${sliceWithoutLoneSurrogate(basePreview, lo)}...`);
+}
+
+/**
+ * Compacts and redacts a command registry entry for Cockpit snapshot, delta,
+ * and workbench payloads, bounding `mcpRequest` and `mcpResponse` to
+ * `MAX_COMMAND_PAYLOAD_BYTES` while preserving task command descriptions and PIDs.
+ *
+ * @param record - Raw command record from the command registry.
+ * @returns Compacted, secret-redacted command object safe for MCP payloads.
+ */
+export function compactCommandRecord(
+  record: CommandRecord,
+): Record<string, unknown> {
   return {
     id: record.id,
-    commandDesc: record.commandDesc,
+    commandDesc: redactSecretsInText(record.commandDesc),
     timestamp: record.timestamp,
     status: record.status,
     mcpToolName: record.mcpToolName,
     source: record.source,
-    ...(record.error ? { error: record.error } : {}),
+    ...(record.error ? { error: redactSecretsInText(record.error) } : {}),
+    ...(record.mcpRequest !== undefined
+      ? { mcpRequest: boundCommandPayload(record.mcpRequest) }
+      : {}),
+    ...(record.mcpResponse !== undefined
+      ? { mcpResponse: boundCommandPayload(record.mcpResponse) }
+      : {}),
     tasks: (record.tasks ?? []).map((task) => ({
       taskId: task.taskId,
       type: task.type,
       status: task.status,
+      ...(task.commandDesc
+        ? { commandDesc: redactSecretsInText(task.commandDesc) }
+        : {}),
+      ...(typeof task.pid === "number" ? { pid: task.pid } : {}),
       ...(task.port ? { port: task.port } : {}),
       ...(task.exitCode !== undefined ? { exitCode: task.exitCode } : {}),
       ...(task.logPaths ? { logPaths: task.logPaths } : {}),
-      ...(task.error ? { error: task.error } : {}),
+      ...(task.error ? { error: redactSecretsInText(task.error) } : {}),
     })),
   };
 }

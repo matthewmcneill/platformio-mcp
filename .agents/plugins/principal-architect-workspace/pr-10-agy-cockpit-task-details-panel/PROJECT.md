@@ -38,9 +38,9 @@ work_orders:
   title: Expose secret-redacted, byte-bounded MCP request/response, CLI command, and
     PID across Cockpit server payloads
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: ce96b2e8159b97b4fe782c5ea395c176b59b0886
 - id: WO-10.2
   slug: wo2-cockpit-task-details-inspector
   title: Render collapsible Task Details inspector and clickable Log Files chips in

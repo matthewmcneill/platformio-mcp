@@ -5,7 +5,7 @@ pr_id: PR-10
 title: Expose secret-redacted, byte-bounded MCP request/response, CLI command, and
   PID across Cockpit server payloads
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/tools/app-only.ts
 - src/agy/tools/workbench.ts
@@ -31,7 +31,23 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 1ac320f27609e2fbc3be704b2a8f6392dbd0dafab804a0b6567dfdc4e4f1eec7
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_cc9d9cf0618c
+  commit_sha: ce96b2e8159b97b4fe782c5ea395c176b59b0886
+  files_modified:
+  - src/agy/tools/app-only.ts
+  - src/agy/tools/workbench.ts
+  - tests/agy/app-only-mvp.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/tools/app-only.ts"
+    "src/agy/tools/workbench.ts" && npx vitest run tests/agy/app-only-mvp.test.ts:
+    Duration  791ms (transform 452ms, setup 12ms, import 618ms, tests 101ms, environment
+    0ms)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-10.1 — Expose Secret-Redacted, Byte-Bounded Command Detail Payloads

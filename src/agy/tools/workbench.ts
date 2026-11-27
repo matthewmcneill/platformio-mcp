@@ -17,7 +17,7 @@ import { z } from "zod";
 import { listDevices } from "../../tools/devices.js";
 import { getSpoolerStates } from "../../tools/monitor.js";
 import type { SerialDevice } from "../../types.js";
-import { getCommandHistory, type CommandRecord } from "../../utils/command-registry.js";
+import { getCommandHistory } from "../../utils/command-registry.js";
 import { hardwareLockManager } from "../../utils/lock-manager.js";
 import { getWorkspaces } from "../../utils/workspace-registry.js";
 import { dispatchAgyTool } from "../dispatch.js";
@@ -25,6 +25,7 @@ import { UI_URIS } from "../resources.js";
 import { buildAgyToolResult } from "../result.js";
 import type { EventTracker } from "../state/event-tracker.js";
 import type { PrefsStore } from "../state/prefs-store.js";
+import { compactCommandRecord } from "./app-only.js";
 
 const MAX_WORKBENCH_COMMANDS = 25;
 const MAX_WORKBENCH_WORKSPACES = 50;
@@ -47,27 +48,6 @@ export const PioWorkbenchInputSchema = {
   focus: z.enum(["tasks", "logs", "devices", "config"]).optional(),
   taskId: z.string().optional(),
 };
-
-function compactCommandRecord(record: CommandRecord): Record<string, unknown> {
-  return {
-    id: record.id,
-    commandDesc: record.commandDesc,
-    timestamp: record.timestamp,
-    status: record.status,
-    mcpToolName: record.mcpToolName,
-    source: record.source,
-    ...(record.error ? { error: record.error } : {}),
-    tasks: (record.tasks ?? []).map((task) => ({
-      taskId: task.taskId,
-      type: task.type,
-      status: task.status,
-      ...(task.port ? { port: task.port } : {}),
-      ...(task.exitCode !== undefined ? { exitCode: task.exitCode } : {}),
-      ...(task.logPaths ? { logPaths: task.logPaths } : {}),
-      ...(task.error ? { error: task.error } : {}),
-    })),
-  };
-}
 
 async function resolveWorkbenchDevices(
   tracker: EventTracker,

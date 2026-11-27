@@ -59,7 +59,11 @@ import { portalEvents } from "../../src/api/events.js";
 import { createAgyServer, type AgyServerContext } from "../../src/agy/index.js";
 import { measureJsonBytes } from "../../src/agy/result.js";
 import { PrefsStore } from "../../src/agy/state/prefs-store.js";
-import { MAX_APP_LOG_TAIL_BYTES } from "../../src/agy/tools/app-only.js";
+import {
+  MAX_APP_LOG_TAIL_BYTES,
+  MAX_COMMAND_PAYLOAD_BYTES,
+  compactCommandRecord,
+} from "../../src/agy/tools/app-only.js";
 import { disablePolicyBypassMode } from "../../src/core/policy/bypass.js";
 import { hardwareLockManager } from "../../src/utils/lock-manager.js";
 
@@ -870,5 +874,193 @@ describe("Antigravity 6 app-only tools", () => {
     expect(cappedSc.savedLogs[0]?.name).toBe("extra-31.log");
     expect(cappedSc.savedLogs[29]?.name).toBe("extra-02.log");
     expect(measureJsonBytes(cappedSc)).toBeLessThan(256 * 1024);
+  });
+
+  it("exposes secret-redacted, byte-bounded mcpRequest, mcpResponse, task.commandDesc, and task.pid across snapshot, delta, and workbench", async () => {
+    const initialRev = ctx.tracker.getRevision();
+    const oversizedResponse = {
+      status: "success",
+      secret: "Authorization: Bearer super_secret_bearer_token_123456",
+      apiKey: "OPENAI_API_KEY=sk-live-supersecret999",
+      hugeOutput: "X".repeat(6000),
+    };
+
+    hoistedMocks.getCommandHistory.mockReturnValue([
+      {
+        id: "cmd-detail-1",
+        commandDesc: "pio run -e esp32c3",
+        timestamp: 1700000002000,
+        status: "success",
+        mcpToolName: "pio_build",
+        source: "agent",
+        mcpRequest: {
+          projectDir,
+          environment: "esp32c3",
+          authHeader: "Authorization: Bearer my_secret_token_abcdefghij",
+          envOverride: "PASSWORD=my_db_password_123",
+        },
+        mcpResponse: oversizedResponse,
+        tasks: [
+          {
+            taskId: "task-detail-1",
+            type: "build",
+            status: "success",
+            commandDesc:
+              "pio run -e esp32c3 --build-flag=-DAPI_KEY=sk_test_secret_12345 -DPASSWORD=topsecret",
+            pid: 42424,
+            exitCode: 0,
+            logPaths: [path.join(projectDir, ".pio-mcp-workspace", "logs", "build.log")],
+          },
+        ],
+      },
+    ]);
+
+    const snapRes = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: {},
+    });
+    expect(snapRes.isError).toBeUndefined();
+    const snapSc = snapRes.structuredContent as {
+      commands: Array<Record<string, unknown>>;
+    };
+    expect(measureJsonBytes(snapSc)).toBeLessThan(256 * 1024);
+    expect(snapSc.commands).toHaveLength(1);
+
+    const snapCmd = snapSc.commands[0] as {
+      mcpRequest: {
+        projectDir: string;
+        environment: string;
+        authHeader: string;
+        envOverride: string;
+      };
+      mcpResponse: { truncated: boolean; preview: string };
+      tasks: Array<{
+        taskId: string;
+        commandDesc?: string;
+        pid?: number;
+        exitCode?: number;
+      }>;
+    };
+
+    expect(snapCmd.mcpRequest.projectDir).toBe(projectDir);
+    expect(snapCmd.mcpRequest.environment).toBe("esp32c3");
+    expect(snapCmd.mcpRequest.authHeader).toContain("[REDACTED_SECRET]");
+    expect(snapCmd.mcpRequest.authHeader).not.toContain("my_secret_token_abcdefghij");
+    expect(snapCmd.mcpRequest.envOverride).toContain("[REDACTED_SECRET]");
+    expect(snapCmd.mcpRequest.envOverride).not.toContain("my_db_password_123");
+
+    expect(snapCmd.mcpResponse.truncated).toBe(true);
+    expect(typeof snapCmd.mcpResponse.preview).toBe("string");
+    expect(measureJsonBytes(snapCmd.mcpResponse)).toBeLessThanOrEqual(
+      MAX_COMMAND_PAYLOAD_BYTES,
+    );
+    expect(snapCmd.mcpResponse.preview).toContain("[REDACTED_SECRET]");
+    expect(snapCmd.mcpResponse.preview).not.toContain("super_secret_bearer_token_123456");
+    expect(snapCmd.mcpResponse.preview).not.toContain("sk-live-supersecret999");
+
+    expect(snapCmd.tasks[0]?.pid).toBe(42424);
+    expect(snapCmd.tasks[0]?.commandDesc).toContain("[REDACTED_SECRET]");
+    expect(snapCmd.tasks[0]?.commandDesc).not.toContain("sk_test_secret_12345");
+    expect(snapCmd.tasks[0]?.commandDesc).not.toContain("topsecret");
+
+    // Verify pio_app_poll_delta returns the same bounded & redacted command shape.
+    portalEvents.emitCommandHistoryUpdated(projectDir);
+    const deltaRes = await client.callTool({
+      name: "pio_app_poll_delta",
+      arguments: {
+        projectDir,
+        sinceRevision: initialRev,
+      },
+    });
+    expect(deltaRes.isError).toBeUndefined();
+    const deltaSc = deltaRes.structuredContent as {
+      unchanged: boolean;
+      commands: Array<Record<string, unknown>>;
+    };
+    expect(deltaSc.unchanged).toBe(false);
+    expect(measureJsonBytes(deltaSc)).toBeLessThan(128 * 1024);
+    expect(deltaSc.commands).toEqual(snapSc.commands);
+
+    // Verify pio_workbench shares the exact same compactCommandRecord contract.
+    const workbenchRes = await client.callTool({
+      name: "pio_workbench",
+      arguments: { projectDir },
+    });
+    expect(workbenchRes.isError).toBeUndefined();
+    const workbenchSc = workbenchRes.structuredContent as {
+      commands: Array<Record<string, unknown>>;
+    };
+    expect(workbenchSc.commands).toEqual(snapSc.commands);
+  });
+
+  it("bounds oversized string and surrogate-pair payloads cleanly in compactCommandRecord", () => {
+    const emojiString = `${"🚀".repeat(1200)} token=secret123`;
+    const compacted = compactCommandRecord({
+      id: "cmd-surrogate-1",
+      commandDesc: "pio test PASSWORD=inlinepass",
+      timestamp: 1700000003000,
+      status: "error",
+      mcpToolName: "pio_test",
+      source: "agent",
+      mcpRequest: emojiString,
+      mcpResponse: {
+        items: Array.from({ length: 400 }, (_, i) => `item-${i}-🚀-"quoted"`),
+        toJSON() {
+          throw new Error("should not crash");
+        },
+      },
+      tasks: [
+        {
+          taskId: "task-surrogate-1",
+          type: "test",
+          status: "error",
+          commandDesc: "pio test --token=abc",
+          pid: 0,
+        },
+      ],
+    });
+
+    expect(compacted.commandDesc).toBe("pio test [REDACTED_SECRET]");
+    expect(typeof compacted.mcpRequest).toBe("string");
+    const reqStr = compacted.mcpRequest as string;
+    expect(reqStr.endsWith("... [truncated]")).toBe(true);
+    expect(measureJsonBytes(reqStr)).toBeLessThanOrEqual(MAX_COMMAND_PAYLOAD_BYTES);
+    // Ensure no lone high/low UTF-16 surrogates remain after truncation.
+    expect(reqStr).toBe(Buffer.from(reqStr, "utf8").toString("utf8"));
+
+    // Unserializable object with throwing toJSON falls back to String(redacted) cleanly.
+    expect(typeof compacted.mcpResponse).toBe("string");
+    expect(measureJsonBytes(compacted.mcpResponse)).toBeLessThanOrEqual(
+      MAX_COMMAND_PAYLOAD_BYTES,
+    );
+
+    // Numeric pid 0 is preserved.
+    const tasks = compacted.tasks as Array<{ pid?: number; commandDesc?: string }>;
+    expect(tasks[0]?.pid).toBe(0);
+    expect(tasks[0]?.commandDesc).toBe("pio test --[REDACTED_SECRET]");
+
+    // Now test a valid large JSON object with surrogate pairs and quotes.
+    const largeObjCompacted = compactCommandRecord({
+      id: "cmd-surrogate-2",
+      commandDesc: "pio run",
+      timestamp: 1700000004000,
+      status: "success",
+      mcpToolName: "pio_build",
+      source: "agent",
+      mcpResponse: {
+        lines: Array.from({ length: 300 }, (_, i) => `line-${i}-🚀-"ok"`),
+      },
+    });
+    const largeResp = largeObjCompacted.mcpResponse as {
+      truncated: boolean;
+      preview: string;
+    };
+    expect(largeResp.truncated).toBe(true);
+    expect(measureJsonBytes(largeResp)).toBeLessThanOrEqual(
+      MAX_COMMAND_PAYLOAD_BYTES,
+    );
+    expect(largeResp.preview).toBe(
+      Buffer.from(largeResp.preview, "utf8").toString("utf8"),
+    );
   });
 });
