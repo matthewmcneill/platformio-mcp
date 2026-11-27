@@ -23,7 +23,8 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CockpitApp } from "../cockpit/CockpitApp";
+import { CockpitApp, resolveDefaultEnv } from "../cockpit/CockpitApp";
+import { parseCockpitPrefs } from "../cockpit/types";
 
 interface RecordedToolCall {
   name: string;
@@ -1078,9 +1079,10 @@ describe("CockpitApp", () => {
     });
   });
 
-  it("dispatches Command Launcher tools, shows error banner on isError, and controls running task & hardware lock", async () => {
+  it("renders Task Stream filter bar, collapses New Task drawer by default, dispatches actions, and controls running task & hardware lock", async () => {
     let isLocked = true;
     let taskStatus = "running";
+    let savedEnvs: Record<string, string> | undefined;
 
     const host = createMockHostTransport({
       onToolCall: (name, args) => {
@@ -1105,6 +1107,12 @@ describe("CockpitApp", () => {
                   ],
                 },
               ],
+              prefs: {
+                activeWorkspace: "/Users/dev/esp32-sensor",
+                autoTrack: true,
+                sourceFilter: "all",
+                ...(savedEnvs ? { selectedEnvs: savedEnvs } : {}),
+              },
               lockState: isLocked
                 ? {
                     isLocked: true,
@@ -1113,6 +1121,27 @@ describe("CockpitApp", () => {
                   }
                 : { isLocked: false },
             }),
+          };
+        }
+        if (name === "pio_app_save_prefs") {
+          if (args.selectedEnvs && typeof args.selectedEnvs === "object") {
+            savedEnvs = {
+              ...(savedEnvs ?? {}),
+              ...(args.selectedEnvs as Record<string, string>),
+            };
+          }
+          return {
+            content: [{ type: "text", text: "Saved" }],
+            structuredContent: {
+              saved: true,
+              updatedAt: "2026-11-27T08:00:00.000Z",
+              prefs: {
+                activeWorkspace: "/Users/dev/esp32-sensor",
+                autoTrack: true,
+                sourceFilter: "all",
+                ...(savedEnvs ? { selectedEnvs: savedEnvs } : {}),
+              },
+            },
           };
         }
         if (name === "pio_test") {
@@ -1167,39 +1196,28 @@ describe("CockpitApp", () => {
       expect(screen.getByText("pio run -e esp32dev")).toBeInTheDocument();
     });
 
-    // Switch target environment to esp32dev.
-    fireEvent.change(screen.getByLabelText("Target environment"), {
-      target: { value: "esp32dev" },
-    });
+    // Drawer is collapsed by default.
+    expect(
+      screen.queryByRole("region", { name: "New Task Drawer" }),
+    ).toBeNull();
+    expect(screen.queryByLabelText("Target environment")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run Build" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Flash Firmware" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clean Build" })).toBeNull();
 
-    for (const [label, expectedTool, extraArgs] of [
-      ["Build", "pio_build", {}],
-      ["Clean", "pio_clean", {}],
-      ["Check", "pio_check", {}],
-      ["Flash", "pio_flash", { port: "/dev/cu.usbmodem1101" }],
-    ] as const) {
-      fireEvent.click(screen.getByRole("button", { name: label }));
-      await waitFor(() => {
-        expect(host.toolCalls).toContainEqual({
-          name: expectedTool,
-          arguments: {
-            projectDir: "/Users/dev/esp32-sensor",
-            environment: "esp32dev",
-            ...extraArgs,
-          },
-        });
-      });
-    }
+    // Task Stream filters live inside #cockpit-panel-tasks (.agy-task-filter-bar) instead of top header.
+    const tasksPanel = document.getElementById("cockpit-panel-tasks");
+    expect(tasksPanel).not.toBeNull();
+    const filterBar = tasksPanel!.querySelector(".agy-task-filter-bar");
+    expect(filterBar).not.toBeNull();
+    expect(within(filterBar as HTMLElement).getByLabelText("Source filter")).toBeInTheDocument();
+    expect(within(filterBar as HTMLElement).getByLabelText("Only show tasks with logs")).toBeInTheDocument();
+    expect(within(filterBar as HTMLElement).getByLabelText("Auto-track active workspace and task")).toBeInTheDocument();
+    const topbar = document.querySelector(".agy-cockpit-topbar");
+    expect(topbar).not.toBeNull();
+    expect(within(topbar as HTMLElement).queryByLabelText("Source filter")).toBeNull();
 
-    // Trigger pio_test returning isError: true -> error banner stays visible after snapshot refresh.
-    fireEvent.click(screen.getByRole("button", { name: "Test" }));
-    await waitFor(() => {
-      expect(
-        screen.getByText("Unit test runner failed on esp32dev"),
-      ).toBeInTheDocument();
-    });
-
-    // Cancel running task via pio_task_control.
+    // Cancel running task from Task Stream header while drawer is collapsed.
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
       expect(host.toolCalls).toContainEqual({
@@ -1211,6 +1229,81 @@ describe("CockpitApp", () => {
         },
       });
     });
+
+    // Open New Task drawer and switch Target environment to esp32dev (persisted per-workspace).
+    const newTaskBtn = screen.getByRole("button", { name: "New Task" });
+    expect(newTaskBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(newTaskBtn);
+    expect(newTaskBtn).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("region", { name: "New Task Drawer" }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Target environment"), {
+      target: { value: "esp32dev" },
+    });
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_save_prefs",
+        arguments: {
+          selectedEnvs: { "/Users/dev/esp32-sensor": "esp32dev" },
+        },
+      });
+    });
+
+    // Execute Build, Clean, Check, Flash (drawer closes on each success).
+    for (const [radioLabel, submitLabel, expectedTool, extraArgs] of [
+      ["Build", "Run Build", "pio_build", {}],
+      ["Clean Destructive", "Clean Build", "pio_clean", {}],
+      ["Check", "Run Check", "pio_check", {}],
+      [
+        "Flash Hardware",
+        "Flash Firmware",
+        "pio_flash",
+        { port: "/dev/cu.usbmodem1101" },
+      ],
+    ] as const) {
+      if (!screen.queryByRole("region", { name: "New Task Drawer" })) {
+        fireEvent.click(screen.getByRole("button", { name: "New Task" }));
+      }
+      fireEvent.click(screen.getByRole("radio", { name: radioLabel }));
+      fireEvent.click(screen.getByRole("button", { name: submitLabel }));
+
+      await waitFor(() => {
+        expect(host.toolCalls).toContainEqual({
+          name: expectedTool,
+          arguments: {
+            projectDir: "/Users/dev/esp32-sensor",
+            environment: "esp32dev",
+            ...extraArgs,
+          },
+        });
+        expect(
+          screen.queryByRole("region", { name: "New Task Drawer" }),
+        ).toBeNull();
+      });
+    }
+
+    // Trigger pio_test returning isError: true -> drawer stays open and error banner remains visible.
+    fireEvent.click(screen.getByRole("button", { name: "New Task" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run Test" }));
+    await waitFor(() => {
+      expect(
+        screen.getByText("Unit test runner failed on esp32dev"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("region", { name: "New Task Drawer" }),
+      ).toBeInTheDocument();
+    });
+
+    // Close drawer via Close button without running.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close new task drawer" }),
+    );
+    expect(
+      screen.queryByRole("region", { name: "New Task Drawer" }),
+    ).toBeNull();
 
     // Release hardware lock via pio_task_control.
     fireEvent.click(screen.getByRole("button", { name: "Release Lock" }));
@@ -2166,5 +2259,283 @@ describe("CockpitApp", () => {
       expect(svgs.length).toBeGreaterThan(0);
       expect(svgs[0]).toHaveAttribute("aria-hidden", "true");
     }
+  });
+
+  it("renders contextual drawer fields & flags and forwards verbose, compileOnly, and full only when checked", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot(),
+          };
+        }
+        if (
+          name === "pio_build" ||
+          name === "pio_test" ||
+          name === "pio_clean"
+        ) {
+          return {
+            content: [{ type: "text", text: `${name} ok` }],
+            structuredContent: { success: true },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "New Task" }));
+
+    // Build: Port hidden, Verbose shown, Compile only & Full clean hidden.
+    expect(screen.queryByLabelText("Target port")).toBeNull();
+    expect(screen.getByLabelText("Verbose output")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Compile only")).toBeNull();
+    expect(screen.queryByLabelText("Full clean")).toBeNull();
+
+    // Check: Port hidden, all option checkboxes hidden.
+    fireEvent.click(screen.getByRole("radio", { name: "Check" }));
+    expect(screen.queryByLabelText("Target port")).toBeNull();
+    expect(screen.queryByLabelText("Verbose output")).toBeNull();
+
+    // Clean: Port hidden, Full clean shown and forwarded when checked.
+    fireEvent.click(screen.getByRole("radio", { name: "Clean Destructive" }));
+    expect(screen.queryByLabelText("Target port")).toBeNull();
+    const fullCleanCheckbox = screen.getByLabelText("Full clean");
+    expect(fullCleanCheckbox).not.toBeChecked();
+    fireEvent.click(fullCleanCheckbox);
+    fireEvent.click(screen.getByRole("button", { name: "Clean Build" }));
+
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_clean",
+        arguments: {
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "esp32s3",
+          full: true,
+        },
+      });
+    });
+
+    // Reopen drawer -> Flash shows Port & Verbose.
+    fireEvent.click(screen.getByRole("button", { name: "New Task" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Flash Hardware" }));
+    expect(screen.getByLabelText("Target port")).toBeInTheDocument();
+    expect(screen.getByLabelText("Verbose output")).toBeInTheDocument();
+
+    // Test shows Port, Verbose, and Compile only; checking Compile only hides Port.
+    fireEvent.click(screen.getByRole("radio", { name: "Test" }));
+    expect(screen.getByLabelText("Target port")).toBeInTheDocument();
+    const compileOnlyCheckbox = screen.getByLabelText("Compile only");
+    fireEvent.click(compileOnlyCheckbox);
+    expect(screen.queryByLabelText("Target port")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Verbose output"));
+    fireEvent.click(screen.getByRole("button", { name: "Run Test" }));
+
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_test",
+        arguments: {
+          projectDir: "/Users/dev/esp32-sensor",
+          environment: "esp32s3",
+          verbose: true,
+          compileOnly: true,
+        },
+      });
+    });
+  });
+
+  it("disables Flash Firmware and shows inline no-device warning when devices list is empty", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({ devices: [] }),
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "New Task" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Flash Hardware" }));
+
+    expect(screen.queryByLabelText("Target port")).toBeNull();
+    expect(
+      screen.getByText(
+        "No serial devices detected. Connect a board before flashing.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Flash Firmware" }),
+    ).toBeDisabled();
+  });
+
+  it("skips abstract base_esp32 env via resolveDefaultEnv and honors persisted prefs.selectedEnvs", async () => {
+    expect(
+      resolveDefaultEnv(
+        ["base_esp32", "esp32s3nano", "esp32dev"],
+        undefined,
+        "base_esp32",
+      ),
+    ).toBe("esp32s3nano");
+    expect(
+      resolveDefaultEnv(
+        ["base_esp32", "esp32s3nano", "esp32dev"],
+        "esp32dev",
+        "base_esp32",
+      ),
+    ).toBe("esp32dev");
+    expect(
+      resolveDefaultEnv(["base_esp32", "common_flags"], undefined, "common_flags"),
+    ).toBe("common_flags");
+    expect(
+      parseCockpitPrefs({
+        selectedEnvs: {
+          "/Users/dev/esp32-sensor": "esp32dev",
+          invalid: 123,
+        },
+      }),
+    ).toEqual({
+      selectedEnvs: { "/Users/dev/esp32-sensor": "esp32dev" },
+    });
+
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          const isStm = args.projectDir === "/Users/dev/stm32-blink";
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot(
+              isStm
+                ? {
+                    activeProjectDir: "/Users/dev/stm32-blink",
+                    projectContext: {
+                      projectDir: "/Users/dev/stm32-blink",
+                      hasPlatformioIni: true,
+                      environments: ["base_stm32", "nucleo_f401re", "nucleo_f411re"],
+                      defaultEnvironment: "base_stm32",
+                    },
+                    prefs: {
+                      activeWorkspace: "/Users/dev/stm32-blink",
+                      autoTrack: true,
+                      sourceFilter: "all",
+                      selectedEnvs: {
+                        "/Users/dev/esp32-sensor": "esp32dev",
+                        "/Users/dev/stm32-blink": "nucleo_f411re",
+                      },
+                    },
+                    revision: 4,
+                  }
+                : {
+                    projectContext: {
+                      projectDir: "/Users/dev/esp32-sensor",
+                      hasPlatformioIni: true,
+                      environments: ["base_esp32", "esp32s3nano", "esp32dev"],
+                      defaultEnvironment: "base_esp32",
+                    },
+                    prefs: {
+                      activeWorkspace: "/Users/dev/esp32-sensor",
+                      autoTrack: true,
+                      sourceFilter: "all",
+                      selectedEnvs: {
+                        "/Users/dev/stm32-blink": "nucleo_f411re",
+                      },
+                    },
+                  },
+            ),
+          };
+        }
+        if (name === "pio_app_save_prefs") {
+          return {
+            content: [{ type: "text", text: "Saved" }],
+            structuredContent: {
+              saved: true,
+              updatedAt: "2026-11-27T08:10:00.000Z",
+              prefs: {
+                activeWorkspace:
+                  (args.activeWorkspace as string | undefined) ??
+                  "/Users/dev/esp32-sensor",
+                autoTrack: true,
+                sourceFilter: "all",
+                selectedEnvs: {
+                  "/Users/dev/esp32-sensor": "esp32dev",
+                  "/Users/dev/stm32-blink": "nucleo_f411re",
+                  ...((args.selectedEnvs as Record<string, string> | undefined) ??
+                    {}),
+                },
+              },
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 4 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "New Task" }));
+    expect(screen.getByLabelText("Target environment")).toHaveValue(
+      "esp32s3nano",
+    );
+
+    // Selecting esp32dev persists selectedEnvs, and switching workspace resets selectedEnv
+    // so the target workspace's remembered prefs.selectedEnvs entry takes effect.
+    fireEvent.change(screen.getByLabelText("Target environment"), {
+      target: { value: "esp32dev" },
+    });
+    expect(screen.getByLabelText("Target environment")).toHaveValue("esp32dev");
+
+    fireEvent.change(screen.getByLabelText("Active workspace"), {
+      target: { value: "/Users/dev/stm32-blink" },
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText("Target environment")).toHaveValue(
+        "nucleo_f411re",
+      );
+    });
   });
 });

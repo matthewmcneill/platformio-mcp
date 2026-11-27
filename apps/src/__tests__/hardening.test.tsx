@@ -1247,6 +1247,11 @@ describe("XSS injection resistance across Cockpit, Serial, and Diagnostics", () 
     await waitFor(() => {
       expect(screen.getByLabelText("Saved workspace logs")).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByRole("button", { name: "New Task" }));
+    expect(
+      screen.getByRole("region", { name: "New Task Drawer" }),
+    ).toBeInTheDocument();
+    expect(container.querySelector('svg[data-icon="new-task"]')).not.toBeNull();
     expect(container.querySelector('svg[data-icon="build"]')).not.toBeNull();
     expect(container.querySelector('svg[data-icon="agent"]')).not.toBeNull();
 

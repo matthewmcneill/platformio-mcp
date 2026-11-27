@@ -5,6 +5,7 @@
  * (`>= 720px` split-pane layout) form factors.
  *
  * Provides:
+ * - resolveDefaultEnv: Smart default PlatformIO environment selector skipping abstract base envs.
  * - CockpitApp: Connected React 18 Cockpit shell managing snapshot hydration,
  *   `pio_workbench` `ontoolresult` sync, coalesced `pio_app_poll_delta` updates,
  *   eager `pio_app_save_prefs` persistence, 30-line live ANSI log tailing,
@@ -218,6 +219,7 @@ type CockpitTaskIconKind =
   | "test"
   | "check"
   | "clean"
+  | "new-task"
   | "monitor"
   | "device"
   | "project"
@@ -225,6 +227,108 @@ type CockpitTaskIconKind =
   | "diagnostics"
   | "status"
   | "command";
+
+type CockpitLauncherAction = "build" | "check" | "test" | "flash" | "clean";
+
+interface LauncherActionConfig {
+  id: CockpitLauncherAction;
+  label: string;
+  tool: "pio_build" | "pio_check" | "pio_test" | "pio_flash" | "pio_clean";
+  icon: CockpitTaskIconKind;
+  tone: "neutral" | "warning" | "danger";
+  badge?: string;
+  submitLabel: string;
+  riskCallout?: string;
+}
+
+const LAUNCHER_ACTIONS: readonly LauncherActionConfig[] = [
+  {
+    id: "build",
+    label: "Build",
+    tool: "pio_build",
+    icon: "build",
+    tone: "neutral",
+    submitLabel: "Run Build",
+  },
+  {
+    id: "check",
+    label: "Check",
+    tool: "pio_check",
+    icon: "check",
+    tone: "neutral",
+    submitLabel: "Run Check",
+  },
+  {
+    id: "test",
+    label: "Test",
+    tool: "pio_test",
+    icon: "test",
+    tone: "neutral",
+    submitLabel: "Run Test",
+  },
+  {
+    id: "flash",
+    label: "Flash",
+    tool: "pio_flash",
+    icon: "upload",
+    tone: "warning",
+    badge: "Hardware",
+    submitLabel: "Flash Firmware",
+    riskCallout:
+      "Hardware write: flashes firmware to the selected serial port and acquires the device lock.",
+  },
+  {
+    id: "clean",
+    label: "Clean",
+    tool: "pio_clean",
+    icon: "clean",
+    tone: "danger",
+    badge: "Destructive",
+    submitLabel: "Clean Build",
+    riskCallout:
+      "Destructive operation: removes compiled build artifacts for the selected environment.",
+  },
+] as const;
+
+const ABSTRACT_ENV_PATTERN = /^(base|common)([_-]|$)/i;
+
+/**
+ * Resolves the effective default PlatformIO environment for a workspace,
+ * honoring a remembered per-workspace selection first and skipping abstract
+ * `base*` / `common*` inheritance sections unless every declared env is abstract.
+ *
+ * @param availableEnvs - Declared environment names from `platformio.ini`.
+ * @param savedEnv - Optional remembered environment from `prefs.selectedEnvs`.
+ * @param defaultEnvironment - Optional default environment reported by project context.
+ * @returns Resolved environment name, or empty string when none are available.
+ */
+export function resolveDefaultEnv(
+  availableEnvs: string[],
+  savedEnv?: string,
+  defaultEnvironment?: string,
+): string {
+  if (availableEnvs.length === 0) {
+    return "";
+  }
+  if (savedEnv && savedEnv.trim().length > 0 && availableEnvs.includes(savedEnv)) {
+    return savedEnv;
+  }
+  const allAbstract = availableEnvs.every((env) =>
+    ABSTRACT_ENV_PATTERN.test(env),
+  );
+  if (
+    defaultEnvironment &&
+    defaultEnvironment.trim().length > 0 &&
+    availableEnvs.includes(defaultEnvironment) &&
+    (!ABSTRACT_ENV_PATTERN.test(defaultEnvironment) || allAbstract)
+  ) {
+    return defaultEnvironment;
+  }
+  const concreteEnv = availableEnvs.find(
+    (env) => !ABSTRACT_ENV_PATTERN.test(env),
+  );
+  return concreteEnv ?? availableEnvs[0] ?? "";
+}
 
 function resolveCommandIconKind(
   toolName?: string,
@@ -402,6 +506,13 @@ function TaskIcon({
         <svg {...shared}>
           <path d="M3 13h10" />
           <path d="M5 10.5 11.5 4a1.4 1.4 0 0 1 2 2L7 12.5H4.5z" />
+        </svg>
+      );
+    case "new-task":
+      return (
+        <svg {...shared}>
+          <path d="M8 3.2v9.6" />
+          <path d="M3.2 8h9.6" />
         </svg>
       );
     case "monitor":
@@ -676,6 +787,12 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const [isManagingWorkspace, setIsManagingWorkspace] = useState<boolean>(false);
   const [selectedEnv, setSelectedEnv] = useState<string>("");
   const [selectedPort, setSelectedPort] = useState<string>("");
+  const [showTaskDrawer, setShowTaskDrawer] = useState<boolean>(false);
+  const [launcherAction, setLauncherAction] =
+    useState<CockpitLauncherAction>("build");
+  const [launcherVerbose, setLauncherVerbose] = useState<boolean>(false);
+  const [launcherCompileOnly, setLauncherCompileOnly] = useState<boolean>(false);
+  const [launcherFullClean, setLauncherFullClean] = useState<boolean>(false);
   const [runningLauncherAction, setRunningLauncherAction] = useState<string | null>(null);
   const [launcherNotice, setLauncherNotice] = useState<string | null>(null);
   const [isReleasingLock, setIsReleasingLock] = useState<boolean>(false);
@@ -804,6 +921,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         activeProjectDirRef.current = payload.activeProjectDir;
         setActiveProjectDir(payload.activeProjectDir);
         if (changedDir) {
+          setSelectedEnv("");
           setProjectContextDetails(undefined);
           setDepsCheckResult(undefined);
           setInstalledLibsResult(undefined);
@@ -1025,6 +1143,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       ) {
         activeProjectDirRef.current = nextLastWs;
         setActiveProjectDir(nextLastWs);
+        setSelectedEnv("");
         if (nextLastWs !== projectContextRef.current?.projectDir) {
           projectContextRef.current = undefined;
           setProjectContext(undefined);
@@ -1422,6 +1541,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         autoTrack?: boolean;
         hasLogsOnly?: boolean;
         sourceFilter?: CockpitSourceFilter;
+        selectedEnvs?: Record<string, string>;
       },
       targetProjectDir: string | null,
     ) => {
@@ -1452,7 +1572,18 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           prefsRef.current = parsed.prefs;
           setPrefs(parsed.prefs);
         } else {
-          const merged = { ...prefsRef.current, ...patch };
+          const merged: CockpitPrefs = {
+            ...prefsRef.current,
+            ...patch,
+            ...(patch.selectedEnvs
+              ? {
+                  selectedEnvs: {
+                    ...(prefsRef.current.selectedEnvs ?? {}),
+                    ...patch.selectedEnvs,
+                  },
+                }
+              : {}),
+          };
           prefsRef.current = merged;
           setPrefs(merged);
         }
@@ -1460,6 +1591,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         if (patch.activeWorkspace !== undefined) {
           activeProjectDirRef.current = patch.activeWorkspace;
           setActiveProjectDir(patch.activeWorkspace);
+          setSelectedEnv("");
           selectedTaskIdRef.current = null;
           setSelectedTaskId(null);
           setSelectedSavedLogPath("");
@@ -1494,6 +1626,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     if (!nextWorkspace) {
       return;
     }
+    setSelectedEnv("");
     void persistPrefsAndRefresh(
       { activeWorkspace: nextWorkspace },
       nextWorkspace,
@@ -1666,14 +1799,40 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     () => projectContext?.environments ?? [],
     [projectContext?.environments],
   );
+  const savedWorkspaceEnv = activeProjectDir
+    ? prefs.selectedEnvs?.[activeProjectDir]
+    : undefined;
   const effectiveEnv =
     selectedEnv && availableEnvs.includes(selectedEnv)
       ? selectedEnv
-      : (projectContext?.defaultEnvironment ?? availableEnvs[0] ?? "");
+      : resolveDefaultEnv(
+          availableEnvs,
+          savedWorkspaceEnv,
+          projectContext?.defaultEnvironment,
+        );
   const effectivePort =
     selectedPort && devices.some((d) => d.port === selectedPort)
       ? selectedPort
       : (devices[0]?.port ?? "");
+
+  const handleEnvironmentChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const nextEnv = event.target.value;
+    setSelectedEnv(nextEnv);
+    if (!activeProjectDir || !nextEnv) {
+      return;
+    }
+    setPrefs((prev) => ({
+      ...prev,
+      selectedEnvs: {
+        ...(prev.selectedEnvs ?? {}),
+        [activeProjectDir]: nextEnv,
+      },
+    }));
+    void persistPrefsAndRefresh(
+      { selectedEnvs: { [activeProjectDir]: nextEnv } },
+      activeProjectDir,
+    );
+  };
 
   const selectedTaskStatus = selectedTask?.status ?? selectedCommand?.status;
   const isSelectedTaskRunning =
@@ -1715,6 +1874,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       }
       activeProjectDirRef.current = nextDir;
       setActiveProjectDir(nextDir);
+      setSelectedEnv("");
       selectedTaskIdRef.current = null;
       setSelectedTaskId(null);
       setSelectedSavedLogPath("");
@@ -1780,6 +1940,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       }
       activeProjectDirRef.current = nextDir;
       setActiveProjectDir(nextDir);
+      setSelectedEnv("");
       selectedTaskIdRef.current = null;
       setSelectedTaskId(null);
       setSelectedSavedLogPath("");
@@ -1809,18 +1970,11 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     }
   };
 
-  const runLauncherCommand = async (
-    toolName:
-      | "pio_build"
-      | "pio_clean"
-      | "pio_check"
-      | "pio_test"
-      | "pio_flash",
-    label: string,
-  ) => {
+  const runLauncherCommand = async (actionConfig: LauncherActionConfig) => {
     if (!app || !activeProjectDir) {
       return;
     }
+    const { tool: toolName, label } = actionConfig;
     setRunningLauncherAction(label);
     setLauncherNotice(null);
     setActionError(null);
@@ -1829,8 +1983,26 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       projectDir: activeProjectDir,
       ...(effectiveEnv ? { environment: effectiveEnv } : {}),
     };
-    if (toolName === "pio_flash" && effectivePort) {
+    if (
+      (toolName === "pio_flash" ||
+        (toolName === "pio_test" && !launcherCompileOnly)) &&
+      effectivePort
+    ) {
       args.port = effectivePort;
+    }
+    if (
+      (toolName === "pio_build" ||
+        toolName === "pio_flash" ||
+        toolName === "pio_test") &&
+      launcherVerbose
+    ) {
+      args.verbose = true;
+    }
+    if (toolName === "pio_test" && launcherCompileOnly) {
+      args.compileOnly = true;
+    }
+    if (toolName === "pio_clean" && launcherFullClean) {
+      args.full = true;
     }
 
     try {
@@ -1850,6 +2022,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         );
       } else {
         setLauncherNotice(`${label} finished.`);
+        setShowTaskDrawer(false);
       }
       await fetchSnapshot(
         activeProjectDir ? { projectDir: activeProjectDir } : {},
@@ -2332,43 +2505,6 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           >
             Remove
           </button>
-
-          <label className="agy-field agy-field--inline">
-            <span className="agy-field-label">Source</span>
-            <select
-              aria-label="Source filter"
-              className="agy-select"
-              value={sourceFilter}
-              onChange={handleSourceFilterChange}
-              disabled={!isConnected || isSavingPrefs}
-            >
-              <option value="all">All</option>
-              <option value="agent">Agent</option>
-              <option value="dashboard">Dashboard</option>
-            </select>
-          </label>
-
-          <label className="agy-checkbox-label">
-            <input
-              type="checkbox"
-              aria-label="Only show tasks with logs"
-              checked={hasLogsOnly}
-              onChange={handleHasLogsOnlyToggle}
-              disabled={!isConnected || isSavingPrefs}
-            />
-            <span>Has logs</span>
-          </label>
-
-          <label className="agy-checkbox-label">
-            <input
-              type="checkbox"
-              aria-label="Auto-track active workspace and task"
-              checked={autoTrack}
-              onChange={handleAutoTrackToggle}
-              disabled={!isConnected || isSavingPrefs}
-            />
-            <span>Auto-track</span>
-          </label>
         </div>
 
         {showAddWorkspace && (
@@ -2523,8 +2659,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           }`}
         >
           <div className="agy-panel-header">
-            <h2 className="agy-panel-title">Task Stream</h2>
-            <div className="agy-command-badges">
+            <div className="agy-panel-title-group">
+              <h2 className="agy-panel-title">Task Stream</h2>
+              <span className="agy-badge">{filteredCommands.length}</span>
               {runningLauncherAction ? (
                 <span className="agy-badge agy-badge--info" role="status">
                   Running {runningLauncherAction}...
@@ -2534,88 +2671,8 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                   {launcherNotice}
                 </span>
               ) : null}
-              <span className="agy-badge">{filteredCommands.length}</span>
             </div>
-          </div>
-
-          <div
-            className="agy-cockpit-launcher"
-            role="group"
-            aria-label="Command Launcher"
-          >
-            <label className="agy-field agy-field--inline">
-              <span className="agy-field-label">Env</span>
-              <select
-                aria-label="Target environment"
-                className="agy-select"
-                value={effectiveEnv}
-                onChange={(event) => setSelectedEnv(event.target.value)}
-                disabled={
-                  !isConnected ||
-                  runningLauncherAction !== null ||
-                  availableEnvs.length === 0
-                }
-              >
-                {availableEnvs.length === 0 ? (
-                  <option value="">Default</option>
-                ) : (
-                  availableEnvs.map((envName) => (
-                    <option key={envName} value={envName}>
-                      {envName}
-                    </option>
-                  ))
-                )}
-              </select>
-            </label>
-
-            {devices.length > 0 && (
-              <label className="agy-field agy-field--inline">
-                <span className="agy-field-label">Port</span>
-                <select
-                  aria-label="Target port"
-                  className="agy-select"
-                  value={effectivePort}
-                  onChange={(event) => setSelectedPort(event.target.value)}
-                  disabled={!isConnected || runningLauncherAction !== null}
-                >
-                  {devices.map((device) => (
-                    <option key={device.port} value={device.port}>
-                      {device.detectedBoard
-                        ? `${device.port} (${device.detectedBoard})`
-                        : `${device.port} (${device.description})`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            <div className="agy-launcher-actions">
-              {(
-                [
-                  { tool: "pio_build", label: "Build" },
-                  { tool: "pio_clean", label: "Clean" },
-                  { tool: "pio_check", label: "Check" },
-                  { tool: "pio_test", label: "Test" },
-                  { tool: "pio_flash", label: "Flash" },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.tool}
-                  type="button"
-                  className="agy-btn agy-btn--xs"
-                  disabled={
-                    !isConnected ||
-                    !activeProjectDir ||
-                    runningLauncherAction !== null
-                  }
-                  onClick={() => void runLauncherCommand(item.tool, item.label)}
-                >
-                  {runningLauncherAction === item.label
-                    ? `${item.label}...`
-                    : item.label}
-                </button>
-              ))}
-
+            <div className="agy-task-stream-actions">
               {isSelectedTaskRunning && effectiveTaskId ? (
                 <button
                   type="button"
@@ -2628,7 +2685,319 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                     : "Cancel"}
                 </button>
               ) : null}
+              <button
+                type="button"
+                className="agy-btn agy-btn--xs agy-btn--primary"
+                aria-expanded={showTaskDrawer}
+                aria-controls="cockpit-new-task-drawer"
+                disabled={!isConnected || !activeProjectDir}
+                onClick={() => setShowTaskDrawer((prev) => !prev)}
+              >
+                <TaskIcon kind="new-task" />
+                <span>New Task</span>
+              </button>
             </div>
+          </div>
+
+          {showTaskDrawer &&
+            (() => {
+              const activeActionConfig =
+                LAUNCHER_ACTIONS.find((item) => item.id === launcherAction) ??
+                LAUNCHER_ACTIONS[0];
+              const requiresPort =
+                launcherAction === "flash" ||
+                (launcherAction === "test" && !launcherCompileOnly);
+              const showVerboseOption =
+                launcherAction === "build" ||
+                launcherAction === "flash" ||
+                launcherAction === "test";
+              const showCompileOnlyOption = launcherAction === "test";
+              const showFullCleanOption = launcherAction === "clean";
+              const isSubmitDisabled =
+                !isConnected ||
+                !activeProjectDir ||
+                runningLauncherAction !== null ||
+                (launcherAction === "flash" && devices.length === 0);
+              const summaryParts = [
+                activeActionConfig.label,
+                `Env: ${effectiveEnv || "Default"}`,
+              ];
+              if (requiresPort) {
+                summaryParts.push(
+                  effectivePort ? `Port: ${effectivePort}` : "Port: none",
+                );
+              }
+              if (showVerboseOption && launcherVerbose) {
+                summaryParts.push("Verbose");
+              }
+              if (showCompileOnlyOption && launcherCompileOnly) {
+                summaryParts.push("Compile only");
+              }
+              if (showFullCleanOption && launcherFullClean) {
+                summaryParts.push("Full clean");
+              }
+
+              return (
+                <section
+                  id="cockpit-new-task-drawer"
+                  role="region"
+                  aria-label="New Task Drawer"
+                  className={`agy-task-drawer ${
+                    activeActionConfig.tone === "warning"
+                      ? "agy-task-drawer--warning"
+                      : activeActionConfig.tone === "danger"
+                        ? "agy-task-drawer--danger"
+                        : ""
+                  }`.trim()}
+                >
+                  <div
+                    className="agy-task-action-grid"
+                    role="radiogroup"
+                    aria-label="Task action"
+                  >
+                    {LAUNCHER_ACTIONS.map((item) => {
+                      const isSelected = launcherAction === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          disabled={runningLauncherAction !== null}
+                          className={`agy-task-action-btn ${
+                            isSelected ? "agy-task-action-btn--selected" : ""
+                          } ${
+                            item.tone === "warning"
+                              ? "agy-task-action-btn--warning"
+                              : item.tone === "danger"
+                                ? "agy-task-action-btn--danger"
+                                : ""
+                          }`.trim()}
+                          onClick={() => setLauncherAction(item.id)}
+                        >
+                          <TaskIcon
+                            kind={item.icon}
+                            className={`agy-task-icon--${item.icon}`}
+                          />
+                          <span>{item.label}</span>
+                          {item.badge ? (
+                            <span
+                              className={`agy-badge ${
+                                item.tone === "warning"
+                                  ? "agy-badge--warning"
+                                  : "agy-badge--danger"
+                              }`}
+                            >
+                              {item.badge}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="agy-task-drawer-fields">
+                    <label className="agy-field agy-field--inline">
+                      <span className="agy-field-label">Environment</span>
+                      <select
+                        aria-label="Target environment"
+                        className="agy-select"
+                        value={effectiveEnv}
+                        onChange={handleEnvironmentChange}
+                        disabled={
+                          !isConnected ||
+                          runningLauncherAction !== null ||
+                          availableEnvs.length === 0
+                        }
+                      >
+                        {availableEnvs.length === 0 ? (
+                          <option value="">Default</option>
+                        ) : (
+                          availableEnvs.map((envName) => (
+                            <option key={envName} value={envName}>
+                              {envName}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </label>
+
+                    {requiresPort &&
+                      (devices.length > 0 ? (
+                        <label className="agy-field agy-field--inline">
+                          <span className="agy-field-label">Port</span>
+                          <select
+                            aria-label="Target port"
+                            className="agy-select"
+                            value={effectivePort}
+                            onChange={(event) =>
+                              setSelectedPort(event.target.value)
+                            }
+                            disabled={
+                              !isConnected || runningLauncherAction !== null
+                            }
+                          >
+                            {devices.map((device) => (
+                              <option key={device.port} value={device.port}>
+                                {device.detectedBoard
+                                  ? `${device.port} (${device.detectedBoard})`
+                                  : `${device.port} (${device.description})`}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : (
+                        <span
+                          className="agy-task-drawer-port-notice"
+                          role="status"
+                        >
+                          {launcherAction === "flash"
+                            ? "No serial devices detected. Connect a board before flashing."
+                            : "No serial port detected for device test."}
+                        </span>
+                      ))}
+                  </div>
+
+                  {(showVerboseOption ||
+                    showCompileOnlyOption ||
+                    showFullCleanOption) && (
+                    <div className="agy-task-drawer-options">
+                      {showVerboseOption && (
+                        <label className="agy-checkbox-label">
+                          <input
+                            type="checkbox"
+                            aria-label="Verbose output"
+                            checked={launcherVerbose}
+                            disabled={runningLauncherAction !== null}
+                            onChange={(event) =>
+                              setLauncherVerbose(event.target.checked)
+                            }
+                          />
+                          <span>Verbose output</span>
+                        </label>
+                      )}
+                      {showCompileOnlyOption && (
+                        <label className="agy-checkbox-label">
+                          <input
+                            type="checkbox"
+                            aria-label="Compile only"
+                            checked={launcherCompileOnly}
+                            disabled={runningLauncherAction !== null}
+                            onChange={(event) =>
+                              setLauncherCompileOnly(event.target.checked)
+                            }
+                          />
+                          <span>Compile only (no upload)</span>
+                        </label>
+                      )}
+                      {showFullCleanOption && (
+                        <label className="agy-checkbox-label">
+                          <input
+                            type="checkbox"
+                            aria-label="Full clean"
+                            checked={launcherFullClean}
+                            disabled={runningLauncherAction !== null}
+                            onChange={(event) =>
+                              setLauncherFullClean(event.target.checked)
+                            }
+                          />
+                          <span>Full clean (remove downloaded deps)</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+
+                  {activeActionConfig.riskCallout ? (
+                    <div
+                      className={`agy-task-drawer-risk ${
+                        activeActionConfig.tone === "warning"
+                          ? "agy-task-drawer-risk--warning"
+                          : "agy-task-drawer-risk--danger"
+                      }`}
+                    >
+                      {activeActionConfig.riskCallout}
+                    </div>
+                  ) : null}
+
+                  <div className="agy-task-drawer-footer">
+                    <span className="agy-task-drawer-summary agy-mono">
+                      {summaryParts.join(" · ")}
+                    </span>
+                    <div className="agy-drawer-actions">
+                      <button
+                        type="button"
+                        className="agy-btn agy-btn--xs"
+                        aria-label="Close new task drawer"
+                        onClick={() => setShowTaskDrawer(false)}
+                      >
+                        Close
+                      </button>
+                      <button
+                        type="button"
+                        className={`agy-btn agy-btn--xs ${
+                          activeActionConfig.tone === "warning"
+                            ? "agy-btn--warning"
+                            : activeActionConfig.tone === "danger"
+                              ? "agy-btn--danger"
+                              : "agy-btn--primary"
+                        }`}
+                        disabled={isSubmitDisabled}
+                        onClick={() =>
+                          void runLauncherCommand(activeActionConfig)
+                        }
+                      >
+                        {runningLauncherAction !== null
+                          ? `Running ${activeActionConfig.label}...`
+                          : activeActionConfig.submitLabel}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              );
+            })()}
+
+          <div
+            className="agy-task-filter-bar"
+            role="group"
+            aria-label="Task stream filters"
+          >
+            <span className="agy-filter-bar-label">Filter:</span>
+            <label className="agy-field agy-field--inline">
+              <span className="agy-field-label">Source</span>
+              <select
+                aria-label="Source filter"
+                className="agy-select"
+                value={sourceFilter}
+                onChange={handleSourceFilterChange}
+                disabled={!isConnected || isSavingPrefs}
+              >
+                <option value="all">All</option>
+                <option value="agent">Agent</option>
+                <option value="dashboard">Dashboard</option>
+              </select>
+            </label>
+
+            <label className="agy-checkbox-label">
+              <input
+                type="checkbox"
+                aria-label="Only show tasks with logs"
+                checked={hasLogsOnly}
+                onChange={handleHasLogsOnlyToggle}
+                disabled={!isConnected || isSavingPrefs}
+              />
+              <span>Has logs</span>
+            </label>
+
+            <label className="agy-checkbox-label">
+              <input
+                type="checkbox"
+                aria-label="Auto-track active workspace and task"
+                checked={autoTrack}
+                onChange={handleAutoTrackToggle}
+                disabled={!isConnected || isSavingPrefs}
+              />
+              <span>Auto-track</span>
+            </label>
           </div>
 
           {filteredCommands.length === 0 ? (

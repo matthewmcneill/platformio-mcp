@@ -45,9 +45,9 @@ work_orders:
   title: Redesign Cockpit Command Launcher as collapsible New Task drawer and move
     filters into Task Stream
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 3
+  commit_sha: f3d359df8cfbfc4a67d102fbe781acb69d12a031
 ---
 
 # PR-08 — Redesign Cockpit Command Launcher as collapsible New Task drawer and move filters into Task Stream

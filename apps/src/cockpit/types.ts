@@ -203,6 +203,7 @@ export interface CockpitPrefs {
   sourceFilter?: string; // Saved task stream source filter
   openTabs?: CockpitOpenTabRef[]; // Saved UI tab references
   serialFilters?: Record<string, string>; // Per-port serial filter patterns
+  selectedEnvs?: Record<string, string>; // Remembered PlatformIO environment per workspace
   updatedAt?: string; // ISO-8601 timestamp of last save
 }
 
@@ -531,6 +532,21 @@ export function normalizeLockState(raw: unknown): CockpitLockState | undefined {
   };
 }
 
+function parseStringRecord(raw: unknown): Record<string, string> | undefined {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+  const result: Record<string, string> = {};
+  let hasEntry = false;
+  for (const [key, val] of Object.entries(raw)) {
+    if (typeof val === "string") {
+      result[key] = val;
+      hasEntry = true;
+    }
+  }
+  return hasEntry ? result : undefined;
+}
+
 /**
  * Validates and normalizes persisted Cockpit UI preferences from snapshot or
  * `pio_app_save_prefs` responses.
@@ -542,16 +558,8 @@ export function parseCockpitPrefs(raw: unknown): CockpitPrefs | undefined {
   if (!isRecord(raw)) {
     return undefined;
   }
-  const serialFilters: Record<string, string> = {};
-  let hasSerialFilters = false;
-  if (isRecord(raw.serialFilters)) {
-    for (const [key, val] of Object.entries(raw.serialFilters)) {
-      if (typeof val === "string") {
-        serialFilters[key] = val;
-        hasSerialFilters = true;
-      }
-    }
-  }
+  const serialFilters = parseStringRecord(raw.serialFilters);
+  const selectedEnvs = parseStringRecord(raw.selectedEnvs);
   const openTabs = Array.isArray(raw.openTabs)
     ? raw.openTabs.filter(
         (tab): tab is CockpitOpenTabRef =>
@@ -579,7 +587,8 @@ export function parseCockpitPrefs(raw: unknown): CockpitPrefs | undefined {
       ? { sourceFilter: raw.sourceFilter }
       : {}),
     ...(openTabs !== undefined ? { openTabs } : {}),
-    ...(hasSerialFilters ? { serialFilters } : {}),
+    ...(serialFilters !== undefined ? { serialFilters } : {}),
+    ...(selectedEnvs !== undefined ? { selectedEnvs } : {}),
     ...(typeof raw.updatedAt === "string"
       ? { updatedAt: raw.updatedAt }
       : {}),

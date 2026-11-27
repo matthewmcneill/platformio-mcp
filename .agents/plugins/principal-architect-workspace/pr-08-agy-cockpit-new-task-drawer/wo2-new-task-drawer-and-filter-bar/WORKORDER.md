@@ -5,7 +5,7 @@ pr_id: PR-08
 title: Redesign Cockpit Command Launcher as collapsible New Task drawer and move filters
   into Task Stream
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/cockpit/types.ts
 - apps/src/cockpit/CockpitApp.tsx
@@ -33,7 +33,24 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 4b00fc1bd6f9fefb9112d92701cb7a31d82a9a881d13a046aac4de1a13bd4061
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 3
+  receipt_id: rcpt_53bb7428b5e2
+  commit_sha: f3d359df8cfbfc4a67d102fbe781acb69d12a031
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/shared/styles.css
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/prefs-store.ts"
+    "src/agy/tools/app-only.ts" && npm run agy:test: Duration  1.67s (transform 1.09s,
+    setup 0ms, import 2.16s, tests 2.22s, environment 1.94s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-08.2 — Collapsible New Task Drawer & Task Stream Filter Bar (Option 2)
