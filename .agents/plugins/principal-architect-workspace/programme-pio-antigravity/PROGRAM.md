@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: ACTIVE
+status: COMPLETED
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -317,3 +317,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-27T14:10Z | `PR-09` Chartered | `feat/pr-09-agy-cockpit-task-card-denoise` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to de-noise Cockpit Task Stream cards (flatten 0/1-task items, single-signal dot-only on nominal success, hide raw `taskId` from rows, add 1-click **Copy task ID** button). Creating stacked branch & dispatching Tier 2 PA. |
 | 2026-11-27T14:25Z | `PR-09` Graduated & Programme `COMPLETED` | `feat/pr-09-agy-cockpit-task-card-denoise` (`c26eac6e`) | Audit Round 1 `APPROVED` (`9cb73493` / audited `5e8112fb`); `WO-09.1` (`89f44c63`, flat 0/1-task cards, single-signal `formatCompactStatusBadge`, `.agy-source-glyph`, `.agy-command-submeta`, `CopyTaskIdButton` with clipboard/`execCommand` fallback, lightweight `.agy-task-row--step`); `cockpit.html` `697,676 bytes` (`681.3 KiB`) raw / `178,766 bytes` `gzip -c` (`0` runtime `dangerouslySetInnerHTML` in `apps/src/`), `npx tsc --noEmit` 0 errors, `tests/agy` 74/74 & `apps` 73/73 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-27T16:17Z | `PR-10` Chartered | `feat/pr-10-agy-cockpit-task-details-panel` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to surface full task details (`mcpRequest`, `mcpResponse`, CLI `commandDesc`, `pid`, clickable log file chips) when clicking any task in Cockpit. Creating stacked branch & dispatching Tier 2 PA. |
+| 2026-11-27T16:43Z | `PR-10` Graduated & Programme `COMPLETED` | `feat/pr-10-agy-cockpit-task-details-panel` (`832ff07a`) | Audit Round 1 `APPROVED` (`06b8d48f` / audited `71c80aac`); `WO-10.1` (`a6000069`: `MAX_COMMAND_PAYLOAD_BYTES=2048`, secret-redacted `mcpRequest`/`mcpResponse`, `task.commandDesc`, `task.pid`, shared `compactCommandRecord`) + `WO-10.2` (`47dd631e`: collapsible **Task Details** inspector, `CopyTaskIdButton`, metadata grid, `Parameters Sent` / `Response Received`, clickable `Log Files` chips); `cockpit.html` `703,574 bytes` (`687.1 KiB`) raw / `179,988 bytes` `gzip -c` (`0` runtime `dangerouslySetInnerHTML` in `apps/src/`), `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 76/76 & `apps` 78/78 passed; strictly 4-file `src/core/` Option-2 diff intact. |
