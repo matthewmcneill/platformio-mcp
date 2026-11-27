@@ -29,7 +29,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 62a712a3fd76175a2b0d528a8bedf22bf9ef763c50c8cd8807cfe57196d3f228
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-27T08:43:49.442675Z'
 github_pr: null
 work_orders:
@@ -81,3 +81,16 @@ Deliver `PR-08` (`feat/pr-08-agy-cockpit-new-task-drawer`) stacked cleanly on `f
 2. Fast-forward `feat/pr-08-agy-cockpit-new-task-drawer`, execute the full Charter `verification_floor`, verify `cockpit.html < 1.2 MB` raw / `< 220 KiB` gzip, `0` `dangerouslySetInnerHTML`, and the strictly 4-file Option-2 `src/core/` diff, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-08` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-08` / `pr-08-agy-cockpit-new-task-drawer` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-27
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`dd7908330c49`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-08.1 | COMPLETED | 2 | `fc25a565f4e6` |
+| WO-08.2 | COMPLETED | 3 | `f3d359df8cfb` |
+<!-- pa:graduation-summary end -->
