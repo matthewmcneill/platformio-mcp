@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: COMPLETED
+status: ACTIVE
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -153,6 +153,28 @@ prs:
   - mcp-app-development
   status: GRADUATED
   github_pr: null
+- id: PR-08
+  slug: pr-08-agy-cockpit-new-task-drawer
+  title: Redesign Cockpit Command Launcher as collapsible New Task drawer and move
+    filters into Task Stream
+  branch: feat/pr-08-agy-cockpit-new-task-drawer
+  base_branch: feat/pr-07-agy-cockpit-tasks-logs-ux
+  depends_on:
+  - PR-07
+  allowed_modules:
+  - src/agy/state/prefs-store.ts
+  - src/agy/tools/app-only.ts
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/shared/styles.css
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  - tests/agy/app-only-mvp.test.ts
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  status: PLANNED
+  github_pr: null
 ---
 
 # PIO Antigravity: Native MCP Apps Workbench & Curated Server
@@ -227,6 +249,8 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
    - Fixes `buildAugmentedPath` in `plugins/pio-antigravity/scripts/launch-pio-agy.mjs` to append missing fallback bin directories (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.platformio/penv/bin`) after existing `PATH` entries, and enriches model-facing `text` in `src/agy/tools/build.ts` (`pio_build`, `pio_task_status`) with log paths, actions, failure evidence, and task summaries.
 7. **`PR-07` (`feat/pr-07-agy-cockpit-tasks-logs-ux`, stacked on `PR-06`)**:
    - Overhauls PIO Workbench Cockpit Tasks & Logs UX: attaches logs cleanly to tasks (removing the detached `Logs` top-level tab while keeping `focus: "logs"` compatible), hides `Log` buttons & `Open Full Log` when tasks lack logs, adds persisted `Has logs` filter (`hasLogsOnly`), prevents logless scan tasks from stealing `Auto-track` selection, exposes saved `.pio-mcp-workspace/logs/` files (`savedLogs`) with auto-tail loading & saved-log picker, and renders CSP-safe inline SVG task-type & source icons.
+8. **`PR-08` (`feat/pr-08-agy-cockpit-new-task-drawer`, stacked on `PR-07`)**:
+   - Replaces the inline Command Launcher strip inside `Task Stream` with a prominent **`New Task`** button + collapsible structured **Run Task** drawer (Option 2: contextual `Environment` / `Port` / flag fields, risk-styled actions for `Flash` and `Clean`, and explicit run submission), moves list filters (`Source`, `Has logs`, `Auto-track`) into a clearly labeled filter bar inside `Task Stream`, and persists per-workspace `selectedEnvs` in `ui-prefs.json` (`PrefsStore` + `pio_app_save_prefs`).
 
 ---
 
@@ -244,3 +268,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-26T23:14Z | `PR-06` Graduated | `feat/pr-06-agy-launcher-diagnostics-polish` (`8db1ff19`) | Audit Round 1 `APPROVED` (`7d294a4a`); `WO-06.1` (`5bc4f3ae`) + `WO-06.2` (`7ff5c272`); `tests/agy` 71/71, `apps` 60/60 passed; strictly 4-file `src/core/` Option-2 diff intact; live-refreshed `pio-antigravity_pio`. |
 | 2026-11-26T23:16Z | `PR-07` Chartered | `feat/pr-07-agy-cockpit-tasks-logs-ux` | Chartered Tasks & Logs UX overhaul (attach logs to tasks, hide logless `Log` buttons, add persisted `Has logs` filter, smarter `Auto-track`, `savedLogs` browser + auto-tail). Creating branch & dispatching Tier 2 PA. |
 | 2026-11-26T23:33Z | `PR-07` Graduated & Programme `COMPLETED` | `feat/pr-07-agy-cockpit-tasks-logs-ux` (`f049ff35`) | Audit Round 1 `APPROVED` (`7e4515c5`); `WO-07.1` (`797b7d97`) + `WO-07.2` (`ec4dc412`, incl. CSP-safe inline SVG task-type & source icons); `cockpit.html` `669.9 KiB` raw / `173.5 KiB` gzip (`0` `dangerouslySetInnerHTML`), `tests/agy` 73/73, `apps` 66/66 passed; strictly 4-file `src/core/` Option-2 diff intact; live-refreshed `pio-antigravity_pio`. |
+| 2026-11-27T08:40Z | `PR-08` Chartered | `feat/pr-08-agy-cockpit-new-task-drawer` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to implement Option 2 New Task collapsible drawer, move Task Stream filters cleanly into `Task Stream`, and persist per-workspace `selectedEnvs` in `ui-prefs.json`. Creating stacked branch & dispatching Tier 2 PA. |
