@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: ACTIVE
+status: COMPLETED
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -291,3 +291,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-27T08:40Z | `PR-08` Chartered | `feat/pr-08-agy-cockpit-new-task-drawer` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to implement Option 2 New Task collapsible drawer, move Task Stream filters cleanly into `Task Stream`, and persist per-workspace `selectedEnvs` in `ui-prefs.json`. Creating stacked branch & dispatching Tier 2 PA. |
 | 2026-11-27T09:00Z | `PR-08` Graduated & Programme `COMPLETED` | `feat/pr-08-agy-cockpit-new-task-drawer` (`51738303`) | Audit Round 1 `APPROVED` (`22472fb7` / audited `dd790833`); `WO-08.1` (`f3d359df`) + `WO-08.2` (`14794789`, Option 2 collapsible **New Task** drawer, `Task Stream` filter bar, `resolveDefaultEnv`, `selectedEnvs` persistence, contextual `Port`/flags, risk badges); `cockpit.html` `677.4 KiB` raw / `177,795 bytes` `gzip -c`, `tests/agy` 74/74, `apps` 69/69 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-27T14:10Z | `PR-09` Chartered | `feat/pr-09-agy-cockpit-task-card-denoise` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to de-noise Cockpit Task Stream cards (flatten 0/1-task items, single-signal dot-only on nominal success, hide raw `taskId` from rows, add 1-click **Copy task ID** button). Creating stacked branch & dispatching Tier 2 PA. |
+| 2026-11-27T14:25Z | `PR-09` Graduated & Programme `COMPLETED` | `feat/pr-09-agy-cockpit-task-card-denoise` (`c26eac6e`) | Audit Round 1 `APPROVED` (`9cb73493` / audited `5e8112fb`); `WO-09.1` (`89f44c63`, flat 0/1-task cards, single-signal `formatCompactStatusBadge`, `.agy-source-glyph`, `.agy-command-submeta`, `CopyTaskIdButton` with clipboard/`execCommand` fallback, lightweight `.agy-task-row--step`); `cockpit.html` `697,676 bytes` (`681.3 KiB`) raw / `178,766 bytes` `gzip -c` (`0` runtime `dangerouslySetInnerHTML` in `apps/src/`), `npx tsc --noEmit` 0 errors, `tests/agy` 74/74 & `apps` 73/73 passed; strictly 4-file `src/core/` Option-2 diff intact. |
