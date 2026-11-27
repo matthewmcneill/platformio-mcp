@@ -29,7 +29,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 289aa5001c739b9a6ad495c57c56930a894d389770c08c7a4e43cd88b6caebe2
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-27T16:21:41.902177Z'
 github_pr: null
 work_orders:
@@ -82,3 +82,16 @@ Deliver `PR-10` (`feat/pr-10-agy-cockpit-task-details-panel`) stacked on `feat/p
 3. Fast-forward `feat/pr-10-agy-cockpit-task-details-panel`, verify `cockpit.html < 1.2 MB` raw and `< 220 KiB` gzip, `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, and the strictly 4-file Option-2 `src/core/` diff, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-10` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-10` / `pr-10-agy-cockpit-task-details-panel` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-27
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`71c80aacd280`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-10.1 | COMPLETED | 1 | `ce96b2e8159b` |
+| WO-10.2 | COMPLETED | 2 | `a60000696d2a` |
+<!-- pa:graduation-summary end -->
