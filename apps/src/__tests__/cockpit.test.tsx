@@ -399,9 +399,9 @@ describe("CockpitApp", () => {
       expect(screen.getByText("/dev/cu.usbserial-99")).toBeInTheDocument();
     });
 
-    const selectedTaskButton = screen
-      .getByText("task-stm-2", { selector: ".agy-task-id" })
-      .closest("button");
+    const selectedTaskButton = document.querySelector(
+      'button[data-task-id="task-stm-2"]',
+    );
     expect(selectedTaskButton).toHaveAttribute("aria-current", "true");
   });
 
@@ -845,11 +845,15 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("task-mon-1")).toBeInTheDocument();
+      expect(
+        document.querySelector('button[data-task-id="task-mon-1"]'),
+      ).toBeInTheDocument();
     });
 
     // Select task-mon-1 (which has no logPaths): Open Full Log stays hidden until buffered lines arrive.
-    fireEvent.click(screen.getByText("task-mon-1"));
+    fireEvent.click(
+      document.querySelector('button[data-task-id="task-mon-1"]')!,
+    );
     expect(screen.queryByRole("button", { name: "Open Full Log" })).toBeNull();
     expect(screen.getByText("No logs recorded for this task.")).toBeInTheDocument();
 
@@ -1990,9 +1994,9 @@ describe("CockpitApp", () => {
 
     // Initial selection prefers log-bearing task-build-1 over top logless task-scan-0.
     await waitFor(() => {
-      const buildBtn = screen
-        .getByText("task-build-1", { selector: ".agy-task-id" })
-        .closest("button");
+      const buildBtn = document.querySelector(
+        'button[data-task-id="task-build-1"]',
+      );
       expect(buildBtn).toHaveAttribute("aria-current", "true");
     });
 
@@ -2002,10 +2006,12 @@ describe("CockpitApp", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText("task-scan-new")).toBeInTheDocument();
-      const buildBtn = screen
-        .getByText("task-build-1", { selector: ".agy-task-id" })
-        .closest("button");
+      expect(
+        document.querySelector('button[data-task-id="task-scan-new"]'),
+      ).toBeInTheDocument();
+      const buildBtn = document.querySelector(
+        'button[data-task-id="task-build-1"]',
+      );
       expect(buildBtn).toHaveAttribute("aria-current", "true");
     });
 
@@ -2015,9 +2021,9 @@ describe("CockpitApp", () => {
     });
 
     await waitFor(() => {
-      const flashBtn = screen
-        .getByText("task-flash-new", { selector: ".agy-task-id" })
-        .closest("button");
+      const flashBtn = document.querySelector(
+        'button[data-task-id="task-flash-new"]',
+      );
       expect(flashBtn).toHaveAttribute("aria-current", "true");
     });
   });
@@ -2126,7 +2132,9 @@ describe("CockpitApp", () => {
     });
 
     // Selecting logless completed task hides Open Full Log and renders empty state.
-    fireEvent.click(screen.getByText("task-dev-1"));
+    fireEvent.click(
+      document.querySelector('button[data-task-id="task-dev-1"]')!,
+    );
     expect(screen.queryByRole("button", { name: "Open Full Log" })).toBeNull();
     expect(
       screen.getByText("No logs recorded for this task."),
@@ -2537,5 +2545,420 @@ describe("CockpitApp", () => {
         "nucleo_f411re",
       );
     });
+  });
+
+  it("flattens 0/1-task commands, hides nominal success/exit-0 pills, and renders icon-only source glyphs and quiet submeta", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-build-1",
+                  commandDesc: "pio run -e esp32s3",
+                  timestamp: 1700000002000,
+                  status: "success",
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-build-1",
+                      type: "build",
+                      status: "success",
+                      exitCode: 0,
+                      port: "/dev/cu.usbmodem1101",
+                      logPaths: [
+                        "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-1.log",
+                      ],
+                    },
+                  ],
+                },
+                {
+                  id: "cmd-taskless-1",
+                  commandDesc: "pio project metadata",
+                  timestamp: 1700000001000,
+                  status: "success",
+                  mcpToolName: "pio_project_context",
+                  source: "dashboard",
+                  tasks: [],
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      expect(screen.getByText("pio project metadata")).toBeInTheDocument();
+    });
+
+    const taskList = container.querySelector("#cockpit-panel-tasks .agy-task-list")!;
+    expect(taskList).not.toBeNull();
+    expect(taskList.querySelectorAll(".agy-subtask-list")).toHaveLength(0);
+    expect(taskList.querySelectorAll(".agy-task-row")).toHaveLength(0);
+
+    const flatCards = taskList.querySelectorAll(".agy-command-group--flat");
+    expect(flatCards).toHaveLength(2);
+
+    // First flat card: single dot + single operation icon, quiet port · mcpToolName submeta.
+    const firstCard = flatCards[0] as HTMLElement;
+    const firstMainBtn = firstCard.querySelector("button.agy-task-card-main")!;
+    expect(firstMainBtn).toHaveAttribute("data-task-id", "task-build-1");
+    expect(firstMainBtn.querySelectorAll(".agy-status-dot")).toHaveLength(1);
+    expect(firstMainBtn.querySelectorAll(".agy-task-icon")).toHaveLength(1);
+    expect(firstCard.querySelector(".agy-command-submeta")).toHaveTextContent(
+      "/dev/cu.usbmodem1101 · pio_build",
+    );
+
+    // Second flat card (0-task): also flattened, submeta shows mcpToolName.
+    const secondCard = flatCards[1] as HTMLElement;
+    expect(
+      secondCard.querySelector("button.agy-task-card-main"),
+    ).toHaveAttribute("data-task-id", "cmd-taskless-1");
+    expect(secondCard.querySelector(".agy-command-submeta")).toHaveTextContent(
+      "pio_project_context",
+    );
+
+    // Zero nominal "success" or "exit 0" badges, zero visible "agent"/"dashboard" badge text,
+    // and zero raw taskId text in Task Stream rows.
+    const listText = taskList.textContent ?? "";
+    expect(listText).not.toMatch(/\bsuccess\b/i);
+    expect(listText).not.toMatch(/\bexit 0\b/i);
+    expect(listText).not.toMatch(/\bagent\b/i);
+    expect(listText).not.toMatch(/\bdashboard\b/i);
+    expect(listText).not.toContain("task-build-1");
+    expect(listText).not.toContain("cmd-taskless-1");
+
+    // Source icons use icon-only .agy-source-glyph tooltips.
+    expect(
+      within(firstCard).getByLabelText("Triggered by agent"),
+    ).toHaveAttribute("title", "Triggered by agent");
+    expect(
+      within(secondCard).getByLabelText("Triggered by dashboard"),
+    ).toHaveAttribute("title", "Triggered by dashboard");
+
+    // Selected taskId remains visible in the #cockpit-panel-logs header.
+    const logsPanel = document.getElementById("cockpit-panel-logs")!;
+    expect(within(logsPanel).getByText("task-build-1")).toBeInTheDocument();
+  });
+
+  it("shows compact badges for non-nominal statuses and non-zero exit codes", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-run-1",
+                  commandDesc: "pio device monitor",
+                  timestamp: 1700000003000,
+                  status: "running",
+                  mcpToolName: "pio_serial_monitor",
+                  source: "dashboard",
+                  tasks: [
+                    {
+                      taskId: "task-run-1",
+                      type: "monitor",
+                      status: "running",
+                    },
+                  ],
+                },
+                {
+                  id: "cmd-err-1",
+                  commandDesc: "pio test -e esp32s3",
+                  timestamp: 1700000002000,
+                  status: "error",
+                  mcpToolName: "pio_test",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-err-1",
+                      type: "test",
+                      status: "error",
+                      exitCode: 2,
+                    },
+                  ],
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("pio device monitor")).toBeInTheDocument();
+    });
+
+    const taskList = container.querySelector("#cockpit-panel-tasks .agy-task-list")!;
+    expect(within(taskList as HTMLElement).getByText("running")).toBeInTheDocument();
+    expect(
+      within(taskList as HTMLElement).getByText("error · exit 2"),
+    ).toBeInTheDocument();
+  });
+
+  it("renders lightweight .agy-task-row--step rows for multi-step commands without repeated TaskIcon or nominal pills", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-multi-1",
+                  commandDesc: "Build and upload firmware",
+                  timestamp: 1700000005000,
+                  status: "error",
+                  mcpToolName: "pio_flash",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-step-build",
+                      type: "build",
+                      status: "success",
+                      exitCode: 0,
+                      logPaths: [
+                        "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/step-build.log",
+                      ],
+                    },
+                    {
+                      taskId: "task-step-upload",
+                      type: "upload",
+                      status: "error",
+                      exitCode: 2,
+                      port: "/dev/cu.usbmodem1101",
+                    },
+                  ],
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Build and upload firmware")).toBeInTheDocument();
+    });
+
+    const group = container.querySelector(".agy-command-group") as HTMLElement;
+    expect(group).not.toHaveClass("agy-command-group--flat");
+    expect(group.querySelector(".agy-command-submeta")).toHaveTextContent(
+      "pio_flash",
+    );
+
+    const stepRows = group.querySelectorAll(".agy-task-row--step");
+    expect(stepRows).toHaveLength(2);
+
+    // Step 1: nominal success -> no success/exit-0 badge, no repeated TaskIcon, has Copy + Log buttons.
+    const step1 = stepRows[0] as HTMLElement;
+    const step1SelectBtn = step1.querySelector("button.agy-task-select-btn")!;
+    expect(step1SelectBtn.querySelectorAll(".agy-task-icon")).toHaveLength(0);
+    expect(step1.querySelector(".agy-step-type")).toHaveTextContent("build");
+    expect(step1.textContent).not.toMatch(/\bsuccess\b/i);
+    expect(step1.textContent).not.toMatch(/\bexit 0\b/i);
+    expect(
+      within(step1).getByRole("button", {
+        name: "Copy task ID task-step-build",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(step1).getByRole("button", {
+        name: "Inspect log for task-step-build",
+      }),
+    ).toBeInTheDocument();
+
+    // Step 2: failed with exit 2 + port, no logPaths -> no Log button, shows error · exit 2.
+    const step2 = stepRows[1] as HTMLElement;
+    const step2SelectBtn = step2.querySelector("button.agy-task-select-btn")!;
+    expect(step2SelectBtn.querySelectorAll(".agy-task-icon")).toHaveLength(0);
+    expect(step2.querySelector(".agy-step-type")).toHaveTextContent("upload");
+    expect(step2.querySelector(".agy-step-meta")).toHaveTextContent(
+      "/dev/cu.usbmodem1101",
+    );
+    expect(within(step2).getByText("error · exit 2")).toBeInTheDocument();
+    expect(
+      within(step2).getByRole("button", {
+        name: "Copy task ID task-step-upload",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(step2).queryByRole("button", {
+        name: "Inspect log for task-step-upload",
+      }),
+    ).toBeNull();
+  });
+
+  it("copies task ID via navigator.clipboard, preserves selection, resets after 1800ms, and supports execCommand fallback", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const originalClipboard = Object.getOwnPropertyDescriptor(
+      navigator,
+      "clipboard",
+    );
+    const originalExecCommand = Object.getOwnPropertyDescriptor(
+      document,
+      "execCommand",
+    );
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    try {
+      const host = createMockHostTransport({
+        onToolCall: (name) => {
+          if (name === "pio_app_snapshot") {
+            return {
+              content: [{ type: "text", text: "Snapshot ready" }],
+              structuredContent: makeBaseSnapshot(),
+            };
+          }
+          return {
+            content: [{ type: "text", text: "unchanged" }],
+            structuredContent: { unchanged: true, revision: 3 },
+          };
+        },
+      });
+
+      render(
+        <CockpitApp
+          transport={host.transport}
+          autoResize={false}
+          pollActiveIntervalMs={60_000}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(
+          document.querySelector('button[data-task-id="task-mon-1"]'),
+        ).toBeInTheDocument();
+      });
+
+      // Select task-mon-1, then click Copy on task-build-1.
+      const monSelectBtn = document.querySelector(
+        'button[data-task-id="task-mon-1"]',
+      )!;
+      fireEvent.click(monSelectBtn);
+      expect(monSelectBtn).toHaveAttribute("aria-current", "true");
+
+      const copyBuildBtn = screen.getByRole("button", {
+        name: "Copy task ID task-build-1",
+      });
+      await act(async () => {
+        fireEvent.click(copyBuildBtn);
+        await Promise.resolve();
+      });
+
+      expect(writeTextMock).toHaveBeenCalledWith("task-build-1");
+      expect(copyBuildBtn).toHaveAttribute("data-copied", "true");
+      expect(copyBuildBtn).toHaveAttribute(
+        "aria-label",
+        "Copied task ID task-build-1",
+      );
+      expect(
+        copyBuildBtn.querySelector('svg[data-icon="copied"]'),
+      ).not.toBeNull();
+      // Selection remains on task-mon-1.
+      expect(monSelectBtn).toHaveAttribute("aria-current", "true");
+
+      // Resets after 1800ms.
+      act(() => {
+        vi.advanceTimersByTime(1800);
+      });
+      expect(copyBuildBtn).toHaveAttribute("data-copied", "false");
+      expect(
+        copyBuildBtn.querySelector('svg[data-icon="copy"]'),
+      ).not.toBeNull();
+
+      // Fallback: navigator.clipboard.writeText rejects -> document.execCommand("copy") succeeds.
+      writeTextMock.mockRejectedValueOnce(new Error("Clipboard denied"));
+      const execCommandMock = vi.fn().mockReturnValue(true);
+      Object.defineProperty(document, "execCommand", {
+        value: execCommandMock,
+        configurable: true,
+        writable: true,
+      });
+
+      await act(async () => {
+        fireEvent.click(copyBuildBtn);
+        await Promise.resolve();
+      });
+
+      expect(execCommandMock).toHaveBeenCalledWith("copy");
+      expect(copyBuildBtn).toHaveAttribute("data-copied", "true");
+      expect(document.querySelectorAll("textarea")).toHaveLength(0);
+
+      // Graceful degradation when navigator.clipboard is absent and execCommand returns false.
+      act(() => {
+        vi.advanceTimersByTime(1800);
+      });
+      Object.defineProperty(navigator, "clipboard", {
+        value: undefined,
+        configurable: true,
+      });
+      execCommandMock.mockReturnValue(false);
+
+      await act(async () => {
+        fireEvent.click(copyBuildBtn);
+        await Promise.resolve();
+      });
+      expect(copyBuildBtn).toHaveAttribute("data-copied", "false");
+      expect(document.querySelectorAll("textarea")).toHaveLength(0);
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(navigator, "clipboard", originalClipboard);
+      } else {
+        delete (navigator as { clipboard?: unknown }).clipboard;
+      }
+      if (originalExecCommand) {
+        Object.defineProperty(document, "execCommand", originalExecCommand);
+      } else {
+        delete (document as { execCommand?: unknown }).execCommand;
+      }
+    }
   });
 });

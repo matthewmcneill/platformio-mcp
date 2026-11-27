@@ -130,6 +130,7 @@ function getStatusBadgeClass(status: string): string {
     case "success":
       return "agy-badge--success";
     case "error":
+    case "failed":
       return "agy-badge--danger";
     case "running":
       return "agy-badge--info";
@@ -149,12 +150,55 @@ function getStatusTone(
     case "success":
       return "success";
     case "error":
+    case "failed":
       return "error";
     case "terminated":
       return "warning";
     default:
       return "idle";
   }
+}
+
+/**
+ * Formats a compact status badge label for Task Stream cards and step rows,
+ * returning `null` for nominal `success` (`exitCode` undefined or `0`) so only
+ * non-nominal states or non-zero exit codes render a pill badge.
+ *
+ * @param status - Task or command status string.
+ * @param exitCode - Optional process exit code.
+ * @returns Compact badge label or `null` when nominal.
+ */
+function formatCompactStatusBadge(
+  status: string,
+  exitCode?: number,
+): string | null {
+  const normalizedStatus = status.trim().toLowerCase();
+  if (
+    normalizedStatus === "success" &&
+    (exitCode === undefined || exitCode === 0)
+  ) {
+    return null;
+  }
+  if (exitCode !== undefined && exitCode !== 0) {
+    return normalizedStatus === "success"
+      ? `exit ${exitCode}`
+      : `${normalizedStatus || status} · exit ${exitCode}`;
+  }
+  return normalizedStatus || status;
+}
+
+/**
+ * Joins optional metadata parts into a compact middot-separated string,
+ * trimming values and omitting empty entries.
+ *
+ * @param parts - Candidate metadata segments (e.g., port, MCP tool name).
+ * @returns Joined metadata string, or empty string when all parts are blank.
+ */
+function buildQuietMetaParts(parts: Array<string | undefined>): string {
+  return parts
+    .map((part) => (part ?? "").trim())
+    .filter((part) => part.length > 0)
+    .join(" · ");
 }
 
 function formatCompactBytes(bytes: number): string {
@@ -226,7 +270,9 @@ type CockpitTaskIconKind =
   | "package"
   | "diagnostics"
   | "status"
-  | "command";
+  | "command"
+  | "copy"
+  | "copied";
 
 type CockpitLauncherAction = "build" | "check" | "test" | "flash" | "clean";
 
@@ -561,6 +607,19 @@ function TaskIcon({
           <path d="M8 5v3.2l2.2 1.4" />
         </svg>
       );
+    case "copy":
+      return (
+        <svg {...shared}>
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+          <path d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5" />
+        </svg>
+      );
+    case "copied":
+      return (
+        <svg {...shared}>
+          <path d="m3.5 8.5 3 3 6-6.5" />
+        </svg>
+      );
     default:
       return (
         <svg {...shared}>
@@ -611,6 +670,50 @@ function SourceIcon({
       <path d="M6 8.2h.2M10 8.2h.2" />
       <path d="M6 10.5h4" />
     </svg>
+  );
+}
+
+function SourceGlyph({ source }: { source: string }): JSX.Element {
+  return (
+    <span
+      className="agy-source-glyph"
+      title={`Triggered by ${source}`}
+      aria-label={`Triggered by ${source}`}
+    >
+      <SourceIcon
+        source={source}
+        className={
+          source === "dashboard"
+            ? "agy-source-icon--dashboard"
+            : "agy-source-icon--agent"
+        }
+      />
+    </span>
+  );
+}
+
+function CopyTaskIdButton({
+  taskId,
+  copied,
+  onCopy,
+}: {
+  taskId: string;
+  copied: boolean;
+  onCopy: (taskId: string) => void;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      className="agy-btn agy-btn--xs agy-btn--icon agy-copy-id-btn"
+      data-copied={copied ? "true" : "false"}
+      aria-label={
+        copied ? `Copied task ID ${taskId}` : `Copy task ID ${taskId}`
+      }
+      title={copied ? `Copied ${taskId}` : `Copy task ID: ${taskId}`}
+      onClick={() => onCopy(taskId)}
+    >
+      <TaskIcon kind={copied ? "copied" : "copy"} />
+    </button>
   );
 }
 
@@ -779,6 +882,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const [isSavingPrefs, setIsSavingPrefs] = useState<boolean>(false);
   const [isOpeningLog, setIsOpeningLog] = useState<boolean>(false);
   const [logOpenNotice, setLogOpenNotice] = useState<string | null>(null);
+  const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Full Cockpit controls state (workspaces, command launcher, serial sessions, config/deps).
@@ -830,6 +934,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const pendingRevealLogPanelRef = useRef<boolean>(false);
   const inFlightTailKeysRef = useRef<Set<string>>(new Set());
   const loadedTailKeysRef = useRef<Set<string>>(new Set());
+  const copyResetTimerRef = useRef<number | null>(null);
 
   activeProjectDirRef.current = activeProjectDir;
   selectedTaskIdRef.current = selectedTaskId;
@@ -1674,6 +1779,80 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     setLogOpenNotice(null);
     pollerRef.current?.notifyActivity();
   };
+
+  useEffect(() => {
+    return () => {
+      if (copyResetTimerRef.current !== null) {
+        window.clearTimeout(copyResetTimerRef.current);
+        copyResetTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleCopyTaskId = useCallback(async (taskId: string) => {
+    let copied = false;
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === "function"
+    ) {
+      try {
+        await navigator.clipboard.writeText(taskId);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (
+      !copied &&
+      typeof document !== "undefined" &&
+      document.body &&
+      typeof document.execCommand === "function"
+    ) {
+      const previousFocus =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      const textarea = document.createElement("textarea");
+      textarea.value = taskId;
+      textarea.readOnly = true;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      try {
+        textarea.select();
+        copied = Boolean(document.execCommand("copy"));
+      } catch {
+        copied = false;
+      } finally {
+        textarea.remove();
+        if (previousFocus && typeof previousFocus.focus === "function") {
+          previousFocus.focus({ preventScroll: true });
+        }
+      }
+    }
+
+    if (!copied) {
+      return;
+    }
+
+    if (copyResetTimerRef.current !== null) {
+      window.clearTimeout(copyResetTimerRef.current);
+      copyResetTimerRef.current = null;
+    }
+
+    if (isMountedRef.current) {
+      setCopiedTaskId(taskId);
+    }
+    copyResetTimerRef.current = window.setTimeout(() => {
+      copyResetTimerRef.current = null;
+      if (isMountedRef.current) {
+        setCopiedTaskId(null);
+      }
+    }, 1800);
+  }, []);
 
   const readTailIntoDrawer = useCallback(
     async (params: {
@@ -3013,170 +3192,87 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                   cmd.commandDesc,
                   cmd.tasks[0]?.type,
                 );
-                const cmdTone = getStatusTone(cmd.status);
-                const showTasklessLogBtn =
-                  cmd.tasks.length === 0 && commandHasLogSource(cmd, taskLogs);
-                return (
-                  <li key={cmd.id} className="agy-command-group">
-                    <div className="agy-command-meta">
-                      <div className="agy-command-heading">
-                        <span
-                          className={`agy-status-dot agy-status-dot--${cmdTone}`}
-                          aria-hidden="true"
-                        />
-                        <TaskIcon
-                          kind={commandIconKind}
-                          className={`agy-task-icon--${commandIconKind}`}
-                        />
-                        <span className="agy-command-desc">
-                          {cmd.commandDesc}
-                        </span>
-                      </div>
-                      <div className="agy-command-badges">
-                        {cmd.mcpToolName ? (
-                          <span className="agy-badge agy-mono">
-                            {cmd.mcpToolName}
-                          </span>
-                        ) : null}
-                        {cmd.source ? (
-                          <span className="agy-badge agy-source-badge">
-                            <SourceIcon
-                              source={cmd.source}
-                              className={
-                                cmd.source === "dashboard"
-                                  ? "agy-source-icon--dashboard"
-                                  : "agy-source-icon--agent"
-                              }
-                            />
-                            <span>{cmd.source}</span>
-                          </span>
-                        ) : null}
-                        <span
-                          className={`agy-badge ${getStatusBadgeClass(cmd.status)}`}
-                        >
-                          {cmd.status}
-                        </span>
-                        {timestampLabel ? (
-                          <span className="agy-muted-time">{timestampLabel}</span>
-                        ) : null}
-                      </div>
-                    </div>
 
-                    {cmd.tasks.length > 0 ? (
-                      <ul className="agy-subtask-list">
-                        {cmd.tasks.map((task) => {
-                          const isSelected = effectiveTaskId === task.taskId;
-                          const taskIconKind = resolveCommandIconKind(
-                            undefined,
-                            cmd.commandDesc,
-                            task.type,
-                          );
-                          const taskTone = getStatusTone(task.status);
-                          const hasLog = taskHasLogSource(task, taskLogs);
-                          return (
-                            <li
-                              key={task.taskId}
-                              className={`agy-task-row ${
-                                isSelected ? "agy-task-row--selected" : ""
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                className="agy-task-select-btn"
-                                aria-current={isSelected ? "true" : undefined}
-                                onClick={() => handleSelectTask(task.taskId)}
-                              >
-                                <span
-                                  className={`agy-status-dot agy-status-dot--${taskTone}`}
-                                  aria-hidden="true"
-                                />
-                                <TaskIcon
-                                  kind={taskIconKind}
-                                  className={`agy-task-icon--${taskIconKind}`}
-                                />
-                                <span className="agy-badge agy-mono">
-                                  {task.type}
-                                </span>
-                                <span className="agy-mono agy-task-id">
-                                  {task.taskId}
-                                </span>
-                                <span
-                                  className={`agy-badge ${getStatusBadgeClass(
-                                    task.status,
-                                  )}`}
-                                >
-                                  {task.status}
-                                </span>
-                                {task.port ? (
-                                  <span className="agy-mono agy-task-port">
-                                    {task.port}
-                                  </span>
-                                ) : null}
-                                {task.exitCode !== undefined ? (
-                                  <span className="agy-badge">
-                                    exit {task.exitCode}
-                                  </span>
-                                ) : null}
-                              </button>
-                              {hasLog ? (
-                                <button
-                                  type="button"
-                                  className="agy-btn agy-btn--xs"
-                                  aria-label={`Inspect log for ${task.taskId}`}
-                                  onClick={() => {
-                                    handleSelectTask(task.taskId);
-                                    revealTaskLogPanel();
-                                  }}
-                                >
-                                  Log
-                                </button>
-                              ) : null}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <div
-                        className={`agy-task-row ${
-                          effectiveTaskId === cmd.id
-                            ? "agy-task-row--selected"
-                            : ""
-                        }`}
+                if (cmd.tasks.length <= 1) {
+                  const singleTask = cmd.tasks.length === 1 ? cmd.tasks[0] : null;
+                  const targetId = singleTask?.taskId ?? cmd.id;
+                  const isSelected = effectiveTaskId === targetId;
+                  const cardStatus = singleTask?.status ?? cmd.status;
+                  const cardTone = getStatusTone(cardStatus);
+                  const statusBadgeLabel = formatCompactStatusBadge(
+                    cardStatus,
+                    singleTask?.exitCode,
+                  );
+                  const hasLog = singleTask
+                    ? taskHasLogSource(singleTask, taskLogs)
+                    : commandHasLogSource(cmd, taskLogs);
+                  const submeta = buildQuietMetaParts([
+                    singleTask?.port,
+                    cmd.mcpToolName,
+                  ]);
+
+                  return (
+                    <li
+                      key={cmd.id}
+                      className={`agy-command-group agy-command-group--flat ${
+                        isSelected ? "agy-command-group--selected" : ""
+                      }`}
+                      data-task-id={targetId}
+                    >
+                      <button
+                        type="button"
+                        className="agy-task-select-btn agy-task-card-main"
+                        aria-current={isSelected ? "true" : undefined}
+                        data-task-id={targetId}
+                        title={`Task ID: ${targetId}`}
+                        onClick={() => handleSelectTask(targetId)}
                       >
-                        <button
-                          type="button"
-                          className="agy-task-select-btn"
-                          aria-current={
-                            effectiveTaskId === cmd.id ? "true" : undefined
-                          }
-                          onClick={() => handleSelectTask(cmd.id)}
-                        >
+                        <span className="agy-command-heading">
                           <span
-                            className={`agy-status-dot agy-status-dot--${cmdTone}`}
+                            className={`agy-status-dot agy-status-dot--${cardTone}`}
+                            title={cardStatus}
                             aria-hidden="true"
                           />
                           <TaskIcon
                             kind={commandIconKind}
                             className={`agy-task-icon--${commandIconKind}`}
                           />
-                          <span className="agy-mono agy-task-id">
-                            {cmd.id}
+                          <span className="agy-command-desc">
+                            {cmd.commandDesc}
                           </span>
+                        </span>
+                        {submeta ? (
+                          <span className="agy-command-submeta">{submeta}</span>
+                        ) : null}
+                      </button>
+                      <div className="agy-command-trailing">
+                        {statusBadgeLabel !== null ? (
                           <span
-                            className={`agy-badge ${getStatusBadgeClass(
-                              cmd.status,
-                            )}`}
+                            className={`agy-badge ${getStatusBadgeClass(cardStatus)}`}
                           >
-                            {cmd.status}
+                            {statusBadgeLabel}
                           </span>
-                        </button>
-                        {showTasklessLogBtn ? (
+                        ) : null}
+                        {cmd.source ? (
+                          <SourceGlyph source={cmd.source} />
+                        ) : null}
+                        {timestampLabel ? (
+                          <span className="agy-muted-time">
+                            {timestampLabel}
+                          </span>
+                        ) : null}
+                        <CopyTaskIdButton
+                          taskId={targetId}
+                          copied={copiedTaskId === targetId}
+                          onCopy={(id) => void handleCopyTaskId(id)}
+                        />
+                        {hasLog ? (
                           <button
                             type="button"
                             className="agy-btn agy-btn--xs"
-                            aria-label={`Inspect log for ${cmd.id}`}
+                            aria-label={`Inspect log for ${targetId}`}
                             onClick={() => {
-                              handleSelectTask(cmd.id);
+                              handleSelectTask(targetId);
                               revealTaskLogPanel();
                             }}
                           >
@@ -3184,7 +3280,127 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                           </button>
                         ) : null}
                       </div>
-                    )}
+                    </li>
+                  );
+                }
+
+                const cmdTone = getStatusTone(cmd.status);
+                const parentSubmeta = buildQuietMetaParts([cmd.mcpToolName]);
+                const parentStatusBadgeLabel = formatCompactStatusBadge(
+                  cmd.status,
+                );
+
+                return (
+                  <li key={cmd.id} className="agy-command-group">
+                    <div className="agy-command-meta">
+                      <div className="agy-command-header-left">
+                        <div className="agy-command-heading">
+                          <span
+                            className={`agy-status-dot agy-status-dot--${cmdTone}`}
+                            title={cmd.status}
+                            aria-hidden="true"
+                          />
+                          <TaskIcon
+                            kind={commandIconKind}
+                            className={`agy-task-icon--${commandIconKind}`}
+                          />
+                          <span className="agy-command-desc">
+                            {cmd.commandDesc}
+                          </span>
+                        </div>
+                        {parentSubmeta ? (
+                          <span className="agy-command-submeta">
+                            {parentSubmeta}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="agy-command-trailing">
+                        {parentStatusBadgeLabel !== null ? (
+                          <span
+                            className={`agy-badge ${getStatusBadgeClass(cmd.status)}`}
+                          >
+                            {parentStatusBadgeLabel}
+                          </span>
+                        ) : null}
+                        {cmd.source ? (
+                          <SourceGlyph source={cmd.source} />
+                        ) : null}
+                        {timestampLabel ? (
+                          <span className="agy-muted-time">
+                            {timestampLabel}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <ul className="agy-subtask-list">
+                      {cmd.tasks.map((task) => {
+                        const isSelected = effectiveTaskId === task.taskId;
+                        const taskTone = getStatusTone(task.status);
+                        const stepStatusBadgeLabel = formatCompactStatusBadge(
+                          task.status,
+                          task.exitCode,
+                        );
+                        const hasLog = taskHasLogSource(task, taskLogs);
+                        return (
+                          <li
+                            key={task.taskId}
+                            className={`agy-task-row agy-task-row--step ${
+                              isSelected ? "agy-task-row--selected" : ""
+                            }`}
+                            data-task-id={task.taskId}
+                          >
+                            <button
+                              type="button"
+                              className="agy-task-select-btn"
+                              aria-current={isSelected ? "true" : undefined}
+                              data-task-id={task.taskId}
+                              title={`Task ID: ${task.taskId}`}
+                              onClick={() => handleSelectTask(task.taskId)}
+                            >
+                              <span
+                                className={`agy-status-dot agy-status-dot--${taskTone}`}
+                                title={task.status}
+                                aria-hidden="true"
+                              />
+                              <span className="agy-step-type">{task.type}</span>
+                              {task.port?.trim() ? (
+                                <span className="agy-step-meta">
+                                  {task.port.trim()}
+                                </span>
+                              ) : null}
+                              {stepStatusBadgeLabel !== null ? (
+                                <span
+                                  className={`agy-badge ${getStatusBadgeClass(
+                                    task.status,
+                                  )}`}
+                                >
+                                  {stepStatusBadgeLabel}
+                                </span>
+                              ) : null}
+                            </button>
+                            <CopyTaskIdButton
+                              taskId={task.taskId}
+                              copied={copiedTaskId === task.taskId}
+                              onCopy={(id) => void handleCopyTaskId(id)}
+                            />
+                            {hasLog ? (
+                              <button
+                                type="button"
+                                className="agy-btn agy-btn--xs"
+                                aria-label={`Inspect log for ${task.taskId}`}
+                                onClick={() => {
+                                  handleSelectTask(task.taskId);
+                                  revealTaskLogPanel();
+                                }}
+                              >
+                                Log
+                              </button>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </li>
                 );
               })}

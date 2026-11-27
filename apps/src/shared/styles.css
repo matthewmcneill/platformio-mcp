@@ -453,6 +453,22 @@ body {
   font-size: 11px;
 }
 
+.agy-btn--icon {
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 3px;
+}
+
+.agy-copy-id-btn {
+  color: var(--agy-text-secondary);
+}
+
+.agy-copy-id-btn[data-copied="true"] {
+  border-color: var(--agy-text-success);
+  background: var(--agy-bg-success);
+  color: var(--agy-text-success);
+}
+
 .agy-btn--active {
   border-color: var(--agy-ring-primary);
   background: var(--agy-bg-info);
@@ -574,12 +590,38 @@ body {
   background: var(--agy-bg-primary);
 }
 
+.agy-command-group--flat {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.agy-command-group--flat:hover {
+  border-color: var(--agy-border-primary);
+}
+
+.agy-command-group--selected {
+  border-color: var(--agy-ring-primary);
+  background: var(--agy-bg-info);
+}
+
 .agy-command-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.agy-command-header-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .agy-command-heading {
@@ -597,11 +639,26 @@ body {
   overflow-wrap: anywhere;
 }
 
+.agy-command-submeta {
+  font-size: 11px;
+  font-family: var(--agy-font-mono);
+  color: var(--agy-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
 .agy-command-badges {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
+}
+
+.agy-command-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .agy-task-icon,
@@ -634,10 +691,11 @@ body {
   color: var(--agy-text-tertiary);
 }
 
-.agy-source-badge {
+.agy-source-glyph {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  color: var(--agy-text-secondary);
 }
 
 .agy-source-icon--agent {
@@ -692,6 +750,10 @@ body {
   background: var(--agy-bg-secondary);
 }
 
+.agy-task-row--step {
+  padding: 3px 6px;
+}
+
 .agy-task-row--selected {
   border-color: var(--agy-ring-primary);
   background: var(--agy-bg-info);
@@ -706,6 +768,7 @@ body {
   min-width: 0;
   padding: 2px 0;
   border: none;
+  border-radius: var(--agy-radius-sm);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -713,10 +776,28 @@ body {
   cursor: pointer;
 }
 
-.agy-task-id,
-.agy-task-port {
+.agy-task-select-btn:focus-visible {
+  outline: 2px solid var(--agy-ring-primary);
+  outline-offset: 2px;
+}
+
+.agy-task-card-main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.agy-step-type {
   font-size: 11.5px;
+  font-family: var(--agy-font-mono);
+  font-weight: 500;
   color: var(--agy-text-primary);
+}
+
+.agy-step-meta {
+  font-size: 11px;
+  font-family: var(--agy-font-mono);
+  color: var(--agy-text-tertiary);
   overflow-wrap: anywhere;
 }
 

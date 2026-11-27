@@ -5,7 +5,7 @@ pr_id: PR-09
 title: De-noise Cockpit Task Stream cards, flatten 0/1-task items, and add Copy Task
   ID button
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/cockpit/CockpitApp.tsx
 - apps/src/shared/styles.css
@@ -32,7 +32,23 @@ verification_command: npm run agy:build && npx tsc --noEmit && npm run agy:test
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 96df5defdcc149b36706dfed9933a32e1914eba75263ebf46b448ce79c64f640
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 3
+  receipt_id: rcpt_4a05a03425b5
+  commit_sha: 27603e355ac2161efd9d77bfd305606c1f57c780
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/shared/styles.css
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npm run agy:test:
+    Duration  1.63s (transform 1.00s, setup 0ms, import 1.90s, tests 2.26s, environment
+    1.86s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-09.1 — De-noise Cockpit Task Stream Cards & Add Copy Task ID Button

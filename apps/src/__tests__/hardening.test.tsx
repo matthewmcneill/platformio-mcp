@@ -1254,6 +1254,10 @@ describe("XSS injection resistance across Cockpit, Serial, and Diagnostics", () 
     expect(container.querySelector('svg[data-icon="new-task"]')).not.toBeNull();
     expect(container.querySelector('svg[data-icon="build"]')).not.toBeNull();
     expect(container.querySelector('svg[data-icon="agent"]')).not.toBeNull();
+    expect(container.querySelector('svg[data-icon="copy"]')).not.toBeNull();
+    expect(
+      container.querySelector('button[data-task-id="task-build-xss"]'),
+    ).not.toBeNull();
 
     fireEvent.change(screen.getByLabelText("Saved workspace logs"), {
       target: { value: savedXssPath },

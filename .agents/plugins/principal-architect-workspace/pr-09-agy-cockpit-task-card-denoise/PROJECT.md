@@ -33,9 +33,9 @@ work_orders:
   title: De-noise Cockpit Task Stream cards, flatten 0/1-task items, and add Copy
     Task ID button
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 3
+  commit_sha: 27603e355ac2161efd9d77bfd305606c1f57c780
 ---
 
 # PR-09 — De-noise Cockpit Task Stream cards: flatten 0/1-task items, single-signal status, and Copy Task ID button
