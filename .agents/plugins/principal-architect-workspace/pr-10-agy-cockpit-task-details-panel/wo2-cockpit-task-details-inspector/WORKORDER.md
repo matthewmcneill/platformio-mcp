@@ -5,7 +5,7 @@ pr_id: PR-10
 title: Render collapsible Task Details inspector and clickable Log Files chips in
   Cockpit Panel 2
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/cockpit/types.ts
 - apps/src/cockpit/CockpitApp.tsx
@@ -33,7 +33,24 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: dece3d90d17b321a8cf602fb0cfbdf186dce8b71645d76bd3a98d75c833e17d3
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 2
+  receipt_id: rcpt_48ee7d2d9793
+  commit_sha: a60000696d2aa7cfa10248ffc02fdc5b6ea24b37
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/shared/styles.css
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/tools/app-only.ts"
+    "src/agy/tools/workbench.ts" && npm run agy:test: Duration  1.76s (transform 1.02s,
+    setup 0ms, import 1.99s, tests 2.43s, environment 1.71s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-10.2 — Cockpit Task Details Inspector & Clickable Log Files

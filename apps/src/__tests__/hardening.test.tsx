@@ -639,7 +639,8 @@ describe("Global surface capability gating & toggle-aux-pane fallbacks across al
 
     await waitFor(() => {
       expect(screen.getByText("Global")).toBeInTheDocument();
-      expect(screen.getByText("MCP Tool: pio_build")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("MCP Tool: pio_build")).toBeInTheDocument();
       const logsPanel = document.getElementById("cockpit-panel-logs");
       expect(logsPanel?.textContent).toContain("Build tail line 1");
     });
@@ -1268,6 +1269,81 @@ describe("XSS injection resistance across Cockpit, Serial, and Diagnostics", () 
       expect(logsPanel?.textContent).toContain(XSS_SCRIPT);
       expect(logsPanel?.textContent).toContain(XSS_IMG);
       expect(logsPanel?.textContent).toContain(XSS_JS_URI);
+    });
+
+    assertNoDomXss(container);
+  });
+
+  it("renders script, img onerror, and javascript: URIs strictly as literal text in CockpitApp Task Details payloads and commandDesc", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot" }],
+            structuredContent: {
+              activeProjectDir: "/Users/dev/esp32-sensor",
+              workspaces: ["/Users/dev/esp32-sensor"],
+              devices: [],
+              commands: [
+                {
+                  id: "cmd-detail-xss",
+                  commandDesc: `Build ${XSS_SCRIPT}`,
+                  timestamp: 1700000000000,
+                  status: "error",
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  mcpRequest: {
+                    projectDir: "/Users/dev/esp32-sensor",
+                    note: XSS_SCRIPT,
+                    link: XSS_JS_URI,
+                  },
+                  mcpResponse: {
+                    truncated: true,
+                    preview: `${XSS_IMG} ${XSS_JS_URI}`,
+                  },
+                  tasks: [
+                    {
+                      taskId: "task-detail-xss",
+                      type: "build",
+                      status: "error",
+                      commandDesc: `PIO Task: pio run ${XSS_IMG} ${XSS_JS_URI}`,
+                      pid: 4321,
+                      exitCode: 1,
+                      error: XSS_SCRIPT,
+                    },
+                  ],
+                },
+              ],
+              spoolers: {},
+              lockState: { isLocked: false },
+              prefs: { activeWorkspace: "/Users/dev/esp32-sensor", autoTrack: true },
+              revision: 1,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 1 },
+        };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      const detailsRegion = screen.getByRole("region", { name: "Task Details" });
+      expect(detailsRegion.textContent).toContain(XSS_SCRIPT);
+      expect(detailsRegion.textContent).toContain(XSS_IMG);
+      expect(detailsRegion.textContent).toContain(XSS_JS_URI);
+      expect(within(detailsRegion).getByText("Parameters Sent")).toBeInTheDocument();
+      expect(within(detailsRegion).getByText("Response Received")).toBeInTheDocument();
+      expect(within(detailsRegion).getByText("Truncated")).toBeInTheDocument();
     });
 
     assertNoDomXss(container);

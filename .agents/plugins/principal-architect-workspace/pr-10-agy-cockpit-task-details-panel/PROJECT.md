@@ -46,9 +46,9 @@ work_orders:
   title: Render collapsible Task Details inspector and clickable Log Files chips in
     Cockpit Panel 2
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 2
+  commit_sha: a60000696d2aa7cfa10248ffc02fdc5b6ea24b37
 ---
 
 # PR-10 — Surface full task details (MCP request/response, CLI command, PID, clickable log files) in Cockpit inspector

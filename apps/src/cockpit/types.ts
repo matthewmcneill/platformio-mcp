@@ -78,6 +78,8 @@ export interface CockpitTaskRecord {
   taskId: string; // Unique task or execution trace identifier
   type: string; // Execution category (e.g., build, monitor, upload, test, debug)
   status: string; // Execution status (inactive, running, success, error, terminated)
+  commandDesc?: string; // Exact CLI command recorded for the task
+  pid?: number; // OS process ID when recorded
   port?: string; // Optional serial port associated with upload/monitor tasks
   exitCode?: number; // Optional process exit code when completed
   logPaths?: string[]; // Optional array of on-disk log file paths
@@ -96,6 +98,8 @@ export interface CockpitCommandRecord {
   mcpToolName?: string; // Invoked MCP tool name (e.g., pio_build)
   source?: string; // Originating actor (`agent` or `dashboard`)
   error?: string; // Optional error summary
+  mcpRequest?: unknown; // Secret-redacted, bounded MCP tool request arguments
+  mcpResponse?: unknown; // Secret-redacted, bounded MCP tool response payload
   tasks: CockpitTaskRecord[]; // Nested subtask descriptors
 }
 
@@ -419,6 +423,12 @@ function normalizeTaskRecord(raw: unknown): CockpitTaskRecord | null {
     taskId: raw.taskId,
     type: typeof raw.type === "string" ? raw.type : "task",
     status: typeof raw.status === "string" ? raw.status : "inactive",
+    ...(typeof raw.commandDesc === "string"
+      ? { commandDesc: raw.commandDesc }
+      : {}),
+    ...(typeof raw.pid === "number" && Number.isFinite(raw.pid)
+      ? { pid: raw.pid }
+      : {}),
     ...(typeof raw.port === "string" ? { port: raw.port } : {}),
     ...(typeof raw.exitCode === "number" ? { exitCode: raw.exitCode } : {}),
     ...(logPaths && logPaths.length > 0 ? { logPaths } : {}),
@@ -457,6 +467,12 @@ export function normalizeCommands(raw: unknown): CockpitCommandRecord[] {
         : {}),
       ...(typeof item.source === "string" ? { source: item.source } : {}),
       ...(typeof item.error === "string" ? { error: item.error } : {}),
+      ...(item.mcpRequest !== undefined
+        ? { mcpRequest: item.mcpRequest }
+        : {}),
+      ...(item.mcpResponse !== undefined
+        ? { mcpResponse: item.mcpResponse }
+        : {}),
       tasks,
     });
   }

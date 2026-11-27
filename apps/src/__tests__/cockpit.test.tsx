@@ -276,7 +276,8 @@ describe("CockpitApp", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Connected")).toBeInTheDocument();
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     const snapshotCalls = host.toolCalls.filter(
@@ -333,7 +334,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     act(() => {
@@ -393,7 +395,11 @@ describe("CockpitApp", () => {
         "data-active",
         "true",
       );
-      expect(screen.getByText("pio test -e nucleo_f401re")).toBeInTheDocument();
+      expect(
+        within(document.getElementById("cockpit-panel-tasks")!).getByText(
+          "pio test -e nucleo_f401re",
+        ),
+      ).toBeInTheDocument();
       expect(screen.getByText("rev 9")).toBeInTheDocument();
       expect(screen.getByText("Unlocked")).toBeInTheDocument();
       expect(screen.getByText("/dev/cu.usbserial-99")).toBeInTheDocument();
@@ -473,7 +479,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     await act(async () => {
@@ -581,7 +588,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     // Switch workspace -> calls pio_app_save_prefs + refreshes pio_app_snapshot.
@@ -589,7 +597,8 @@ describe("CockpitApp", () => {
     fireEvent.change(wsSelect, { target: { value: "/Users/dev/stm32-blink" } });
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e nucleo_f401re")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e nucleo_f401re")).toBeInTheDocument();
       expect(screen.getByText("Default: nucleo_f401re")).toBeInTheDocument();
     });
 
@@ -693,7 +702,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
       const logsPanel = document.getElementById("cockpit-panel-logs");
       expect(logsPanel?.textContent).toContain(
         "Linking .pio/build/esp32s3/firmware.elf",
@@ -1050,7 +1060,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     // Open inline Add Workspace form and submit a path.
@@ -1197,7 +1208,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32dev")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32dev")).toBeInTheDocument();
     });
 
     // Drawer is collapsed by default.
@@ -1824,10 +1836,11 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
       expect(
-        screen.getByText("pio device list --json-output"),
+        within(tasksPanel).getByText("pio device list --json-output"),
       ).toBeInTheDocument();
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     const hasLogsCheckbox = screen.getByLabelText("Only show tasks with logs");
@@ -1844,10 +1857,11 @@ describe("CockpitApp", () => {
             call.arguments.hasLogsOnly === true,
         ),
       ).toBe(true);
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
       expect(
-        screen.queryByText("pio device list --json-output"),
+        within(tasksPanel).queryByText("pio device list --json-output"),
       ).not.toBeInTheDocument();
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: "Tasks (1)" })).toBeInTheDocument();
     });
   });
@@ -2252,7 +2266,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     for (const kind of [
@@ -2304,7 +2319,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "New Task" }));
@@ -2392,7 +2408,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "New Task" }));
@@ -2522,7 +2539,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "New Task" }));
@@ -2604,8 +2622,9 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio run -e esp32s3")).toBeInTheDocument();
-      expect(screen.getByText("pio project metadata")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
+      expect(within(tasksPanel).getByText("pio project metadata")).toBeInTheDocument();
     });
 
     const taskList = container.querySelector("#cockpit-panel-tasks .agy-task-list")!;
@@ -2717,7 +2736,8 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("pio device monitor")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(within(tasksPanel).getByText("pio device monitor")).toBeInTheDocument();
     });
 
     const taskList = container.querySelector("#cockpit-panel-tasks .agy-task-list")!;
@@ -2781,7 +2801,10 @@ describe("CockpitApp", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Build and upload firmware")).toBeInTheDocument();
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(
+        within(tasksPanel).getByText("Build and upload firmware"),
+      ).toBeInTheDocument();
     });
 
     const group = container.querySelector(".agy-command-group") as HTMLElement;
@@ -2960,5 +2983,403 @@ describe("CockpitApp", () => {
         delete (document as { execCommand?: unknown }).execCommand;
       }
     }
+  });
+
+  it("displays full Task Details (metadata, stripped CLI commandDesc, Parameters Sent, Response Received, Truncated badge) on task selection", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-first",
+                  commandDesc: "pio check -e esp32s3",
+                  timestamp: 1700000002000,
+                  status: "success",
+                  mcpToolName: "pio_check",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-first",
+                      type: "check",
+                      status: "success",
+                      exitCode: 0,
+                    },
+                  ],
+                },
+                {
+                  id: "cmd-flash-detail",
+                  commandDesc: "Flash firmware to esp32s3",
+                  timestamp: 1700000001000,
+                  status: "error",
+                  mcpToolName: "pio_flash",
+                  source: "agent",
+                  error: "esptool timed out waiting for packet header",
+                  mcpRequest: {
+                    projectDir: "/Users/dev/esp32-sensor",
+                    environment: "esp32s3",
+                    port: "/dev/cu.usbmodem1101",
+                  },
+                  mcpResponse: {
+                    truncated: true,
+                    preview: '{"success":false,"error":"timeout..."}',
+                  },
+                  tasks: [
+                    {
+                      taskId: "task-flash-detail",
+                      type: "upload",
+                      status: "error",
+                      commandDesc: "PIO Task: pio run -e esp32s3 -t upload",
+                      pid: 48291,
+                      port: "/dev/cu.usbmodem1101",
+                      exitCode: 2,
+                    },
+                  ],
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('button[data-task-id="task-flash-detail"]'),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      document.querySelector('button[data-task-id="task-flash-detail"]')!,
+    );
+
+    const logsPanel = document.getElementById("cockpit-panel-logs")!;
+    expect(within(logsPanel).getByRole("heading", { name: "Task Details" })).toBeInTheDocument();
+    expect(
+      within(logsPanel).getByRole("button", {
+        name: "Copy task ID task-flash-detail",
+      }),
+    ).toBeInTheDocument();
+
+    const detailsRegion = within(logsPanel).getByRole("region", {
+      name: "Task Details",
+    });
+    expect(within(detailsRegion).getByText("pio_flash")).toBeInTheDocument();
+    expect(
+      within(detailsRegion).getByText("pio run -e esp32s3 -t upload"),
+    ).toBeInTheDocument();
+    expect(within(detailsRegion).queryByText(/PIO Task:/)).toBeNull();
+    expect(within(detailsRegion).getByText("48291")).toBeInTheDocument();
+    expect(
+      within(detailsRegion).getByText("/dev/cu.usbmodem1101"),
+    ).toBeInTheDocument();
+    expect(within(detailsRegion).getByText("2")).toBeInTheDocument();
+    expect(
+      within(detailsRegion).getByText("cmd-flash-detail"),
+    ).toBeInTheDocument();
+    expect(
+      within(detailsRegion).getByText(
+        "esptool timed out waiting for packet header",
+      ),
+    ).toBeInTheDocument();
+    // Error callout is rendered once inside Task Details, not duplicated in Log Output.
+    expect(
+      within(logsPanel).getAllByText(
+        "esptool timed out waiting for packet header",
+      ),
+    ).toHaveLength(1);
+
+    expect(within(detailsRegion).getByText("Parameters Sent")).toBeInTheDocument();
+    expect(detailsRegion.textContent).toContain('"environment": "esp32s3"');
+    expect(within(detailsRegion).getByText("Response Received")).toBeInTheDocument();
+    expect(
+      within(detailsRegion).getByText('{"success":false,"error":"timeout..."}'),
+    ).toBeInTheDocument();
+    expect(within(detailsRegion).getByText("Truncated")).toBeInTheDocument();
+  });
+
+  it("displays full request/response details for a logless MCP task (tasks: []) while hiding Open Full Log", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-mcp-logless",
+                  commandDesc: "List PlatformIO boards",
+                  timestamp: 1700000005000,
+                  status: "success",
+                  mcpToolName: "pio_boards",
+                  source: "agent",
+                  mcpRequest: { query: "esp32s3", limit: 10 },
+                  mcpResponse: { count: 1, boards: ["esp32-s3-devkitc-1"] },
+                  tasks: [],
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('button[data-task-id="cmd-mcp-logless"]'),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      document.querySelector('button[data-task-id="cmd-mcp-logless"]')!,
+    );
+
+    const logsPanel = document.getElementById("cockpit-panel-logs")!;
+    const detailsRegion = within(logsPanel).getByRole("region", {
+      name: "Task Details",
+    });
+    expect(within(detailsRegion).getByText("pio_boards")).toBeInTheDocument();
+    expect(within(detailsRegion).getByText("Parameters Sent")).toBeInTheDocument();
+    expect(detailsRegion.textContent).toContain('"query": "esp32s3"');
+    expect(within(detailsRegion).getByText("Response Received")).toBeInTheDocument();
+    expect(detailsRegion.textContent).toContain('"esp32-s3-devkitc-1"');
+    expect(
+      within(logsPanel).queryByRole("button", { name: "Open Full Log" }),
+    ).toBeNull();
+    expect(
+      within(logsPanel).getByText("No logs recorded for this task."),
+    ).toBeInTheDocument();
+  });
+
+  it("renders deduplicated clickable Log Files chips across tasks and opens or falls back per specific logPath", async () => {
+    const logA = "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build-step.log";
+    const logB = "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/upload-step.log";
+    let auxOutcome: { result?: Record<string, unknown> } = {
+      result: { isError: false },
+    };
+
+    const host = createMockHostTransport({
+      onToggleAuxPane: () => auxOutcome,
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-multilog",
+                  commandDesc: "Build and flash",
+                  timestamp: 1700000005000,
+                  status: "success",
+                  mcpToolName: "pio_flash",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-step-1",
+                      type: "build",
+                      status: "success",
+                      logPaths: [logA],
+                    },
+                    {
+                      taskId: "task-step-2",
+                      type: "upload",
+                      status: "success",
+                      logPaths: [logA, logB],
+                    },
+                  ],
+                },
+              ],
+            }),
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          return {
+            content: [{ type: "text", text: "Tail" }],
+            structuredContent: {
+              logPath: args.logPath ?? logA,
+              text: `Tail for ${String(args.logPath ?? logA)}`,
+              bytesReturned: 32,
+              truncated: false,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Open log file build-step.log" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Open log file upload-step.log" }),
+      ).toBeInTheDocument();
+    });
+
+    // Deduplicated: build-step.log appears once even though both tasks reference it.
+    expect(
+      screen.getAllByRole("button", { name: "Open log file build-step.log" }),
+    ).toHaveLength(1);
+
+    // 1. Clicking upload-step.log opens that exact file:// URI via toggle-aux-pane.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open log file upload-step.log" }),
+    );
+    await waitFor(() => {
+      expect(host.auxPaneRequests).toContainEqual({
+        tabType: "fileView",
+        uri: `file://${logB}`,
+      });
+    });
+
+    // 2. When toggle-aux-pane returns isError: true, falls back to pio_app_read_log_tail with exact logPath.
+    auxOutcome = { result: { isError: true } };
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open log file upload-step.log" }),
+    );
+    await waitFor(() => {
+      const drawer = screen.getByLabelText("Full Log Tail Drawer");
+      expect(drawer).toBeInTheDocument();
+      expect(within(drawer).getByText(`Tail for ${logB}`)).toBeInTheDocument();
+    });
+    expect(host.toolCalls).toContainEqual({
+      name: "pio_app_read_log_tail",
+      arguments: {
+        taskId: "task-step-1",
+        commandId: "cmd-multilog",
+        projectDir: "/Users/dev/esp32-sensor",
+        logPath: logB,
+      },
+    });
+  });
+
+  it("collapses and re-expands Task Details with Hide details / Show details without hiding Log Output", async () => {
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-toggle-details",
+                  commandDesc: "pio run -e esp32s3",
+                  timestamp: 1700000005000,
+                  status: "success",
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  mcpRequest: { environment: "esp32s3" },
+                  mcpResponse: { ok: true },
+                  tasks: [
+                    {
+                      taskId: "task-toggle-details",
+                      type: "build",
+                      status: "success",
+                      pid: 9912,
+                      logPaths: [
+                        "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/toggle.log",
+                      ],
+                    },
+                  ],
+                },
+              ],
+            }),
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          return {
+            content: [{ type: "text", text: "Tail" }],
+            structuredContent: {
+              logPath:
+                "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/toggle.log",
+              text: "Compiled main.cpp.o",
+              bytesReturned: 19,
+              truncated: false,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    const logsPanel = document.getElementById("cockpit-panel-logs")!;
+    await waitFor(() => {
+      expect(within(logsPanel).getByText("Compiled main.cpp.o")).toBeInTheDocument();
+      expect(within(logsPanel).getByText("Parameters Sent")).toBeInTheDocument();
+      expect(within(logsPanel).getByText("9912")).toBeInTheDocument();
+    });
+
+    const hideBtn = within(logsPanel).getByRole("button", {
+      name: "Hide details",
+    });
+    expect(hideBtn).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(hideBtn);
+
+    const showBtn = within(logsPanel).getByRole("button", {
+      name: "Show details",
+    });
+    expect(showBtn).toHaveAttribute("aria-expanded", "false");
+    expect(within(logsPanel).queryByText("Parameters Sent")).toBeNull();
+    expect(within(logsPanel).queryByText("9912")).toBeNull();
+    // Log Output stays visible while details are collapsed.
+    expect(
+      within(logsPanel).getByRole("heading", { name: "Log Output" }),
+    ).toBeInTheDocument();
+    expect(within(logsPanel).getByText("Compiled main.cpp.o")).toBeInTheDocument();
+
+    fireEvent.click(showBtn);
+    expect(
+      within(logsPanel).getByRole("button", { name: "Hide details" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(within(logsPanel).getByText("Parameters Sent")).toBeInTheDocument();
+    expect(within(logsPanel).getByText("9912")).toBeInTheDocument();
   });
 });
