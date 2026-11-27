@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: COMPLETED
+status: ACTIVE
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -193,6 +193,28 @@ prs:
   - mcp-app-development
   status: GRADUATED
   github_pr: null
+- id: PR-10
+  slug: pr-10-agy-cockpit-task-details-panel
+  title: Surface full task details (MCP request/response, CLI command, PID, clickable
+    log files) in Cockpit inspector
+  branch: feat/pr-10-agy-cockpit-task-details-panel
+  base_branch: feat/pr-09-agy-cockpit-task-card-denoise
+  depends_on:
+  - PR-09
+  allowed_modules:
+  - src/agy/tools/app-only.ts
+  - src/agy/tools/workbench.ts
+  - tests/agy/app-only-mvp.test.ts
+  - apps/src/cockpit/types.ts
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/shared/styles.css
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  status: PLANNED
+  github_pr: null
 ---
 
 # PIO Antigravity: Native MCP Apps Workbench & Curated Server
@@ -271,6 +293,8 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
    - Replaces the inline Command Launcher strip inside `Task Stream` with a prominent **`New Task`** button + collapsible structured **Run Task** drawer (Option 2: contextual `Environment` / `Port` / flag fields, risk-styled actions for `Flash` and `Clean`, and explicit run submission), moves list filters (`Source`, `Has logs`, `Auto-track`) into a clearly labeled filter bar inside `Task Stream`, and persists per-workspace `selectedEnvs` in `ui-prefs.json` (`PrefsStore` + `pio_app_save_prefs`).
 9. **`PR-09` (`feat/pr-09-agy-cockpit-task-card-denoise`, stacked on `PR-08`)**:
    - De-noises Cockpit Task Stream cards (`apps/src/cockpit/CockpitApp.tsx`, `apps/src/shared/styles.css`): flattens 0/1-task commands into a single selectable card, uses single-signal dot-only status on nominal `success` (reserving compact status/exit badges for non-nominal states and non-zero exit codes), renders icon-only source glyphs with tooltips and quiet `port · mcpToolName` metadata, hides raw `taskId` text from list rows while keeping it in tooltips + the `Task Log` header, and adds a 1-click **Copy task ID** button on every card and multi-step row.
+10. **`PR-10` (`feat/pr-10-agy-cockpit-task-details-panel`, stacked on `PR-09`)**:
+   - Surfaces full task & MCP command details inside the Cockpit inspector when selecting any task: exposes secret-redacted, byte-bounded `mcpRequest`, `mcpResponse`, `task.commandDesc`, and `task.pid` across `pio_workbench` / `pio_app_snapshot` / `pio_app_poll_delta`, renders a collapsible **Task Details** section (`Parameters Sent`, `Response Received`, CLI command, PID, port, exit code, error, and clickable per-file **Log Files** chips alongside the live log tail).
 
 ---
 
@@ -292,3 +316,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-27T09:00Z | `PR-08` Graduated & Programme `COMPLETED` | `feat/pr-08-agy-cockpit-new-task-drawer` (`51738303`) | Audit Round 1 `APPROVED` (`22472fb7` / audited `dd790833`); `WO-08.1` (`f3d359df`) + `WO-08.2` (`14794789`, Option 2 collapsible **New Task** drawer, `Task Stream` filter bar, `resolveDefaultEnv`, `selectedEnvs` persistence, contextual `Port`/flags, risk badges); `cockpit.html` `677.4 KiB` raw / `177,795 bytes` `gzip -c`, `tests/agy` 74/74, `apps` 69/69 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-27T14:10Z | `PR-09` Chartered | `feat/pr-09-agy-cockpit-task-card-denoise` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to de-noise Cockpit Task Stream cards (flatten 0/1-task items, single-signal dot-only on nominal success, hide raw `taskId` from rows, add 1-click **Copy task ID** button). Creating stacked branch & dispatching Tier 2 PA. |
 | 2026-11-27T14:25Z | `PR-09` Graduated & Programme `COMPLETED` | `feat/pr-09-agy-cockpit-task-card-denoise` (`c26eac6e`) | Audit Round 1 `APPROVED` (`9cb73493` / audited `5e8112fb`); `WO-09.1` (`89f44c63`, flat 0/1-task cards, single-signal `formatCompactStatusBadge`, `.agy-source-glyph`, `.agy-command-submeta`, `CopyTaskIdButton` with clipboard/`execCommand` fallback, lightweight `.agy-task-row--step`); `cockpit.html` `697,676 bytes` (`681.3 KiB`) raw / `178,766 bytes` `gzip -c` (`0` runtime `dangerouslySetInnerHTML` in `apps/src/`), `npx tsc --noEmit` 0 errors, `tests/agy` 74/74 & `apps` 73/73 passed; strictly 4-file `src/core/` Option-2 diff intact. |
+| 2026-11-27T16:17Z | `PR-10` Chartered | `feat/pr-10-agy-cockpit-task-details-panel` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to surface full task details (`mcpRequest`, `mcpResponse`, CLI `commandDesc`, `pid`, clickable log file chips) when clicking any task in Cockpit. Creating stacked branch & dispatching Tier 2 PA. |
