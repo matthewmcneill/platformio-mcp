@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: ACTIVE
+status: COMPLETED
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -269,3 +269,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-26T23:16Z | `PR-07` Chartered | `feat/pr-07-agy-cockpit-tasks-logs-ux` | Chartered Tasks & Logs UX overhaul (attach logs to tasks, hide logless `Log` buttons, add persisted `Has logs` filter, smarter `Auto-track`, `savedLogs` browser + auto-tail). Creating branch & dispatching Tier 2 PA. |
 | 2026-11-26T23:33Z | `PR-07` Graduated & Programme `COMPLETED` | `feat/pr-07-agy-cockpit-tasks-logs-ux` (`f049ff35`) | Audit Round 1 `APPROVED` (`7e4515c5`); `WO-07.1` (`797b7d97`) + `WO-07.2` (`ec4dc412`, incl. CSP-safe inline SVG task-type & source icons); `cockpit.html` `669.9 KiB` raw / `173.5 KiB` gzip (`0` `dangerouslySetInnerHTML`), `tests/agy` 73/73, `apps` 66/66 passed; strictly 4-file `src/core/` Option-2 diff intact; live-refreshed `pio-antigravity_pio`. |
 | 2026-11-27T08:40Z | `PR-08` Chartered | `feat/pr-08-agy-cockpit-new-task-drawer` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to implement Option 2 New Task collapsible drawer, move Task Stream filters cleanly into `Task Stream`, and persist per-workspace `selectedEnvs` in `ui-prefs.json`. Creating stacked branch & dispatching Tier 2 PA. |
+| 2026-11-27T09:00Z | `PR-08` Graduated & Programme `COMPLETED` | `feat/pr-08-agy-cockpit-new-task-drawer` (`51738303`) | Audit Round 1 `APPROVED` (`22472fb7` / audited `dd790833`); `WO-08.1` (`f3d359df`) + `WO-08.2` (`14794789`, Option 2 collapsible **New Task** drawer, `Task Stream` filter bar, `resolveDefaultEnv`, `selectedEnvs` persistence, contextual `Port`/flags, risk badges); `cockpit.html` `677.4 KiB` raw / `177,795 bytes` `gzip -c`, `tests/agy` 74/74, `apps` 69/69 passed; strictly 4-file `src/core/` Option-2 diff intact; live-refreshed `pio-antigravity_pio`. |
