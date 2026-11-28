@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: COMPLETED
+status: ACTIVE
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -245,6 +245,33 @@ prs:
   - mcp-app-development
   status: GRADUATED
   github_pr: null
+- id: PR-12
+  slug: pr-12-agy-live-sync-and-surface-scoping
+  title: Add cross-process statSync live sync, live log tail refresh, and Global vs
+    Side Pane surface scoping
+  branch: feat/pr-12-agy-live-sync-and-surface-scoping
+  base_branch: feat/pr-11-agy-audit-containment-and-serial-shim
+  depends_on:
+  - PR-11
+  allowed_modules:
+  - src/agy/state/event-tracker.ts
+  - src/agy/state/prefs-store.ts
+  - src/agy/tools/app-only.ts
+  - src/agy/tools/workbench.ts
+  - apps/src/shared/bridge.ts
+  - apps/src/shared/styles.css
+  - apps/src/cockpit/types.ts
+  - apps/src/cockpit/CockpitApp.tsx
+  - tests/agy/server-core.test.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  status: PLANNED
+  github_pr: null
 ---
 
 # PIO Antigravity: Native MCP Apps Workbench & Curated Server
@@ -327,6 +354,8 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
    - Surfaces full task & MCP command details inside the Cockpit inspector when selecting any task: exposes secret-redacted, byte-bounded `mcpRequest`, `mcpResponse`, `task.commandDesc`, and `task.pid` across `pio_workbench` / `pio_app_snapshot` / `pio_app_poll_delta`, renders a collapsible **Task Details** section (`Parameters Sent`, `Response Received`, CLI command, PID, port, exit code, error, and clickable per-file **Log Files** chips alongside the live log tail).
 11. **`PR-11` (`feat/pr-11-agy-audit-containment-and-serial-shim`, stacked on `PR-10`)**:
    - Enforces fail-closed audit containment (`APP_ONLY_SILENT_TOOLS` allowlist + `mcpContext.exit` inside `dispatchAgyTool`), fixes `EventTracker`'s `AsyncLocalStorage` `mcpContext` timer leak (plus `15s`/`30s` polling defaults) so background `pio device list` scans never spam `command_history.json` or bump `revision` on unchanged hardware, adds read-only app-only shim `pio_app_serial_poll` (`action: "status" | "read"`), removes the suppression carve-out from `pio_serial_monitor`, and routes Cockpit + SerialApp background polling to `pio_app_serial_poll`.
+12. **`PR-12` (`feat/pr-12-agy-live-sync-and-surface-scoping`, stacked on `PR-11`)**:
+   - Adds cross-process `fs.statSync` disk change detection (`EventTracker.syncDiskState`), mtime-cached command reads, and live disk log tail refresh in `pio_app_poll_delta` / `CockpitApp.tsx`, while separating Global Workbench (`All Workspaces` default, Workspace switcher, `Auto-track`, multi-project Task Stream cards + New Task selector) from fixed Conversation Side Pane scoping (`"No activity available"` when unbound, no Workspace dropdown or `Auto-track`, zero Global prefs clobbering).
 
 ---
 
@@ -352,3 +381,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-27T16:43Z | `PR-10` Graduated & Programme `COMPLETED` | `feat/pr-10-agy-cockpit-task-details-panel` (`832ff07a`) | Audit Round 1 `APPROVED` (`06b8d48f` / audited `71c80aac`); `WO-10.1` (`a6000069`: `MAX_COMMAND_PAYLOAD_BYTES=2048`, secret-redacted `mcpRequest`/`mcpResponse`, `task.commandDesc`, `task.pid`, shared `compactCommandRecord`) + `WO-10.2` (`47dd631e`: collapsible **Task Details** inspector, `CopyTaskIdButton`, metadata grid, `Parameters Sent` / `Response Received`, clickable `Log Files` chips); `cockpit.html` `703,574 bytes` (`687.1 KiB`) raw / `179,988 bytes` `gzip -c` (`0` runtime `dangerouslySetInnerHTML` in `apps/src/`), `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 76/76 & `apps` 78/78 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-28T09:38Z | `PR-11` Chartered | `feat/pr-11-agy-audit-containment-and-serial-shim` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to fix `AsyncLocalStorage` `mcpContext` timer/device-scan leak, enforce fail-closed `APP_ONLY_SILENT_TOOLS` audit containment, and add `pio_app_serial_poll` (`29` tools: `22` model + `7` app-only). Creating stacked branch & dispatching Tier 2 PA. |
 | 2026-11-28T09:58Z | `PR-11` Graduated & Programme `COMPLETED` | `feat/pr-11-agy-audit-containment-and-serial-shim` (`6ed2b9d7`) | Audit Round 1 `APPROVED` (`d7ea8cf7` / audited `74fbfc23`); `WO-11.1` (`c5057d0a`: fail-closed `APP_ONLY_SILENT_TOOLS` + `mcpContext.exit` in `dispatch.ts`, `EventTracker` timer/scan `mcpContext.exit` + `15s`/`30s` defaults, `pio_app_serial_poll` app-only shim, 100% `pio_serial_monitor` auditing) + `WO-11.2` (`ab8f440c`: route Cockpit & SerialApp `status`/`read` polling to `pio_app_serial_poll`); `cockpit.html` `703,575 bytes` (`179,994 bytes` `gzip -c`), `serial.html` `671,332 bytes` (`172,911 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 79/79 & `apps` 78/78 passed; strictly 4-file `src/core/` Option-2 diff intact. |
+| 2026-11-28T11:32Z | `PR-12` Chartered | `feat/pr-12-agy-live-sync-and-surface-scoping` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to add cross-process `fs.statSync` live sync + live disk log tail refresh and separate Global (`All Workspaces` default, switcher, `Auto-track`) from fixed Conversation Side Pane (`No activity available` when unbound). Locking Charter & dispatching Tier 2 PA. |
