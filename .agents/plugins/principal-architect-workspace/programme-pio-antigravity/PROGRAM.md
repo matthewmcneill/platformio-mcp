@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: COMPLETED
+status: ACTIVE
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -215,6 +215,36 @@ prs:
   - mcp-app-development
   status: GRADUATED
   github_pr: null
+- id: PR-11
+  slug: pr-11-agy-audit-containment-and-serial-shim
+  title: Enforce fail-closed audit containment, fix EventTracker mcpContext leak,
+    and add pio_app_serial_poll shim
+  branch: feat/pr-11-agy-audit-containment-and-serial-shim
+  base_branch: feat/pr-10-agy-cockpit-task-details-panel
+  depends_on:
+  - PR-10
+  allowed_modules:
+  - src/agy/dispatch.ts
+  - src/agy/state/event-tracker.ts
+  - src/agy/tools/serial.ts
+  - src/agy/tools/app-only.ts
+  - src/agy/index.ts
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/serial/SerialApp.tsx
+  - tests/agy/server-core.test.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/hardening.test.ts
+  - tests/agy/server-protocol.test.ts
+  - tests/agy/pr03-serial-diag-tools.test.ts
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/serial.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  status: PLANNED
+  github_pr: null
 ---
 
 # PIO Antigravity: Native MCP Apps Workbench & Curated Server
@@ -240,8 +270,8 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
    - **Zero `{a,b}` brace globs** in `PROGRAM.md`, `PROJECT.md` `allowed_modules`, or `WORKORDER.md` `allowed_files`.
    - Every Work Order directory name matches `^wo\d+[a-z]?-[a-z0-9-]+$` (e.g., `wo1-policy-bypass-server-core`, never dots).
 4. **Raw `tools/list` Visibility Contract (`B6`)**:
-   - Complete surface = **28 tools**: **22 model-facing tools** + **6 app-only tools (`_meta.ui.visibility: ["app"]`)**.
-   - Model tools omit `visibility` (or keep default `[model, app]`) so both the LLM and `app.callServerTool()` can invoke them. App-only tools (`pio_app_*`) declare `_meta.ui.visibility: ["app"]` in `tools/list`; Antigravity filters them from the LLM while permitting UI RPC calls. Never strip app-only tools server-side.
+   - Complete surface = **29 tools**: **22 model-facing tools** + **7 app-only tools (`_meta.ui.visibility: ["app"]`)** (after `PR-11` added `pio_app_serial_poll` for read-only UI serial `status`/`read` polling so 100% of model-facing tools are always audited).
+   - Model tools omit `visibility` (or keep default `[model, app]`) so both the LLM and `app.callServerTool()` can invoke them. App-only tools (`pio_app_*`) declare `_meta.ui.visibility: ["app"]` in `tools/list`; Antigravity filters them from the LLM while permitting UI RPC calls and restricting `recordCommand: false` + `mcpContext.exit` strictly to `APP_ONLY_SILENT_TOOLS`. Never strip app-only tools server-side.
 5. **3 Consolidated Single-File MCP Apps & Realistic Ceilings (`B1`, `R1`)**:
    - `ui://pio-agy/cockpit/v1.html` (`aux_pane` + `global`, raw HTML `< 1.2 MB`)
    - `ui://pio-agy/serial/v1.html` (`aux_pane`, raw HTML `< 950 KB`)
@@ -295,6 +325,8 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
    - De-noises Cockpit Task Stream cards (`apps/src/cockpit/CockpitApp.tsx`, `apps/src/shared/styles.css`): flattens 0/1-task commands into a single selectable card, uses single-signal dot-only status on nominal `success` (reserving compact status/exit badges for non-nominal states and non-zero exit codes), renders icon-only source glyphs with tooltips and quiet `port · mcpToolName` metadata, hides raw `taskId` text from list rows while keeping it in tooltips + the `Task Log` header, and adds a 1-click **Copy task ID** button on every card and multi-step row.
 10. **`PR-10` (`feat/pr-10-agy-cockpit-task-details-panel`, stacked on `PR-09`)**:
    - Surfaces full task & MCP command details inside the Cockpit inspector when selecting any task: exposes secret-redacted, byte-bounded `mcpRequest`, `mcpResponse`, `task.commandDesc`, and `task.pid` across `pio_workbench` / `pio_app_snapshot` / `pio_app_poll_delta`, renders a collapsible **Task Details** section (`Parameters Sent`, `Response Received`, CLI command, PID, port, exit code, error, and clickable per-file **Log Files** chips alongside the live log tail).
+11. **`PR-11` (`feat/pr-11-agy-audit-containment-and-serial-shim`, stacked on `PR-10`)**:
+   - Enforces fail-closed audit containment (`APP_ONLY_SILENT_TOOLS` allowlist + `mcpContext.exit` inside `dispatchAgyTool`), fixes `EventTracker`'s `AsyncLocalStorage` `mcpContext` timer leak (plus `15s`/`30s` polling defaults) so background `pio device list` scans never spam `command_history.json` or bump `revision` on unchanged hardware, adds read-only app-only shim `pio_app_serial_poll` (`action: "status" | "read"`), removes the suppression carve-out from `pio_serial_monitor`, and routes Cockpit + SerialApp background polling to `pio_app_serial_poll`.
 
 ---
 
@@ -318,3 +350,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-27T14:25Z | `PR-09` Graduated & Programme `COMPLETED` | `feat/pr-09-agy-cockpit-task-card-denoise` (`c26eac6e`) | Audit Round 1 `APPROVED` (`9cb73493` / audited `5e8112fb`); `WO-09.1` (`89f44c63`, flat 0/1-task cards, single-signal `formatCompactStatusBadge`, `.agy-source-glyph`, `.agy-command-submeta`, `CopyTaskIdButton` with clipboard/`execCommand` fallback, lightweight `.agy-task-row--step`); `cockpit.html` `697,676 bytes` (`681.3 KiB`) raw / `178,766 bytes` `gzip -c` (`0` runtime `dangerouslySetInnerHTML` in `apps/src/`), `npx tsc --noEmit` 0 errors, `tests/agy` 74/74 & `apps` 73/73 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-27T16:17Z | `PR-10` Chartered | `feat/pr-10-agy-cockpit-task-details-panel` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to surface full task details (`mcpRequest`, `mcpResponse`, CLI `commandDesc`, `pid`, clickable log file chips) when clicking any task in Cockpit. Creating stacked branch & dispatching Tier 2 PA. |
 | 2026-11-27T16:43Z | `PR-10` Graduated & Programme `COMPLETED` | `feat/pr-10-agy-cockpit-task-details-panel` (`832ff07a`) | Audit Round 1 `APPROVED` (`06b8d48f` / audited `71c80aac`); `WO-10.1` (`a6000069`: `MAX_COMMAND_PAYLOAD_BYTES=2048`, secret-redacted `mcpRequest`/`mcpResponse`, `task.commandDesc`, `task.pid`, shared `compactCommandRecord`) + `WO-10.2` (`47dd631e`: collapsible **Task Details** inspector, `CopyTaskIdButton`, metadata grid, `Parameters Sent` / `Response Received`, clickable `Log Files` chips); `cockpit.html` `703,574 bytes` (`687.1 KiB`) raw / `179,988 bytes` `gzip -c` (`0` runtime `dangerouslySetInnerHTML` in `apps/src/`), `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 76/76 & `apps` 78/78 passed; strictly 4-file `src/core/` Option-2 diff intact. |
+| 2026-11-28T09:38Z | `PR-11` Chartered | `feat/pr-11-agy-audit-containment-and-serial-shim` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to fix `AsyncLocalStorage` `mcpContext` timer/device-scan leak, enforce fail-closed `APP_ONLY_SILENT_TOOLS` audit containment, and add `pio_app_serial_poll` (`29` tools: `22` model + `7` app-only). Creating stacked branch & dispatching Tier 2 PA. |
