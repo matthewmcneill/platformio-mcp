@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: COMPLETED
+status: ACTIVE
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -272,6 +272,33 @@ prs:
   - mcp-app-development
   status: GRADUATED
   github_pr: null
+- id: PR-13
+  slug: pr-13-agy-post-flash-boot-capture
+  title: Add unified AgySerialService post-flash boot capture, global default setting,
+    and pio_flash schema/docs polish
+  branch: feat/pr-13-agy-post-flash-boot-capture
+  base_branch: feat/pr-12-agy-live-sync-and-surface-scoping
+  depends_on:
+  - PR-12
+  allowed_modules:
+  - src/agy/state/prefs-store.ts
+  - src/agy/tools/flash.ts
+  - src/agy/tools/app-only.ts
+  - src/agy/index.ts
+  - apps/src/cockpit/types.ts
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/shared/styles.css
+  - plugins/pio-antigravity/rules/AGENTS.md
+  - plugins/pio-antigravity/skills/pio-antigravity/SKILL.md
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/server-core.test.ts
+  - apps/src/__tests__/cockpit.test.tsx
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  status: PLANNED
+  github_pr: null
 ---
 
 # PIO Antigravity: Native MCP Apps Workbench & Curated Server
@@ -356,6 +383,8 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
    - Enforces fail-closed audit containment (`APP_ONLY_SILENT_TOOLS` allowlist + `mcpContext.exit` inside `dispatchAgyTool`), fixes `EventTracker`'s `AsyncLocalStorage` `mcpContext` timer leak (plus `15s`/`30s` polling defaults) so background `pio device list` scans never spam `command_history.json` or bump `revision` on unchanged hardware, adds read-only app-only shim `pio_app_serial_poll` (`action: "status" | "read"`), removes the suppression carve-out from `pio_serial_monitor`, and routes Cockpit + SerialApp background polling to `pio_app_serial_poll`.
 12. **`PR-12` (`feat/pr-12-agy-live-sync-and-surface-scoping`, stacked on `PR-11`)**:
    - Adds cross-process `fs.statSync` disk change detection (`EventTracker.syncDiskState`), mtime-cached command reads, and live disk log tail refresh in `pio_app_poll_delta` / `CockpitApp.tsx`, while separating Global Workbench (`All Workspaces` default, Workspace switcher, `Auto-track`, multi-project Task Stream cards + New Task selector) from fixed Conversation Side Pane scoping (`"No activity available"` when unbound, no Workspace dropdown or `Auto-track`, zero Global prefs clobbering).
+13. **`PR-13` (`feat/pr-13-agy-post-flash-boot-capture`, stacked on `PR-12`)**:
+   - Replaces `pio_flash`'s disconnected legacy `startMonitor()` handoff with fast in-process `AgySerialService` post-flash boot capture (25 ms `/dev` USB-CDC re-enumeration retry + `monitor_speed` lookup from `platformio.ini`, separated `.pio-mcp-workspace/logs/serial/<sessionId>.log` vs. clean upload logs), 4-tier `bootCaptureSeconds` default precedence (call param -> `ui-prefs.json` `defaultBootCaptureSeconds` -> `PIO_AGY_BOOT_CAPTURE_SECONDS` -> `5`s), Zod `.describe(...)` annotations, Global Workbench Config setting, and updated plugin docs (`29` tools).
 
 ---
 
@@ -383,3 +412,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-28T09:58Z | `PR-11` Graduated & Programme `COMPLETED` | `feat/pr-11-agy-audit-containment-and-serial-shim` (`6ed2b9d7`) | Audit Round 1 `APPROVED` (`d7ea8cf7` / audited `74fbfc23`); `WO-11.1` (`c5057d0a`: fail-closed `APP_ONLY_SILENT_TOOLS` + `mcpContext.exit` in `dispatch.ts`, `EventTracker` timer/scan `mcpContext.exit` + `15s`/`30s` defaults, `pio_app_serial_poll` app-only shim, 100% `pio_serial_monitor` auditing) + `WO-11.2` (`ab8f440c`: route Cockpit & SerialApp `status`/`read` polling to `pio_app_serial_poll`); `cockpit.html` `703,575 bytes` (`179,994 bytes` `gzip -c`), `serial.html` `671,332 bytes` (`172,911 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 79/79 & `apps` 78/78 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-28T11:32Z | `PR-12` Chartered | `feat/pr-12-agy-live-sync-and-surface-scoping` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to add cross-process `fs.statSync` live sync + live disk log tail refresh and separate Global (`All Workspaces` default, switcher, `Auto-track`) from fixed Conversation Side Pane (`No activity available` when unbound). Locking Charter & dispatching Tier 2 PA. |
 | 2026-11-28T11:56Z | `PR-12` Graduated & Programme `COMPLETED` | `feat/pr-12-agy-live-sync-and-surface-scoping` (`984509ac`) | Audit Round 1 `APPROVED` (`c5b73f63` / audited `05bd493d`); `WO-12.1` (`1f4a6574`: `EventTracker.syncDiskState`, mtime-cached command reads, `All Workspaces` aggregation, strict `aux_pane` isolation) + `WO-12.2` (`89090d68`: Global `All Workspaces` UI + `Auto-track`, Side Pane fixed/unbound `"No activity available"`, live cross-process disk log tail + `savedLogs` refresh); `cockpit.html` `710,492 bytes` (`181,734 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 82/82 & `apps` 81/81 passed; strictly 4-file `src/core/` Option-2 diff intact. |
+| 2026-11-28T23:27Z | `PR-13` Chartered | `feat/pr-13-agy-post-flash-boot-capture` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to replace legacy `startMonitor()` handoff in `pio_flash` with in-process `AgySerialService` post-flash boot capture (4-tier default `5s`, `0` = clean upload), add full Zod `.describe(...)` metadata, Global Workbench default setting, and update plugin docs (`29` tools). Locking Charter & dispatching Tier 2 PA. |
