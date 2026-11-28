@@ -6,7 +6,9 @@
  * strictly while a UI client is actively polling.
  *
  * Provides:
+ * - MAX_DISK_SYNC_WORKSPACES: Cap of 25 workspaces stat-checked per syncDiskState call.
  * - DirtyDomain / DirtyDomains: Per-domain invalidation flags tracked per revision.
+ * - DiskSyncOptions / DiskSyncResult: Input/output contracts for EventTracker.syncDiskState.
  * - TrackerDelta: Coalesced state diff returned for a baseline revision.
  * - EventTrackerOptions: Configuration and dependency injection hooks for tests.
  * - EventTracker: Stateful event subscriber and lazy 15s hardware scan controller.
@@ -15,6 +17,8 @@
  */
 
 import type { EventEmitter } from "node:events";
+import fs from "node:fs";
+import path from "node:path";
 import { portalEvents } from "../../api/events.js";
 import { redactSecretsInText } from "../../core/policy/redact.js";
 import { listDevices } from "../../tools/devices.js";
@@ -28,6 +32,12 @@ const DEFAULT_MAX_BYTES_PER_TASK = 256 * 1024;
 const MAX_REVISION_HISTORY = 1_000;
 const MAX_LOG_BUCKETS = 100;
 const MAX_RECENT_ACTIVITIES = 100;
+
+/** Maximum number of workspace directories stat-checked per `syncDiskState` call. */
+export const MAX_DISK_SYNC_WORKSPACES = 25;
+
+const WORKSPACE_METADATA_DIR = ".pio-mcp-workspace";
+const DISK_LOG_SUBDIRS = ["build", "upload", "test", "serial"] as const;
 
 /**
  * Tracked subsystem domains invalidated across portalEvents revisions.
@@ -91,6 +101,26 @@ export interface TrackerDelta {
   spoolerStates?: Record<string, unknown>; // Latest spooler states when spoolers is dirty
   lastWorkspaceDir?: string; // Latest workspace path when workspaces domain is dirty
   recentActivity?: ActivityEntry[]; // Activity entries recorded strictly after sinceRevision
+}
+
+/**
+ * Input options accepted by `EventTracker.syncDiskState`.
+ */
+export interface DiskSyncOptions {
+  workspaceDirs: readonly string[]; // Workspace directories to stat-check (capped at 25)
+  workspacesRegistryPath?: string; // Optional path to SERVER_DATA_DIR/workspaces.json
+  activeLogPath?: string; // Optional path to currently selected disk log file
+}
+
+/**
+ * Filesystem change detection summary produced by `EventTracker.syncDiskState`.
+ */
+export interface DiskSyncResult {
+  commandsChanged: boolean; // True when any workspace command_history.json changed
+  workspacesChanged: boolean; // True when workspacesRegistryPath changed
+  logsChanged: boolean; // True when any workspace .pio-mcp-workspace/logs directory changed
+  activeLogChanged: boolean; // True when activeLogPath fingerprint changed
+  changedWorkspaceDirs: string[]; // Deduplicated workspace dirs whose command_history.json or logs changed
 }
 
 /**
@@ -167,6 +197,8 @@ export class EventTracker {
   private lockState?: LockStateSnapshot;
   private spoolerStates: Record<string, unknown> = {};
   private lastWorkspaceDir?: string;
+  private readonly diskFingerprints = new Map<string, string>();
+  private activeLogFingerprint?: { path: string; fingerprint: string };
 
   private started = false;
   private disposed = false;
@@ -394,6 +426,121 @@ export class EventTracker {
   }
 
   /**
+   * Stat-checks workspace command histories, log directories, the workspace registry,
+   * and an optional active log file to detect cross-process disk updates without
+   * spawning subprocesses or bumping `revision` when idle or on initial seed.
+   *
+   * @param options - Workspace directories, optional registry path, and optional active log path.
+   * @returns Summary of detected cross-process filesystem changes.
+   */
+  syncDiskState(options: DiskSyncOptions): DiskSyncResult {
+    const uniqueWorkspaces: string[] = [];
+    const seenWorkspaces = new Set<string>();
+    for (const rawDir of options.workspaceDirs) {
+      const trimmed = rawDir.trim();
+      if (!trimmed || seenWorkspaces.has(trimmed)) continue;
+      seenWorkspaces.add(trimmed);
+      uniqueWorkspaces.push(trimmed);
+      if (uniqueWorkspaces.length >= MAX_DISK_SYNC_WORKSPACES) break;
+    }
+
+    let workspacesChanged = false;
+    const registryPath = options.workspacesRegistryPath?.trim();
+    if (registryPath) {
+      const registryKey = `registry:${path.resolve(registryPath)}`;
+      const nextRegFp = this.statFingerprint(registryPath);
+      const prevRegFp = this.diskFingerprints.get(registryKey);
+      this.diskFingerprints.set(registryKey, nextRegFp);
+      if (prevRegFp !== undefined && prevRegFp !== nextRegFp) {
+        workspacesChanged = true;
+      }
+    }
+
+    let commandsChanged = false;
+    let logsChanged = false;
+    const changedWsSet = new Set<string>();
+
+    for (const wsDir of uniqueWorkspaces) {
+      const resolvedWsDir = path.resolve(wsDir);
+      const historyPath = path.join(
+        wsDir,
+        WORKSPACE_METADATA_DIR,
+        "registry",
+        "command_history.json",
+      );
+      const historyKey = `history:${resolvedWsDir}`;
+      const nextHistoryFp = this.statFingerprint(historyPath);
+      const prevHistoryFp = this.diskFingerprints.get(historyKey);
+      this.diskFingerprints.set(historyKey, nextHistoryFp);
+
+      if (prevHistoryFp === undefined) {
+        if (workspacesChanged && nextHistoryFp !== "missing") {
+          commandsChanged = true;
+          changedWsSet.add(wsDir);
+        }
+      } else if (prevHistoryFp !== nextHistoryFp) {
+        commandsChanged = true;
+        changedWsSet.add(wsDir);
+      }
+
+      const logsRoot = path.join(wsDir, WORKSPACE_METADATA_DIR, "logs");
+      const logDirsToWatch = [
+        logsRoot,
+        ...DISK_LOG_SUBDIRS.map((sub) => path.join(logsRoot, sub)),
+      ];
+      for (const logDirPath of logDirsToWatch) {
+        const logDirKey = `logdir:${path.resolve(logDirPath)}`;
+        const nextLogFp = this.statFingerprint(logDirPath);
+        const prevLogFp = this.diskFingerprints.get(logDirKey);
+        this.diskFingerprints.set(logDirKey, nextLogFp);
+        if (prevLogFp !== undefined && prevLogFp !== nextLogFp) {
+          logsChanged = true;
+          changedWsSet.add(wsDir);
+        }
+      }
+    }
+
+    let activeLogChanged = false;
+    const activeLogPath = options.activeLogPath?.trim() ?? "";
+    if (activeLogPath.length === 0) {
+      this.activeLogFingerprint = undefined;
+    } else {
+      const nextActiveFp = this.statFingerprint(activeLogPath);
+      if (
+        !this.activeLogFingerprint ||
+        this.activeLogFingerprint.path !== activeLogPath
+      ) {
+        this.activeLogFingerprint = {
+          path: activeLogPath,
+          fingerprint: nextActiveFp,
+        };
+      } else if (this.activeLogFingerprint.fingerprint !== nextActiveFp) {
+        this.activeLogFingerprint = {
+          path: activeLogPath,
+          fingerprint: nextActiveFp,
+        };
+        activeLogChanged = true;
+      }
+    }
+
+    const domains: DirtyDomain[] = [];
+    if (commandsChanged) domains.push("commands");
+    if (workspacesChanged) domains.push("workspaces");
+    if (logsChanged) domains.push("logs");
+    if (domains.length > 0) {
+      this.recordRevision(domains);
+    }
+
+    return {
+      commandsChanged,
+      workspacesChanged,
+      logsChanged,
+      activeLogChanged,
+      changedWorkspaceDirs: Array.from(changedWsSet),
+    };
+  }
+
+  /**
    * Detaches all portalEvents listeners and stops any active background scan interval.
    */
   dispose(): void {
@@ -405,6 +552,15 @@ export class EventTracker {
       this.emitter.off(eventName, listener);
     }
     this.listeners.clear();
+  }
+
+  private statFingerprint(targetPath: string): string {
+    try {
+      const stat = fs.statSync(targetPath);
+      return `${Math.trunc(stat.mtimeMs)}:${stat.size}`;
+    } catch {
+      return "missing";
+    }
   }
 
   private attach(eventName: string, handler: (payload: unknown) => void): void {

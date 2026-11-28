@@ -436,6 +436,11 @@ describe("Antigravity 22 model-facing tools", () => {
     expect(Array.isArray(sc.devices)).toBe(true);
     expect((sc.devices as unknown[]).length).toBe(1);
     expect((sc.commands as unknown[]).length).toBe(1);
+    expect((sc.commands as Array<Record<string, unknown>>)[0]).toMatchObject({
+      id: "cmd-1",
+      projectDir,
+      projectName: path.basename(projectDir),
+    });
     expect(sc.spoolers).toHaveProperty("/dev/cu.usbmodem101");
     expect(sc.lockState).toMatchObject({ isLocked: false });
     expect(typeof sc.revision).toBe("number");

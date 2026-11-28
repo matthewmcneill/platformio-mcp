@@ -41,8 +41,12 @@ import {
   MAX_STRUCTURED_CONTENT_BYTES,
   measureJsonBytes,
 } from "../../src/agy/result.js";
-import { createEventTracker } from "../../src/agy/state/event-tracker.js";
 import {
+  createEventTracker,
+  MAX_DISK_SYNC_WORKSPACES,
+} from "../../src/agy/state/event-tracker.js";
+import {
+  ALL_WORKSPACES_SCOPE,
   PrefsStore,
   resolvePluginDataDir,
 } from "../../src/agy/state/prefs-store.js";
@@ -691,6 +695,222 @@ describe("src/agy/state/event-tracker.ts", () => {
       tracker.dispose();
     }
   });
+
+  it("syncDiskState seeds baselines silently, detects cross-process changes, respects activeLogPath, and caps at 25 workspaces", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pio-agy-sync-"));
+    const tracker = createEventTracker();
+
+    try {
+      const registryPath = path.join(tempRoot, "workspaces.json");
+      const wsA = path.join(tempRoot, "ws-a");
+      const wsB = path.join(tempRoot, "ws-b");
+      fs.mkdirSync(path.join(wsA, ".pio-mcp-workspace", "registry"), {
+        recursive: true,
+      });
+      fs.mkdirSync(path.join(wsA, ".pio-mcp-workspace", "logs", "build"), {
+        recursive: true,
+      });
+      fs.mkdirSync(path.join(wsB, ".pio-mcp-workspace", "registry"), {
+        recursive: true,
+      });
+
+      const historyA = path.join(
+        wsA,
+        ".pio-mcp-workspace",
+        "registry",
+        "command_history.json",
+      );
+      const historyB = path.join(
+        wsB,
+        ".pio-mcp-workspace",
+        "registry",
+        "command_history.json",
+      );
+      const buildLogA = path.join(
+        wsA,
+        ".pio-mcp-workspace",
+        "logs",
+        "build",
+        "run-1.log",
+      );
+      const otherLogA = path.join(
+        wsA,
+        ".pio-mcp-workspace",
+        "logs",
+        "build",
+        "run-2.log",
+      );
+
+      fs.writeFileSync(registryPath, JSON.stringify([{ dir: wsA, timestamp: 1 }]), "utf8");
+      fs.writeFileSync(historyA, "[]", "utf8");
+      fs.writeFileSync(buildLogA, "init\n", "utf8");
+      fs.writeFileSync(otherLogA, "other\n", "utf8");
+
+      // 1. First observation seeds baselines without bumping revision.
+      const seed = tracker.syncDiskState({
+        workspaceDirs: [wsA],
+        workspacesRegistryPath: registryPath,
+        activeLogPath: buildLogA,
+      });
+      expect(seed).toEqual({
+        commandsChanged: false,
+        workspacesChanged: false,
+        logsChanged: false,
+        activeLogChanged: false,
+        changedWorkspaceDirs: [],
+      });
+      expect(tracker.getRevision()).toBe(0);
+
+      // 2. Idle repeat poll leaves revision at 0.
+      const idle = tracker.syncDiskState({
+        workspaceDirs: [wsA],
+        workspacesRegistryPath: registryPath,
+        activeLogPath: buildLogA,
+      });
+      expect(idle).toEqual({
+        commandsChanged: false,
+        workspacesChanged: false,
+        logsChanged: false,
+        activeLogChanged: false,
+        changedWorkspaceDirs: [],
+      });
+      expect(tracker.getRevision()).toBe(0);
+
+      // 3. Modifying command_history.json bumps revision with dirty.commands = true.
+      fs.writeFileSync(
+        historyA,
+        JSON.stringify([{ id: "cmd-1", commandDesc: "pio run", timestamp: 100, status: "success", tasks: [] }]),
+        "utf8",
+      );
+      const cmdRes = tracker.syncDiskState({
+        workspaceDirs: [wsA],
+        workspacesRegistryPath: registryPath,
+        activeLogPath: buildLogA,
+      });
+      expect(cmdRes).toEqual({
+        commandsChanged: true,
+        workspacesChanged: false,
+        logsChanged: false,
+        activeLogChanged: false,
+        changedWorkspaceDirs: [wsA],
+      });
+      expect(tracker.getRevision()).toBe(1);
+      expect(tracker.getDelta(0).dirty).toMatchObject({
+        commands: true,
+        workspaces: false,
+        logs: false,
+      });
+
+      // 4. Modifying .pio-mcp-workspace/logs/build/ bumps revision with dirty.logs = true.
+      const logDirBuild = path.join(wsA, ".pio-mcp-workspace", "logs", "build");
+      const newLogInBuild = path.join(logDirBuild, "run-3.log");
+      fs.writeFileSync(newLogInBuild, "new log file\n", "utf8");
+      const prevBuildDirStat = fs.statSync(logDirBuild);
+      const bumpedMtime = new Date(prevBuildDirStat.mtimeMs + 2_000);
+      fs.utimesSync(logDirBuild, bumpedMtime, bumpedMtime);
+
+      const logsRes = tracker.syncDiskState({
+        workspaceDirs: [wsA],
+        workspacesRegistryPath: registryPath,
+        activeLogPath: buildLogA,
+      });
+      expect(logsRes).toEqual({
+        commandsChanged: false,
+        workspacesChanged: false,
+        logsChanged: true,
+        activeLogChanged: false,
+        changedWorkspaceDirs: [wsA],
+      });
+      expect(tracker.getRevision()).toBe(2);
+      expect(tracker.getDelta(1).dirty.logs).toBe(true);
+
+      // 5. Modifying workspaces.json + newly seen workspace with pre-existing command_history.json.
+      fs.writeFileSync(
+        historyB,
+        JSON.stringify([{ id: "cmd-b1", commandDesc: "pio test", timestamp: 200, status: "success", tasks: [] }]),
+        "utf8",
+      );
+      fs.writeFileSync(
+        registryPath,
+        JSON.stringify([
+          { dir: wsA, timestamp: 1 },
+          { dir: wsB, timestamp: 2 },
+        ]),
+        "utf8",
+      );
+      const wsRes = tracker.syncDiskState({
+        workspaceDirs: [wsA, wsB],
+        workspacesRegistryPath: registryPath,
+        activeLogPath: buildLogA,
+      });
+      expect(wsRes).toEqual({
+        commandsChanged: true,
+        workspacesChanged: true,
+        logsChanged: false,
+        activeLogChanged: false,
+        changedWorkspaceDirs: [wsB],
+      });
+      expect(tracker.getRevision()).toBe(3);
+      expect(tracker.getDelta(2).dirty).toMatchObject({
+        commands: true,
+        workspaces: true,
+      });
+
+      // 6. Active log file appends set activeLogChanged = true without bumping revision;
+      //    switching activeLogPath to a different file seeds baseline without spurious true.
+      fs.appendFileSync(buildLogA, "appended line from cross process\n", "utf8");
+      const activeChanged = tracker.syncDiskState({
+        workspaceDirs: [wsA, wsB],
+        workspacesRegistryPath: registryPath,
+        activeLogPath: buildLogA,
+      });
+      expect(activeChanged).toEqual({
+        commandsChanged: false,
+        workspacesChanged: false,
+        logsChanged: false,
+        activeLogChanged: true,
+        changedWorkspaceDirs: [],
+      });
+      expect(tracker.getRevision()).toBe(3);
+
+      const switchedLog = tracker.syncDiskState({
+        workspaceDirs: [wsA, wsB],
+        workspacesRegistryPath: registryPath,
+        activeLogPath: otherLogA,
+      });
+      expect(switchedLog.activeLogChanged).toBe(false);
+      expect(tracker.getRevision()).toBe(3);
+
+      // 7. Workspace cap (25): workspaces beyond index 24 are not stat-checked.
+      expect(MAX_DISK_SYNC_WORKSPACES).toBe(25);
+      const manyDirs: string[] = [];
+      for (let i = 0; i < 28; i++) {
+        const dir = path.join(tempRoot, `cap-ws-${i}`);
+        fs.mkdirSync(path.join(dir, ".pio-mcp-workspace", "registry"), {
+          recursive: true,
+        });
+        manyDirs.push(dir);
+      }
+      tracker.syncDiskState({ workspaceDirs: manyDirs });
+      const revBeforeCapEdit = tracker.getRevision();
+      fs.writeFileSync(
+        path.join(
+          manyDirs[26],
+          ".pio-mcp-workspace",
+          "registry",
+          "command_history.json",
+        ),
+        JSON.stringify([{ id: "ignored-26" }]),
+        "utf8",
+      );
+      const capEditRes = tracker.syncDiskState({ workspaceDirs: manyDirs });
+      expect(capEditRes.commandsChanged).toBe(false);
+      expect(tracker.getRevision()).toBe(revBeforeCapEdit);
+    } finally {
+      tracker.dispose();
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("src/agy/state/prefs-store.ts", () => {
@@ -722,18 +942,18 @@ describe("src/agy/state/prefs-store.ts", () => {
     expect(store1.get()).toEqual({});
 
     const saved = store1.save({
-      activeWorkspace: "/Users/dev/esp32-app",
+      activeWorkspace: ALL_WORKSPACES_SCOPE,
       autoTrack: false,
       serialFilters: { "/dev/cu.usbmodem101": "ERROR|panic" },
     });
-    expect(saved.activeWorkspace).toBe("/Users/dev/esp32-app");
+    expect(saved.activeWorkspace).toBe(ALL_WORKSPACES_SCOPE);
     expect(saved.autoTrack).toBe(false);
     expect(typeof saved.updatedAt).toBe("string");
 
     // Reload from fresh PrefsStore instance and verify no leftover temp files.
     const store2 = new PrefsStore(pluginDataDir);
     expect(store2.get()).toMatchObject({
-      activeWorkspace: "/Users/dev/esp32-app",
+      activeWorkspace: ALL_WORKSPACES_SCOPE,
       autoTrack: false,
       serialFilters: { "/dev/cu.usbmodem101": "ERROR|panic" },
     });

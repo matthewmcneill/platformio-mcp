@@ -5,6 +5,7 @@
  * shared SERVER_DATA_DIR hardware locks and workspace registries strictly untouched.
  *
  * Provides:
+ * - ALL_WORKSPACES_SCOPE: Sentinel `activeWorkspace` value (`"__all__"`) for Global All-Workspaces mode.
  * - UiTabRef: Persisted UI log, serial, file, or task tab reference.
  * - UiPrefs: Top-level UI preferences schema persisted across iframe teardowns.
  * - resolvePluginDataDir: Resolves `--plugin-data` CLI flag or env override.
@@ -18,6 +19,11 @@ import { z } from "zod";
 import { SERVER_DATA_DIR } from "../../utils/paths.js";
 
 const PREFS_FILENAME = "ui-prefs.json";
+
+/**
+ * Sentinel `activeWorkspace` value representing the aggregated Global All-Workspaces scope.
+ */
+export const ALL_WORKSPACES_SCOPE = "__all__";
 
 /**
  * Reference to a persisted tab inside the Antigravity Workbench UI.
@@ -35,7 +41,7 @@ export interface UiTabRef {
  * Persisted Antigravity UI preferences stored in `${pluginDataDir}/ui-prefs.json`.
  */
 export interface UiPrefs {
-  activeWorkspace?: string; // Currently selected PlatformIO project directory
+  activeWorkspace?: string; // Currently selected PlatformIO project directory or "__all__" sentinel
   autoTrack?: boolean; // Whether UI follows latest agent workspace and task
   sourceFilter?: string; // Active task-stream source filter
   hasLogsOnly?: boolean; // Whether Cockpit Tasks view filters to tasks with logs

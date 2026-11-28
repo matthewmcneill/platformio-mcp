@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoistedMocks = vi.hoisted(() => ({
@@ -59,14 +60,34 @@ vi.mock("../../src/utils/command-registry.js", () => ({
 import { portalEvents } from "../../src/api/events.js";
 import { createAgyServer, type AgyServerContext } from "../../src/agy/index.js";
 import { measureJsonBytes } from "../../src/agy/result.js";
-import { PrefsStore } from "../../src/agy/state/prefs-store.js";
+import { createEventTracker } from "../../src/agy/state/event-tracker.js";
+import {
+  ALL_WORKSPACES_SCOPE,
+  PrefsStore,
+} from "../../src/agy/state/prefs-store.js";
 import {
   MAX_APP_LOG_TAIL_BYTES,
   MAX_COMMAND_PAYLOAD_BYTES,
   compactCommandRecord,
+  registerMvpAppTools,
 } from "../../src/agy/tools/app-only.js";
 import { disablePolicyBypassMode } from "../../src/core/policy/bypass.js";
 import { hardwareLockManager } from "../../src/utils/lock-manager.js";
+
+function writeDiskCommandHistory(
+  wsDir: string,
+  records: Array<Record<string, unknown>>,
+): string {
+  const historyPath = path.join(
+    wsDir,
+    ".pio-mcp-workspace",
+    "registry",
+    "command_history.json",
+  );
+  fs.mkdirSync(path.dirname(historyPath), { recursive: true });
+  fs.writeFileSync(historyPath, JSON.stringify(records, null, 2), "utf8");
+  return historyPath;
+}
 
 const EXPECTED_ALL_TOOL_NAMES = [
   "pio_app_manage_workspaces",
@@ -275,6 +296,9 @@ describe("Antigravity 7 app-only tools", () => {
         projectDir,
         hasPlatformioIni: true,
       });
+      expect(
+        fs.existsSync(path.join(projectDir, ".pio-mcp-workspace", "registry")),
+      ).toBe(false);
       expect(measureJsonBytes(snap)).toBeLessThan(256 * 1024);
 
       // Idle poll returns { unchanged: true, revision } and leaves revision unchanged.
@@ -295,7 +319,7 @@ describe("Antigravity 7 app-only tools", () => {
       expect(activitySpy).not.toHaveBeenCalled();
 
       // Emit portalEvents changes and verify coalesced delta + log cursor advancement.
-      hoistedMocks.getCommandHistory.mockReturnValue([
+      const pollCommands = [
         {
           id: "cmd-poll-1",
           commandDesc: "pio run",
@@ -305,7 +329,9 @@ describe("Antigravity 7 app-only tools", () => {
           mcpToolName: "pio_build",
           source: "agent",
         },
-      ]);
+      ];
+      hoistedMocks.getCommandHistory.mockReturnValue(pollCommands);
+      writeDiskCommandHistory(projectDir, pollCommands);
       portalEvents.emitTaskLog(
         projectDir,
         "task-poll-1",
@@ -889,7 +915,7 @@ describe("Antigravity 7 app-only tools", () => {
       hugeOutput: "X".repeat(6000),
     };
 
-    hoistedMocks.getCommandHistory.mockReturnValue([
+    const detailCommands = [
       {
         id: "cmd-detail-1",
         commandDesc: "pio run -e esp32c3",
@@ -917,7 +943,9 @@ describe("Antigravity 7 app-only tools", () => {
           },
         ],
       },
-    ]);
+    ];
+    hoistedMocks.getCommandHistory.mockReturnValue(detailCommands);
+    writeDiskCommandHistory(projectDir, detailCommands);
 
     const snapRes = await client.callTool({
       name: "pio_app_snapshot",
@@ -1171,6 +1199,305 @@ describe("Antigravity 7 app-only tools", () => {
       readSpy.mockRestore();
       portalEvents.off("agent_activity", activitySpy);
       portalEvents.off("workspace_state", workspaceSpy);
+    }
+  });
+
+  it("supports Global All Workspaces aggregation, __all__ preference persistence, and cross-process disk/log poll deltas", async () => {
+    const wsTwo = path.join(tempRoot, "sensor-node");
+    fs.mkdirSync(wsTwo, { recursive: true });
+    hoistedMocks.getWorkspaces.mockResolvedValue([projectDir, wsTwo]);
+
+    writeDiskCommandHistory(projectDir, [
+      {
+        id: "cmd-ws1-old",
+        commandDesc: "pio run",
+        timestamp: 1700000010000,
+        status: "success",
+        mcpToolName: "pio_build",
+        source: "agent",
+        tasks: [{ taskId: "task-ws1-old", type: "build", status: "success" }],
+      },
+    ]);
+    writeDiskCommandHistory(wsTwo, [
+      {
+        id: "cmd-ws2-new",
+        commandDesc: "pio test",
+        timestamp: 1700000020000,
+        status: "success",
+        mcpToolName: "pio_test",
+        source: "agent",
+        tasks: [{ taskId: "task-ws2-new", type: "test", status: "success" }],
+      },
+    ]);
+
+    const logOneDir = path.join(projectDir, ".pio-mcp-workspace", "logs", "build");
+    const logTwoDir = path.join(wsTwo, ".pio-mcp-workspace", "logs", "test");
+    fs.mkdirSync(logOneDir, { recursive: true });
+    fs.mkdirSync(logTwoDir, { recursive: true });
+    const logOne = path.join(logOneDir, "ws1.log");
+    const logTwo = path.join(logTwoDir, "ws2.log");
+    fs.writeFileSync(logOne, "ws1 build\n", "utf8");
+    fs.writeFileSync(logTwo, "ws2 test\n", "utf8");
+    fs.utimesSync(logOne, new Date(1_700_000_010_000), new Date(1_700_000_010_000));
+    fs.utimesSync(logTwo, new Date(1_700_000_020_000), new Date(1_700_000_020_000));
+
+    // Save __all__ without triggering validateNonRootWorkspace / INVALID_PROJECT_DIR.
+    const saveAllRes = await client.callTool({
+      name: "pio_app_save_prefs",
+      arguments: { activeWorkspace: ALL_WORKSPACES_SCOPE },
+    });
+    expect(saveAllRes.isError).toBeUndefined();
+    expect(saveAllRes.structuredContent).toMatchObject({
+      saved: true,
+      prefs: { activeWorkspace: ALL_WORKSPACES_SCOPE },
+    });
+
+    // Global surface defaults to workspaceScope: "all" and merges chronologically.
+    const globalSnapRes = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: { surface: "global" },
+    });
+    expect(globalSnapRes.isError).toBeUndefined();
+    const globalSnap = globalSnapRes.structuredContent as {
+      workspaceScope: string;
+      activeProjectDir: string | null;
+      projectContext?: unknown;
+      revision: number;
+      commands: Array<{ id: string; projectDir: string; projectName: string }>;
+      savedLogs: Array<{ name: string; projectDir: string; projectName: string }>;
+    };
+    expect(globalSnap.workspaceScope).toBe("all");
+    expect(globalSnap.activeProjectDir).toBeNull();
+    expect(globalSnap.projectContext).toBeUndefined();
+    expect(globalSnap.commands.map((c) => [c.id, c.projectDir, c.projectName])).toEqual([
+      ["cmd-ws2-new", wsTwo, "sensor-node"],
+      ["cmd-ws1-old", projectDir, "firmware"],
+    ]);
+    expect(globalSnap.savedLogs.map((l) => [l.name, l.projectDir, l.projectName])).toEqual([
+      ["ws2.log", wsTwo, "sensor-node"],
+      ["ws1.log", projectDir, "firmware"],
+    ]);
+
+    // Explicit projectDir: "__all__" is intercepted cleanly before validateProjectPath.
+    const explicitAllSnap = await client.callTool({
+      name: "pio_app_snapshot",
+      arguments: { surface: "global", projectDir: ALL_WORKSPACES_SCOPE },
+    });
+    expect(explicitAllSnap.isError).toBeUndefined();
+    expect(explicitAllSnap.structuredContent).toMatchObject({
+      workspaceScope: "all",
+      activeProjectDir: null,
+    });
+
+    // Idle poll with activeLogPath seeds baseline and returns compact { unchanged: true }.
+    const seedPollRes = await client.callTool({
+      name: "pio_app_poll_delta",
+      arguments: {
+        surface: "global",
+        projectDir: ALL_WORKSPACES_SCOPE,
+        sinceRevision: globalSnap.revision,
+        activeLogPath: logTwo,
+      },
+    });
+    expect(seedPollRes.isError).toBeUndefined();
+    expect(seedPollRes.structuredContent).toEqual({
+      unchanged: true,
+      revision: globalSnap.revision,
+    });
+
+    // Cross-process write to wsTwo command_history.json (no portalEvents emitted) is detected.
+    writeDiskCommandHistory(wsTwo, [
+      {
+        id: "cmd-ws2-new",
+        commandDesc: "pio test",
+        timestamp: 1700000020000,
+        status: "success",
+        mcpToolName: "pio_test",
+        source: "agent",
+        tasks: [{ taskId: "task-ws2-new", type: "test", status: "success" }],
+      },
+      {
+        id: "cmd-ws2-latest",
+        commandDesc: "pio run -t upload",
+        timestamp: 1700000030000,
+        status: "running",
+        mcpToolName: "pio_flash",
+        source: "agent",
+        tasks: [{ taskId: "task-ws2-latest", type: "upload", status: "running" }],
+      },
+    ]);
+
+    const crossCmdPoll = await client.callTool({
+      name: "pio_app_poll_delta",
+      arguments: {
+        surface: "global",
+        projectDir: ALL_WORKSPACES_SCOPE,
+        sinceRevision: globalSnap.revision,
+        activeLogPath: logTwo,
+      },
+    });
+    expect(crossCmdPoll.isError).toBeUndefined();
+    const crossCmdDelta = crossCmdPoll.structuredContent as {
+      unchanged: boolean;
+      revision: number;
+      workspaceScope: string;
+      activeProjectDir: string | null;
+      dirty: Record<string, boolean>;
+      commands: Array<{ id: string; projectName: string }>;
+    };
+    expect(crossCmdDelta.unchanged).toBe(false);
+    expect(crossCmdDelta.revision).toBeGreaterThan(globalSnap.revision);
+    expect(crossCmdDelta.workspaceScope).toBe("all");
+    expect(crossCmdDelta.activeProjectDir).toBeNull();
+    expect(crossCmdDelta.dirty.commands).toBe(true);
+    expect(crossCmdDelta.commands[0]).toMatchObject({
+      id: "cmd-ws2-latest",
+      projectName: "sensor-node",
+    });
+
+    // Appending to activeLogPath sets activeLogChanged: true without bumping revision.
+    fs.appendFileSync(logTwo, "cross-process log output\n", "utf8");
+    const logAppendPoll = await client.callTool({
+      name: "pio_app_poll_delta",
+      arguments: {
+        surface: "global",
+        projectDir: ALL_WORKSPACES_SCOPE,
+        sinceRevision: crossCmdDelta.revision,
+        activeLogPath: logTwo,
+      },
+    });
+    expect(logAppendPoll.isError).toBeUndefined();
+    expect(logAppendPoll.structuredContent).toMatchObject({
+      unchanged: false,
+      revision: crossCmdDelta.revision,
+      activeLogChanged: true,
+    });
+
+    // Subsequent idle poll returns compact unchanged: true.
+    const postAppendIdle = await client.callTool({
+      name: "pio_app_poll_delta",
+      arguments: {
+        surface: "global",
+        projectDir: ALL_WORKSPACES_SCOPE,
+        sinceRevision: crossCmdDelta.revision,
+        activeLogPath: logTwo,
+      },
+    });
+    expect(postAppendIdle.structuredContent).toEqual({
+      unchanged: true,
+      revision: crossCmdDelta.revision,
+    });
+  });
+
+  it("isolates surface:'aux_pane' from Global prefs and workspaces[0], binding cwd only when platformio.ini exists", async () => {
+    const auxTemp = fs.mkdtempSync(path.join(os.tmpdir(), "pio-agy-aux-"));
+    const globalSavedWs = path.join(auxTemp, "global-saved");
+    const registryFirstWs = path.join(auxTemp, "registry-first");
+    const cwdDir = path.join(auxTemp, "conversation-cwd");
+    fs.mkdirSync(globalSavedWs, { recursive: true });
+    fs.mkdirSync(registryFirstWs, { recursive: true });
+    fs.mkdirSync(cwdDir, { recursive: true });
+
+    const auxPrefsStore = new PrefsStore(path.join(auxTemp, "plugin-data"));
+    auxPrefsStore.save({ activeWorkspace: globalSavedWs, autoTrack: true });
+    hoistedMocks.getWorkspaces.mockResolvedValue([registryFirstWs]);
+
+    const tracker = createEventTracker({ autoStart: false });
+    const auxServer = new McpServer(
+      { name: "aux-scope-test", version: "1.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    registerMvpAppTools(auxServer, {
+      tracker,
+      prefsStore: auxPrefsStore,
+      deviceLister: async () => [],
+      cwdResolver: () => cwdDir,
+    });
+
+    const [cTransport, sTransport] = InMemoryTransport.createLinkedPair();
+    const auxClient = new Client({ name: "aux-client", version: "1.0.0" });
+    await auxServer.connect(sTransport);
+    await auxClient.connect(cTransport);
+
+    try {
+      // 1. Without projectDir, lastWorkspaceDir, or cwd/platformio.ini -> unbound.
+      const unboundSnap = await auxClient.callTool({
+        name: "pio_app_snapshot",
+        arguments: { surface: "aux_pane" },
+      });
+      expect(unboundSnap.isError).toBeUndefined();
+      expect(unboundSnap.structuredContent).toMatchObject({
+        workspaceScope: "unbound",
+        activeProjectDir: null,
+        commands: [],
+        savedLogs: [],
+      });
+      expect(
+        (unboundSnap.structuredContent as { projectContext?: unknown }).projectContext,
+      ).toBeUndefined();
+      expect(hoistedMocks.getProjectContext).not.toHaveBeenCalled();
+
+      // Idle poll while unbound remains compact.
+      const unboundIdle = await auxClient.callTool({
+        name: "pio_app_poll_delta",
+        arguments: { surface: "aux_pane", sinceRevision: 0 },
+      });
+      expect(unboundIdle.structuredContent).toEqual({
+        unchanged: true,
+        revision: 0,
+      });
+
+      // 2. Creating platformio.ini in cwd binds aux_pane cleanly on poll_delta & snapshot.
+      fs.writeFileSync(path.join(cwdDir, "platformio.ini"), "[env:esp32]\n", "utf8");
+      writeDiskCommandHistory(cwdDir, [
+        {
+          id: "cmd-cwd-1",
+          commandDesc: "pio run",
+          timestamp: 1700000040000,
+          status: "success",
+          mcpToolName: "pio_build",
+          source: "agent",
+          tasks: [],
+        },
+      ]);
+
+      const lateBindDelta = await auxClient.callTool({
+        name: "pio_app_poll_delta",
+        arguments: { surface: "aux_pane", sinceRevision: 0 },
+      });
+      expect(lateBindDelta.isError).toBeUndefined();
+      expect(lateBindDelta.structuredContent).toMatchObject({
+        unchanged: false,
+        workspaceScope: "workspace",
+        activeProjectDir: path.resolve(cwdDir),
+        commands: [{ id: "cmd-cwd-1", projectDir: path.resolve(cwdDir) }],
+      });
+
+      hoistedMocks.getProjectContext.mockResolvedValueOnce({
+        projectDir: path.resolve(cwdDir),
+        hasPlatformioIni: true,
+        environments: ["esp32"],
+        defaultEnvironment: "esp32",
+        sourceFiles: [],
+        cacheReady: true,
+        connectedDevices: [],
+        nextSteps: [],
+      });
+      const boundSnap = await auxClient.callTool({
+        name: "pio_app_snapshot",
+        arguments: { surface: "aux_pane" },
+      });
+      expect(boundSnap.isError).toBeUndefined();
+      expect(boundSnap.structuredContent).toMatchObject({
+        workspaceScope: "workspace",
+        activeProjectDir: path.resolve(cwdDir),
+        projectContext: { projectDir: path.resolve(cwdDir) },
+      });
+    } finally {
+      await auxClient.close().catch(() => {});
+      await auxServer.close().catch(() => {});
+      tracker.dispose();
+      fs.rmSync(auxTemp, { recursive: true, force: true });
     }
   });
 });

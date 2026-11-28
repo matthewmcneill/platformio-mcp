@@ -5,7 +5,7 @@ pr_id: PR-12
 title: Add EventTracker.syncDiskState, All Workspaces aggregation, and surface-aware
   resolution
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/state/event-tracker.ts
 - src/agy/state/prefs-store.ts
@@ -36,7 +36,27 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 8573b1dcacf7fea049462771f639d474bffbfd0f454221fd25dd64b3347360dc
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 2
+  receipt_id: rcpt_4328c56286e8
+  commit_sha: 5fa5c057f7d57540c33320019ca98d8a65ed5cc0
+  files_modified:
+  - src/agy/state/event-tracker.ts
+  - src/agy/state/prefs-store.ts
+  - src/agy/tools/app-only.ts
+  - src/agy/tools/workbench.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/server-core.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/event-tracker.ts"
+    "src/agy/state/prefs-store.ts" "src/agy/tools/app-only.ts" "src/agy/tools/workbench.ts"
+    && npx vitest run tests/agy: Duration  5.32s (transform 617ms, setup 49ms, import
+    1.90s, tests 2.77s, envir'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-12.1 — Cross-Process `statSync` Live Sync, `All Workspaces` Aggregation & Surface-Aware Resolution

@@ -24,7 +24,10 @@ import { dispatchAgyTool } from "../dispatch.js";
 import { UI_URIS } from "../resources.js";
 import { buildAgyToolResult } from "../result.js";
 import type { EventTracker } from "../state/event-tracker.js";
-import type { PrefsStore } from "../state/prefs-store.js";
+import {
+  ALL_WORKSPACES_SCOPE,
+  type PrefsStore,
+} from "../state/prefs-store.js";
 import { compactCommandRecord } from "./app-only.js";
 
 const MAX_WORKBENCH_COMMANDS = 25;
@@ -117,9 +120,11 @@ export function registerWorkbenchTool(
             workspaces = [];
           }
 
-          const savedWorkspace = prefs.activeWorkspace?.trim()
-            ? prefs.activeWorkspace
-            : undefined;
+          const rawSavedWorkspace = prefs.activeWorkspace?.trim();
+          const savedWorkspace =
+            rawSavedWorkspace && rawSavedWorkspace !== ALL_WORKSPACES_SCOPE
+              ? rawSavedWorkspace
+              : undefined;
           const activeProjectDir =
             ctx.projectDir ??
             savedWorkspace ??
@@ -130,7 +135,7 @@ export function registerWorkbenchTool(
           const commands = rawCommands
             .slice(-MAX_WORKBENCH_COMMANDS)
             .reverse()
-            .map(compactCommandRecord);
+            .map((cmd) => compactCommandRecord(cmd, activeProjectDir));
 
           const devices = await resolveWorkbenchDevices(
             deps.tracker,

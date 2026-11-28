@@ -44,9 +44,9 @@ work_orders:
   title: Add EventTracker.syncDiskState, All Workspaces aggregation, and surface-aware
     resolution
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 2
+  commit_sha: 5fa5c057f7d57540c33320019ca98d8a65ed5cc0
 - id: WO-12.2
   slug: wo2-cockpit-surface-scoping-and-live-logs
   title: Implement Global vs Side Pane Cockpit surface scoping and live cross-process

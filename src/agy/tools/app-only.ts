@@ -6,9 +6,12 @@
  * querying, non-polluting workspace registry management, and silent serial polling.
  *
  * Provides:
+ * - ALL_WORKSPACES_SCOPE: Re-exported sentinel `"__all__"` for Global All-Workspaces mode.
  * - MAX_APP_LOG_TAIL_BYTES: Strict 128 KB ceiling for log tail reads.
  * - MAX_SNAPSHOT_SAVED_LOGS: Maximum 30 saved workspace log entries in snapshots.
  * - MAX_COMMAND_PAYLOAD_BYTES: Strict 2 KB ceiling for compacted MCP request/response payloads.
+ * - AgyWorkbenchSurface: Supported Cockpit host surface types (`global` | `aux_pane`).
+ * - AgyWorkspaceScope: Resolved workspace scope (`all` | `workspace` | `unbound`).
  * - SavedWorkspaceLogEntry: Metadata shape for discovered workspace `.log` files.
  * - PioAppOnlyDeps: Dependencies injected into registerMvpAppTools.
  * - PioAppSnapshotInputSchema: Zod raw input shape for pio_app_snapshot.
@@ -20,6 +23,8 @@
  * - PioAppSerialPollInputSchema: Zod raw input shape for pio_app_serial_poll.
  * - compactCommandRecord: Serializes a CommandRecord with secret redaction and bounded payloads.
  * - listWorkspaceSavedLogs: Symlink-safe scanner for `.pio-mcp-workspace/logs/`.
+ * - readAggregatedCommands: Chronologically merges cached commands across up to 25 workspaces.
+ * - listAggregatedSavedLogs: Merges saved `.log` files across up to 25 workspaces.
  * - registerMvpAppTools: Registers all 7 app-only tools on McpServer.
  */
 
@@ -55,8 +60,18 @@ import {
   enforceStructuredContentCeiling,
   redactUnknownSecrets,
 } from "../result.js";
-import type { EventTracker, LogBufferSlice } from "../state/event-tracker.js";
-import type { PrefsStore, UiPrefs, UiTabRef } from "../state/prefs-store.js";
+import {
+  MAX_DISK_SYNC_WORKSPACES,
+  type EventTracker,
+  type LogBufferSlice,
+} from "../state/event-tracker.js";
+import {
+  ALL_WORKSPACES_SCOPE,
+  type PrefsStore,
+  type UiPrefs,
+  type UiTabRef,
+} from "../state/prefs-store.js";
+export { ALL_WORKSPACES_SCOPE };
 import {
   getAgySerialService,
   type AgySerialService,
@@ -81,7 +96,18 @@ const DEFAULT_SIZE_SYMBOLS_LIMIT = 50;
 const MAX_SIZE_SYMBOLS_LIMIT = 200;
 const MAX_SNAPSHOT_COMMANDS = 25;
 const MAX_SNAPSHOT_WORKSPACES = 50;
+const MAX_COMMAND_CACHE_ENTRIES = 50;
 const WORKSPACE_METADATA_DIR = ".pio-mcp-workspace";
+
+/**
+ * Supported Antigravity Cockpit host surfaces.
+ */
+export type AgyWorkbenchSurface = "global" | "aux_pane";
+
+/**
+ * Effective workspace scope resolved for a Cockpit snapshot or delta response.
+ */
+export type AgyWorkspaceScope = "all" | "workspace" | "unbound";
 
 /** Maximum number of saved workspace `.log` entries returned by `pio_app_snapshot`. */
 export const MAX_SNAPSHOT_SAVED_LOGS = 30;
@@ -104,6 +130,8 @@ export interface SavedWorkspaceLogEntry {
   category: string; // Log category (`logs`, `build`, `upload`, `test`, or `serial`)
   sizeBytes: number; // File size in bytes
   mtimeMs: number; // Last modification timestamp in milliseconds
+  projectDir?: string; // Owning workspace directory path
+  projectName?: string; // Basename of the owning workspace directory
 }
 
 /**
@@ -114,6 +142,7 @@ export interface PioAppOnlyDeps {
   prefsStore: PrefsStore; // Atomic UI preferences store inside --plugin-data
   serialService?: AgySerialService; // Unified single-owner serial service (defaults to singleton)
   deviceLister?: () => Promise<SerialDevice[]>; // Optional device scanner override
+  cwdResolver?: () => string; // Optional working-directory resolver for aux_pane binding
 }
 
 /**
@@ -121,6 +150,7 @@ export interface PioAppOnlyDeps {
  */
 export const PioAppSnapshotInputSchema = {
   projectDir: z.string().optional(),
+  surface: z.enum(["global", "aux_pane"]).optional(),
 };
 
 /**
@@ -128,10 +158,12 @@ export const PioAppSnapshotInputSchema = {
  */
 export const PioAppPollDeltaInputSchema = {
   projectDir: z.string().optional(),
+  surface: z.enum(["global", "aux_pane"]).optional(),
   sinceRevision: z.number().int().min(0),
   activeTaskId: z.string().optional(),
   logCursor: z.number().int().min(0).optional(),
   serialCursors: z.record(z.string(), z.number().int().min(0)).optional(),
+  activeLogPath: z.string().optional(),
 };
 
 /**
@@ -332,11 +364,18 @@ function boundCommandPayload(
  * `MAX_COMMAND_PAYLOAD_BYTES` while preserving task command descriptions and PIDs.
  *
  * @param record - Raw command record from the command registry.
+ * @param projectDir - Optional owning workspace directory used to tag `projectDir` and `projectName`.
  * @returns Compacted, secret-redacted command object safe for MCP payloads.
  */
 export function compactCommandRecord(
   record: CommandRecord,
+  projectDir?: string,
 ): Record<string, unknown> {
+  const trimmedProjectDir = projectDir?.trim();
+  const projectName = trimmedProjectDir
+    ? path.basename(trimmedProjectDir) || trimmedProjectDir
+    : undefined;
+
   return {
     id: record.id,
     commandDesc: redactSecretsInText(record.commandDesc),
@@ -344,6 +383,9 @@ export function compactCommandRecord(
     status: record.status,
     mcpToolName: record.mcpToolName,
     source: record.source,
+    ...(trimmedProjectDir
+      ? { projectDir: trimmedProjectDir, projectName }
+      : {}),
     ...(record.error ? { error: redactSecretsInText(record.error) } : {}),
     ...(record.mcpRequest !== undefined
       ? { mcpRequest: boundCommandPayload(record.mcpRequest) }
@@ -710,7 +752,220 @@ function matchesSizeSearchText(symbol: SizeSymbol, searchText: string): boolean 
 }
 
 function resolveActiveWorkspaceFromPrefs(prefs: UiPrefs): string | undefined {
-  return prefs.activeWorkspace?.trim() ? prefs.activeWorkspace : undefined;
+  const trimmed = prefs.activeWorkspace?.trim();
+  if (!trimmed || trimmed === ALL_WORKSPACES_SCOPE) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+const workspaceCommandCache = new Map<
+  string,
+  { fingerprint: string; projectDir: string; commands: Record<string, unknown>[] }
+>();
+
+const auxPaneBoundState = new WeakMap<EventTracker, string | null>();
+
+function resolveWorkspacesRegistryPath(): string {
+  const baseDir = process.env.PIO_MCP_DATA_DIR?.trim() || SERVER_DATA_DIR;
+  return path.join(path.resolve(baseDir), "workspaces.json");
+}
+
+function loadCachedWorkspaceCommands(
+  projectDir: string,
+): Record<string, unknown>[] {
+  const trimmedDir = projectDir.trim();
+  if (!trimmedDir) {
+    return [];
+  }
+
+  const resolvedDir = path.resolve(trimmedDir);
+  const historyPath = path.join(
+    trimmedDir,
+    WORKSPACE_METADATA_DIR,
+    "registry",
+    "command_history.json",
+  );
+
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(historyPath);
+  } catch {
+    workspaceCommandCache.delete(resolvedDir);
+    return [];
+  }
+
+  const fingerprint = `${Math.trunc(stat.mtimeMs)}:${stat.size}`;
+  const cached = workspaceCommandCache.get(resolvedDir);
+  if (
+    cached &&
+    cached.fingerprint === fingerprint &&
+    cached.projectDir === trimmedDir
+  ) {
+    workspaceCommandCache.delete(resolvedDir);
+    workspaceCommandCache.set(resolvedDir, cached);
+    return cached.commands;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(historyPath, "utf8"));
+  } catch {
+    return [];
+  }
+
+  if (!Array.isArray(parsed)) {
+    return [];
+  }
+
+  const compacted = (parsed as CommandRecord[]).map((cmd) =>
+    compactCommandRecord(cmd, trimmedDir),
+  );
+
+  if (workspaceCommandCache.size >= MAX_COMMAND_CACHE_ENTRIES) {
+    const oldestKey = workspaceCommandCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      workspaceCommandCache.delete(oldestKey);
+    }
+  }
+  workspaceCommandCache.set(resolvedDir, {
+    fingerprint,
+    projectDir: trimmedDir,
+    commands: compacted,
+  });
+
+  return compacted;
+}
+
+function readWorkspaceCompactedCommands(
+  projectDir: string,
+  limit: number = MAX_SNAPSHOT_COMMANDS,
+): Record<string, unknown>[] {
+  return loadCachedWorkspaceCommands(projectDir).slice(-limit).reverse();
+}
+
+function deduplicateWorkspaceDirs(
+  workspaceDirs: readonly string[],
+  maxCount: number = MAX_DISK_SYNC_WORKSPACES,
+): string[] {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const rawDir of workspaceDirs) {
+    const trimmed = rawDir.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    unique.push(trimmed);
+    if (unique.length >= maxCount) break;
+  }
+  return unique;
+}
+
+/**
+ * Reads, compacts, and chronologically merges command records across up to
+ * 25 workspace directories using the mtime-keyed in-memory command cache.
+ *
+ * @param workspaceDirs - Candidate workspace directories to aggregate.
+ * @param limit - Maximum number of newest command records to return (default 25).
+ * @returns Merged compacted command records sorted newest-first.
+ */
+export function readAggregatedCommands(
+  workspaceDirs: readonly string[],
+  limit: number = MAX_SNAPSHOT_COMMANDS,
+): Record<string, unknown>[] {
+  const uniqueDirs = deduplicateWorkspaceDirs(workspaceDirs);
+  const merged: Record<string, unknown>[] = [];
+  for (const wsDir of uniqueDirs) {
+    merged.push(...loadCachedWorkspaceCommands(wsDir));
+  }
+
+  merged.sort((a, b) => {
+    const tsA = typeof a.timestamp === "number" ? a.timestamp : 0;
+    const tsB = typeof b.timestamp === "number" ? b.timestamp : 0;
+    if (tsB !== tsA) return tsB - tsA;
+    const idA = typeof a.id === "string" ? a.id : "";
+    const idB = typeof b.id === "string" ? b.id : "";
+    return idB.localeCompare(idA);
+  });
+
+  return merged.slice(0, Math.max(0, limit));
+}
+
+function resolveAuxPaneCwd(cwdResolver: () => string): string | undefined {
+  try {
+    const rawCwd = cwdResolver().trim();
+    if (!rawCwd) return undefined;
+    const resolved = path.resolve(rawCwd);
+    if (resolved === path.parse(resolved).root) return undefined;
+    if (fs.existsSync(path.join(resolved, "platformio.ini"))) {
+      return resolved;
+    }
+  } catch {
+    // Ignore invalid cwd resolution errors.
+  }
+  return undefined;
+}
+
+interface ResolvedSurfaceScope {
+  workspaceScope: AgyWorkspaceScope;
+  activeProjectDir: string | null;
+}
+
+function resolveSurfaceWorkspaceScope(options: {
+  surface?: AgyWorkbenchSurface;
+  requestedAllWorkspaces: boolean;
+  ctxProjectDir?: string;
+  prefs: UiPrefs;
+  lastWorkspaceDir?: string;
+  workspaces: readonly string[];
+  cwdResolver: () => string;
+}): ResolvedSurfaceScope {
+  const {
+    surface,
+    requestedAllWorkspaces,
+    ctxProjectDir,
+    prefs,
+    lastWorkspaceDir,
+    workspaces,
+    cwdResolver,
+  } = options;
+
+  if (surface === "aux_pane") {
+    const bound =
+      ctxProjectDir ??
+      (lastWorkspaceDir?.trim() ? lastWorkspaceDir.trim() : undefined) ??
+      resolveAuxPaneCwd(cwdResolver) ??
+      null;
+    return bound
+      ? { workspaceScope: "workspace", activeProjectDir: bound }
+      : { workspaceScope: "unbound", activeProjectDir: null };
+  }
+
+  if (surface === "global") {
+    if (requestedAllWorkspaces) {
+      return { workspaceScope: "all", activeProjectDir: null };
+    }
+    if (ctxProjectDir) {
+      return { workspaceScope: "workspace", activeProjectDir: ctxProjectDir };
+    }
+    const prefWorkspace = resolveActiveWorkspaceFromPrefs(prefs);
+    if (prefWorkspace) {
+      return { workspaceScope: "workspace", activeProjectDir: prefWorkspace };
+    }
+    return { workspaceScope: "all", activeProjectDir: null };
+  }
+
+  if (requestedAllWorkspaces) {
+    return { workspaceScope: "all", activeProjectDir: null };
+  }
+  const fallback =
+    ctxProjectDir ??
+    resolveActiveWorkspaceFromPrefs(prefs) ??
+    (lastWorkspaceDir?.trim() ? lastWorkspaceDir.trim() : undefined) ??
+    workspaces[0] ??
+    null;
+  return fallback
+    ? { workspaceScope: "workspace", activeProjectDir: fallback }
+    : { workspaceScope: "unbound", activeProjectDir: null };
 }
 
 function isSameWorkspacePath(left: string, right: string): boolean {
@@ -732,6 +987,8 @@ function isSameWorkspacePath(left: string, right: string): boolean {
 function collectLogEntriesInDir(
   dirPath: string,
   category: string,
+  projectDir: string,
+  projectName: string,
   out: SavedWorkspaceLogEntry[],
 ): void {
   let dirEntries: string[];
@@ -762,6 +1019,8 @@ function collectLogEntriesInDir(
         category,
         sizeBytes: entryStat.size,
         mtimeMs: entryStat.mtimeMs,
+        projectDir,
+        projectName,
       });
     } catch {
       // Skip transient ENOENT/EACCES entries without failing snapshot hydration.
@@ -780,18 +1039,52 @@ function collectLogEntriesInDir(
 export function listWorkspaceSavedLogs(
   projectDir: string,
 ): SavedWorkspaceLogEntry[] {
-  const logsRoot = path.resolve(projectDir, WORKSPACE_METADATA_DIR, "logs");
+  const trimmedProjectDir = projectDir.trim();
+  const projectName = path.basename(trimmedProjectDir) || trimmedProjectDir;
+  const logsRoot = path.resolve(trimmedProjectDir, WORKSPACE_METADATA_DIR, "logs");
   const collected: SavedWorkspaceLogEntry[] = [];
 
-  collectLogEntriesInDir(logsRoot, "logs", collected);
+  collectLogEntriesInDir(logsRoot, "logs", trimmedProjectDir, projectName, collected);
   for (const subdir of SAVED_LOG_SUBDIRS) {
-    collectLogEntriesInDir(path.join(logsRoot, subdir), subdir, collected);
+    collectLogEntriesInDir(
+      path.join(logsRoot, subdir),
+      subdir,
+      trimmedProjectDir,
+      projectName,
+      collected,
+    );
   }
 
   collected.sort(
     (a, b) => b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path),
   );
   return collected.slice(0, MAX_SNAPSHOT_SAVED_LOGS);
+}
+
+/**
+ * Scans up to 25 workspace directories for recent `.log` files under
+ * `.pio-mcp-workspace/logs/` and merges them newest-first.
+ *
+ * @param workspaceDirs - Candidate workspace directories to scan.
+ * @param limit - Maximum number of entries to return (default 30).
+ * @returns Merged saved log entries sorted newest `mtimeMs` first.
+ */
+export function listAggregatedSavedLogs(
+  workspaceDirs: readonly string[],
+  limit: number = MAX_SNAPSHOT_SAVED_LOGS,
+): SavedWorkspaceLogEntry[] {
+  const uniqueDirs = deduplicateWorkspaceDirs(workspaceDirs);
+  const collected: SavedWorkspaceLogEntry[] = [];
+  for (const wsDir of uniqueDirs) {
+    if (fs.existsSync(wsDir)) {
+      collected.push(...listWorkspaceSavedLogs(wsDir));
+    }
+  }
+
+  collected.sort(
+    (a, b) => b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path),
+  );
+  return collected.slice(0, Math.max(0, limit));
 }
 
 /**
@@ -805,6 +1098,7 @@ export function registerMvpAppTools(
   server: McpServer,
   deps: PioAppOnlyDeps,
 ): void {
+  const cwdResolver = deps.cwdResolver ?? (() => process.cwd());
   const serialDeps: PioSerialDeps = {
     tracker: deps.tracker,
     prefsStore: deps.prefsStore,
@@ -832,10 +1126,13 @@ export function registerMvpAppTools(
       },
     },
     async (args) => {
+      const trimmedProjectDir = args?.projectDir?.trim() ?? "";
+      const requestedAllWorkspaces = trimmedProjectDir === ALL_WORKSPACES_SCOPE;
       const explicitDir =
-        args?.projectDir && args.projectDir.trim().length > 0
-          ? args.projectDir
+        trimmedProjectDir.length > 0 && !requestedAllWorkspaces
+          ? trimmedProjectDir
           : undefined;
+      const surface = args?.surface;
 
       return dispatchAgyTool(
         "pio_app_snapshot",
@@ -845,17 +1142,42 @@ export function registerMvpAppTools(
 
           const prefs = deps.prefsStore.get();
           const workspaces = await listWorkspacesBounded();
-          const activeProjectDir =
-            ctx.projectDir ??
-            resolveActiveWorkspaceFromPrefs(prefs) ??
-            deps.tracker.getLastWorkspaceDir() ??
-            workspaces[0];
+          const { workspaceScope, activeProjectDir } =
+            resolveSurfaceWorkspaceScope({
+              surface,
+              requestedAllWorkspaces,
+              ctxProjectDir: ctx.projectDir,
+              prefs,
+              lastWorkspaceDir: deps.tracker.getLastWorkspaceDir(),
+              workspaces,
+              cwdResolver,
+            });
 
-          const rawCommands = getCommandHistory(activeProjectDir);
-          const commands = rawCommands
-            .slice(-MAX_SNAPSHOT_COMMANDS)
-            .reverse()
-            .map(compactCommandRecord);
+          if (surface === "aux_pane") {
+            auxPaneBoundState.set(deps.tracker, activeProjectDir);
+          }
+
+          const watchedDirs =
+            workspaceScope === "all"
+              ? workspaces.slice(0, MAX_DISK_SYNC_WORKSPACES)
+              : workspaceScope === "workspace" && activeProjectDir
+                ? [activeProjectDir]
+                : [];
+
+          deps.tracker.syncDiskState({
+            workspaceDirs: watchedDirs,
+            workspacesRegistryPath: resolveWorkspacesRegistryPath(),
+          });
+
+          const commands =
+            workspaceScope === "all"
+              ? readAggregatedCommands(watchedDirs, MAX_SNAPSHOT_COMMANDS)
+              : workspaceScope === "workspace" && activeProjectDir
+                ? readWorkspaceCompactedCommands(
+                    activeProjectDir,
+                    MAX_SNAPSHOT_COMMANDS,
+                  )
+                : [];
 
           const devices = await resolveSnapshotDevices(
             deps.tracker,
@@ -866,7 +1188,11 @@ export function registerMvpAppTools(
           const revision = deps.tracker.getRevision();
 
           let projectContext: ProjectContext | undefined;
-          if (activeProjectDir && fs.existsSync(activeProjectDir)) {
+          if (
+            workspaceScope === "workspace" &&
+            activeProjectDir &&
+            fs.existsSync(activeProjectDir)
+          ) {
             try {
               projectContext = await getProjectContext(activeProjectDir, false);
             } catch {
@@ -875,13 +1201,18 @@ export function registerMvpAppTools(
           }
 
           const savedLogs =
-            activeProjectDir && fs.existsSync(activeProjectDir)
-              ? listWorkspaceSavedLogs(activeProjectDir)
-              : [];
+            workspaceScope === "all"
+              ? listAggregatedSavedLogs(watchedDirs, MAX_SNAPSHOT_SAVED_LOGS)
+              : workspaceScope === "workspace" &&
+                  activeProjectDir &&
+                  fs.existsSync(activeProjectDir)
+                ? listWorkspaceSavedLogs(activeProjectDir)
+                : [];
 
           const payload = enforceStructuredContentCeiling(
             {
-              activeProjectDir: activeProjectDir ?? null,
+              workspaceScope,
+              activeProjectDir,
               workspaces,
               devices,
               commands,
@@ -896,7 +1227,7 @@ export function registerMvpAppTools(
           );
 
           return buildAgyToolResult({
-            text: `Snapshot ready (rev ${revision}, workspace: ${activeProjectDir ?? "none"})`,
+            text: `Snapshot ready (rev ${revision}, scope: ${workspaceScope}, workspace: ${activeProjectDir ?? "none"})`,
             structuredContent: payload,
           });
         },
@@ -926,16 +1257,67 @@ export function registerMvpAppTools(
       },
     },
     async (args) => {
+      const trimmedProjectDir = args.projectDir?.trim() ?? "";
+      const requestedAllWorkspaces = trimmedProjectDir === ALL_WORKSPACES_SCOPE;
       const explicitDir =
-        args.projectDir && args.projectDir.trim().length > 0
-          ? args.projectDir
+        trimmedProjectDir.length > 0 && !requestedAllWorkspaces
+          ? trimmedProjectDir
           : undefined;
+      const surface = args.surface;
 
       return dispatchAgyTool(
         "pio_app_poll_delta",
         explicitDir,
         async (ctx) => {
           deps.tracker.markUiPollActive();
+
+          const prefs = deps.prefsStore.get();
+          const needsWorkspacesBeforeSync =
+            surface !== "aux_pane" &&
+            (requestedAllWorkspaces ||
+              (surface === "global" &&
+                !ctx.projectDir &&
+                !resolveActiveWorkspaceFromPrefs(prefs)) ||
+              (surface === undefined &&
+                !ctx.projectDir &&
+                !resolveActiveWorkspaceFromPrefs(prefs) &&
+                !deps.tracker.getLastWorkspaceDir()));
+
+          let knownWorkspaces = needsWorkspacesBeforeSync
+            ? await listWorkspacesBounded()
+            : [];
+
+          let resolvedScope = resolveSurfaceWorkspaceScope({
+            surface,
+            requestedAllWorkspaces,
+            ctxProjectDir: ctx.projectDir,
+            prefs,
+            lastWorkspaceDir: deps.tracker.getLastWorkspaceDir(),
+            workspaces: knownWorkspaces,
+            cwdResolver,
+          });
+
+          let newlyBound = false;
+          if (surface === "aux_pane") {
+            const prevBoundDir = auxPaneBoundState.get(deps.tracker);
+            newlyBound =
+              prevBoundDir === null && resolvedScope.activeProjectDir !== null;
+            auxPaneBoundState.set(deps.tracker, resolvedScope.activeProjectDir);
+          }
+
+          let watchedDirs =
+            resolvedScope.workspaceScope === "all"
+              ? knownWorkspaces.slice(0, MAX_DISK_SYNC_WORKSPACES)
+              : resolvedScope.workspaceScope === "workspace" &&
+                  resolvedScope.activeProjectDir
+                ? [resolvedScope.activeProjectDir]
+                : [];
+
+          const diskSync = deps.tracker.syncDiskState({
+            workspaceDirs: watchedDirs,
+            workspacesRegistryPath: resolveWorkspacesRegistryPath(),
+            activeLogPath: args.activeLogPath,
+          });
 
           const delta = deps.tracker.getDelta(args.sinceRevision);
           const buildLogSlice = args.activeTaskId
@@ -956,7 +1338,13 @@ export function registerMvpAppTools(
           }
           const hasSerialLogChanges = Object.keys(serialLogDeltas).length > 0;
 
-          if (delta.unchanged && !hasBuildLogChanges && !hasSerialLogChanges) {
+          if (
+            delta.unchanged &&
+            !hasBuildLogChanges &&
+            !hasSerialLogChanges &&
+            !diskSync.activeLogChanged &&
+            !newlyBound
+          ) {
             const idlePayload = enforceStructuredContentCeiling(
               {
                 unchanged: true,
@@ -970,22 +1358,62 @@ export function registerMvpAppTools(
             });
           }
 
-          const prefs = deps.prefsStore.get();
-          const workspaces = delta.dirty.workspaces
+          const workspacesDirty =
+            delta.dirty.workspaces || diskSync.workspacesChanged;
+          const workspaces = workspacesDirty
             ? await listWorkspacesBounded()
             : undefined;
-          const activeProjectDir =
-            ctx.projectDir ??
-            resolveActiveWorkspaceFromPrefs(prefs) ??
-            delta.lastWorkspaceDir ??
-            deps.tracker.getLastWorkspaceDir() ??
-            workspaces?.[0];
+          if (workspaces !== undefined) {
+            knownWorkspaces = workspaces;
+            resolvedScope = resolveSurfaceWorkspaceScope({
+              surface,
+              requestedAllWorkspaces,
+              ctxProjectDir: ctx.projectDir,
+              prefs,
+              lastWorkspaceDir:
+                delta.lastWorkspaceDir ?? deps.tracker.getLastWorkspaceDir(),
+              workspaces: knownWorkspaces,
+              cwdResolver,
+            });
+            watchedDirs =
+              resolvedScope.workspaceScope === "all"
+                ? knownWorkspaces.slice(0, MAX_DISK_SYNC_WORKSPACES)
+                : resolvedScope.workspaceScope === "workspace" &&
+                    resolvedScope.activeProjectDir
+                  ? [resolvedScope.activeProjectDir]
+                  : [];
+          }
 
-          const commands = delta.dirty.commands
-            ? getCommandHistory(activeProjectDir)
-                .slice(-MAX_SNAPSHOT_COMMANDS)
-                .reverse()
-                .map(compactCommandRecord)
+          const commandsDirty =
+            delta.dirty.commands ||
+            diskSync.commandsChanged ||
+            newlyBound ||
+            (resolvedScope.workspaceScope === "all" && workspacesDirty);
+          const commands = commandsDirty
+            ? resolvedScope.workspaceScope === "all"
+              ? readAggregatedCommands(watchedDirs, MAX_SNAPSHOT_COMMANDS)
+              : resolvedScope.workspaceScope === "workspace" &&
+                  resolvedScope.activeProjectDir
+                ? readWorkspaceCompactedCommands(
+                    resolvedScope.activeProjectDir,
+                    MAX_SNAPSHOT_COMMANDS,
+                  )
+                : []
+            : undefined;
+
+          const savedLogsDirty =
+            delta.dirty.logs ||
+            diskSync.logsChanged ||
+            commandsDirty ||
+            newlyBound;
+          const savedLogs = savedLogsDirty
+            ? resolvedScope.workspaceScope === "all"
+              ? listAggregatedSavedLogs(watchedDirs, MAX_SNAPSHOT_SAVED_LOGS)
+              : resolvedScope.workspaceScope === "workspace" &&
+                  resolvedScope.activeProjectDir &&
+                  fs.existsSync(resolvedScope.activeProjectDir)
+                ? listWorkspaceSavedLogs(resolvedScope.activeProjectDir)
+                : []
             : undefined;
 
           const devices = delta.dirty.hardware
@@ -1005,7 +1433,10 @@ export function registerMvpAppTools(
               unchanged: false,
               revision: delta.revision,
               dirty: delta.dirty,
+              workspaceScope: resolvedScope.workspaceScope,
+              activeProjectDir: resolvedScope.activeProjectDir,
               ...(commands !== undefined ? { commands } : {}),
+              ...(savedLogs !== undefined ? { savedLogs } : {}),
               ...(devices !== undefined ? { devices } : {}),
               ...(spoolers !== undefined ? { spoolers } : {}),
               ...(lockState !== undefined ? { lockState } : {}),
@@ -1016,6 +1447,7 @@ export function registerMvpAppTools(
               ...(delta.recentActivity !== undefined
                 ? { recentActivity: delta.recentActivity }
                 : {}),
+              ...(diskSync.activeLogChanged ? { activeLogChanged: true } : {}),
               ...(hasBuildLogChanges && buildLogSlice !== undefined
                 ? {
                     buildLogDelta: buildLogSlice.lines,
@@ -1179,7 +1611,10 @@ export function registerMvpAppTools(
           const patch: Partial<UiPrefs> = {};
 
           if (explicitWorkspace !== undefined) {
-            patch.activeWorkspace = validateNonRootWorkspace(explicitWorkspace);
+            patch.activeWorkspace =
+              explicitWorkspace.trim() === ALL_WORKSPACES_SCOPE
+                ? ALL_WORKSPACES_SCOPE
+                : validateNonRootWorkspace(explicitWorkspace);
           }
           if (args?.autoTrack !== undefined) {
             patch.autoTrack = args.autoTrack;
