@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: ACTIVE
+status: COMPLETED
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -413,3 +413,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-28T11:32Z | `PR-12` Chartered | `feat/pr-12-agy-live-sync-and-surface-scoping` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to add cross-process `fs.statSync` live sync + live disk log tail refresh and separate Global (`All Workspaces` default, switcher, `Auto-track`) from fixed Conversation Side Pane (`No activity available` when unbound). Locking Charter & dispatching Tier 2 PA. |
 | 2026-11-28T11:56Z | `PR-12` Graduated & Programme `COMPLETED` | `feat/pr-12-agy-live-sync-and-surface-scoping` (`984509ac`) | Audit Round 1 `APPROVED` (`c5b73f63` / audited `05bd493d`); `WO-12.1` (`1f4a6574`: `EventTracker.syncDiskState`, mtime-cached command reads, `All Workspaces` aggregation, strict `aux_pane` isolation) + `WO-12.2` (`89090d68`: Global `All Workspaces` UI + `Auto-track`, Side Pane fixed/unbound `"No activity available"`, live cross-process disk log tail + `savedLogs` refresh); `cockpit.html` `710,492 bytes` (`181,734 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 82/82 & `apps` 81/81 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-28T23:27Z | `PR-13` Chartered | `feat/pr-13-agy-post-flash-boot-capture` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to replace legacy `startMonitor()` handoff in `pio_flash` with in-process `AgySerialService` post-flash boot capture (4-tier default `5s`, `0` = clean upload), add full Zod `.describe(...)` metadata, Global Workbench default setting, and update plugin docs (`29` tools). Locking Charter & dispatching Tier 2 PA. |
+| 2026-11-28T23:43Z | `PR-13` Graduated & Programme `COMPLETED` | `feat/pr-13-agy-post-flash-boot-capture` (`a356e5c0`) | Audit Round 1 `APPROVED` (`edccdb0a` / audited `706a072b`); `WO-13.1` (`56941d17`: unified `AgySerialService` post-flash boot capture, 4-tier `bootCaptureSeconds` default `5s`/`0`=off, `monitor_speed` lookup, Zod `.describe(...)`, `verify` `monitorSnippet` in text) + `WO-13.2` (`f7bfa104`: Global Workbench Config `Default post-flash boot capture` selector, `AGENTS.md`/`SKILL.md` updated for `29` tools); `cockpit.html` `712,964 bytes` (`182,339 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 87/87 & `apps` 83/83 passed; strictly 4-file `src/core/` Option-2 diff intact. |
