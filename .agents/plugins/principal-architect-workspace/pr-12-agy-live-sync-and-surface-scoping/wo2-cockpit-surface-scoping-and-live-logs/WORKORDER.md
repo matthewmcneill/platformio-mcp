@@ -5,7 +5,7 @@ pr_id: PR-12
 title: Implement Global vs Side Pane Cockpit surface scoping and live cross-process
   log refresh
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/shared/bridge.ts
 - apps/src/shared/styles.css
@@ -30,7 +30,25 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 0faf62042a289c9388b818e33ec4a7051203204e0d520d590f270db6aaab63cd
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 4
+  receipt_id: rcpt_2884878ecaac
+  commit_sha: 1f4a6574bdbc303b3532be8ecccc29e638fb9dd1
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/shared/bridge.ts
+  - apps/src/shared/styles.css
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/event-tracker.ts"
+    "src/agy/state/prefs-store.ts" "src/agy/tools/app-only.ts" "src/agy/tools/workbench.ts"
+    && npm run agy:test: Duration  2.38s (transform 1.05s, setup 0ms, import 2.64s,
+    tests 3.13s, environment 2.'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-12.2 — Cockpit Global vs. Side Pane Surface Scoping & Live Cross-Process Log Refresh

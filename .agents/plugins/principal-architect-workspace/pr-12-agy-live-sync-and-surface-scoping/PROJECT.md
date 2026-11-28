@@ -52,9 +52,9 @@ work_orders:
   title: Implement Global vs Side Pane Cockpit surface scoping and live cross-process
     log refresh
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 4
+  commit_sha: 1f4a6574bdbc303b3532be8ecccc29e638fb9dd1
 ---
 
 # PR-12 — Add cross-process statSync live sync, live log tail refresh, and Global vs Side Pane surface scoping

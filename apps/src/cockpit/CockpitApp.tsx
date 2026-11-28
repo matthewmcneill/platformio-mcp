@@ -38,11 +38,13 @@ import {
 import { SafeAnsiLog } from "../shared/safe-ansi";
 import { useAgyHostContext } from "../shared/theme";
 import {
+  ALL_WORKSPACES_SCOPE,
   isCockpitFocusTab,
   normalizeCockpitFocusTab,
   normalizeCommands,
   normalizeDevices,
   normalizeLockState,
+  normalizeSavedLogs,
   normalizeSourceFilter,
   normalizeSpoolers,
   parseCockpitPayload,
@@ -70,6 +72,7 @@ import {
   type CockpitSpoolerState,
   type CockpitTaskRecord,
   type CockpitViewTab,
+  type CockpitWorkspaceScope,
 } from "./types";
 
 const MAX_BUFFERED_LOG_LINES = 500;
@@ -922,6 +925,75 @@ function resolveTaskSelection(
   return (preferred ?? targets[0]).targetId;
 }
 
+function resolveAuxPaneTaskSelection(
+  commands: CockpitCommandRecord[],
+  currentSelectedId: string | null,
+  prevTopCommand: CockpitCommandRecord | null,
+  taskLogs: Record<string, TaskLogBuffer>,
+): string | null {
+  const targets = collectTaskTargets(commands);
+  if (targets.length === 0) {
+    return currentSelectedId;
+  }
+
+  const topCommand = commands[0];
+  const topTargets = collectTaskTargets([topCommand]);
+  const preferredTop =
+    topTargets.find((target) => targetHasLogsOrRunning(target, taskLogs)) ??
+    topTargets[0];
+
+  if (!currentSelectedId) {
+    const preferred = targets.find((target) =>
+      targetHasLogsOrRunning(target, taskLogs),
+    );
+    return (preferred ?? targets[0]).targetId;
+  }
+
+  const prevTopTargetIds = prevTopCommand
+    ? new Set([
+        prevTopCommand.id,
+        ...prevTopCommand.tasks.map((task) => task.taskId),
+      ])
+    : null;
+
+  if (
+    prevTopCommand &&
+    topCommand.id !== prevTopCommand.id &&
+    prevTopTargetIds?.has(currentSelectedId)
+  ) {
+    return preferredTop?.targetId ?? targets[0].targetId;
+  }
+
+  if (targets.some((target) => target.targetId === currentSelectedId)) {
+    return currentSelectedId;
+  }
+
+  return preferredTop?.targetId ?? targets[0].targetId;
+}
+
+function findTaskSnapshotInfo(
+  commands: CockpitCommandRecord[],
+  targetId: string | null,
+): { status: string; logPathsKey: string } | null {
+  if (!targetId) {
+    return null;
+  }
+  for (const cmd of commands) {
+    if (cmd.id === targetId && cmd.tasks.length === 0) {
+      return { status: cmd.status, logPathsKey: "" };
+    }
+    for (const task of cmd.tasks) {
+      if (task.taskId === targetId) {
+        return {
+          status: task.status,
+          logPathsKey: (task.logPaths ?? []).join("\0"),
+        };
+      }
+    }
+  }
+  return null;
+}
+
 function formatWorkspaceLabel(dir: string): string {
   const normalized = dir.replace(/\\/g, "/").replace(/\/+$/, "");
   const parts = normalized.split("/");
@@ -960,7 +1032,14 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     [],
   );
 
+  const surfaceMode: "global" | "aux_pane" = isGlobalSurface
+    ? "global"
+    : "aux_pane";
+
   const [activeTab, setActiveTab] = useState<CockpitViewTab>("tasks");
+  const [workspaceScope, setWorkspaceScope] =
+    useState<CockpitWorkspaceScope>("workspace");
+  const [hasHydrated, setHasHydrated] = useState<boolean>(false);
   const [activeProjectDir, setActiveProjectDir] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<string[]>([]);
   const [devices, setDevices] = useState<CockpitSerialDevice[]>([]);
@@ -1001,7 +1080,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const [isManagingWorkspace, setIsManagingWorkspace] = useState<boolean>(false);
   const [selectedEnv, setSelectedEnv] = useState<string>("");
   const [selectedPort, setSelectedPort] = useState<string>("");
+  const [drawerWorkspace, setDrawerWorkspace] = useState<string>("");
   const [showTaskDrawer, setShowTaskDrawer] = useState<boolean>(false);
+  const [liveTailRefreshTick, setLiveTailRefreshTick] = useState<number>(0);
   const [launcherAction, setLauncherAction] =
     useState<CockpitLauncherAction>("build");
   const [launcherVerbose, setLauncherVerbose] = useState<boolean>(false);
@@ -1027,8 +1108,11 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const isMountedRef = useRef<boolean>(false);
   const initialHydrationStartedRef = useRef<boolean>(false);
   const pollerRef = useRef<DeltaPoller | null>(null);
+  const surfaceModeRef = useRef<"global" | "aux_pane">(surfaceMode);
+  const workspaceScopeRef = useRef<CockpitWorkspaceScope>(workspaceScope);
   const revisionRef = useRef<number>(-1);
   const activeProjectDirRef = useRef<string | null>(null);
+  const workspacesRef = useRef<string[]>([]);
   const selectedTaskIdRef = useRef<string | null>(null);
   const commandsRef = useRef<CockpitCommandRecord[]>([]);
   const prefsRef = useRef<CockpitPrefs>({});
@@ -1037,6 +1121,8 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   );
   const lastWorkspaceDirRef = useRef<string | undefined>(undefined);
   const taskLogsRef = useRef<Record<string, TaskLogBuffer>>({});
+  const currentTaskLogPathRef = useRef<string | undefined>(undefined);
+  const isViewingSavedLogRef = useRef<boolean>(false);
   const inFlightPolledTaskIdRef = useRef<string | undefined>(undefined);
   const lastProcessedToolResultRef = useRef<unknown>(undefined);
   const lastProcessedToolInputRef = useRef<unknown>(undefined);
@@ -1044,9 +1130,13 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const pendingRevealLogPanelRef = useRef<boolean>(false);
   const inFlightTailKeysRef = useRef<Set<string>>(new Set());
   const loadedTailKeysRef = useRef<Set<string>>(new Set());
+  const forceReloadTailTaskIdsRef = useRef<Set<string>>(new Set());
   const copyResetTimerRef = useRef<number | null>(null);
 
+  surfaceModeRef.current = surfaceMode;
+  workspaceScopeRef.current = workspaceScope;
   activeProjectDirRef.current = activeProjectDir;
+  workspacesRef.current = workspaces;
   selectedTaskIdRef.current = selectedTaskId;
   commandsRef.current = commands;
   prefsRef.current = prefs;
@@ -1130,11 +1220,40 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       revisionRef.current = incomingRev;
       setRevision(incomingRev);
 
+      const nextWorkspaces = payload.workspaces ?? workspacesRef.current;
+      if (payload.workspaces !== undefined) {
+        workspacesRef.current = payload.workspaces;
+        setWorkspaces(payload.workspaces);
+      }
+
+      const prevScope = workspaceScopeRef.current;
+      let nextScope: CockpitWorkspaceScope = prevScope;
+      if (payload.workspaceScope !== undefined) {
+        nextScope = payload.workspaceScope;
+      } else if (payload.hasActiveProjectDir) {
+        if (payload.activeProjectDir) {
+          nextScope = "workspace";
+        } else if (
+          surfaceModeRef.current === "global" &&
+          nextWorkspaces.length > 0
+        ) {
+          nextScope = "all";
+        } else {
+          nextScope = "unbound";
+        }
+      }
+      workspaceScopeRef.current = nextScope;
+      setWorkspaceScope(nextScope);
+      setHasHydrated(true);
+
       let changedDir = false;
       if (payload.hasActiveProjectDir) {
         changedDir = payload.activeProjectDir !== activeProjectDirRef.current;
         activeProjectDirRef.current = payload.activeProjectDir;
         setActiveProjectDir(payload.activeProjectDir);
+        if (changedDir || nextScope !== prevScope) {
+          setDrawerWorkspace("");
+        }
         if (changedDir) {
           setSelectedEnv("");
           setProjectContextDetails(undefined);
@@ -1143,7 +1262,10 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           setSelectedSavedLogPath("");
           setSavedLogContents({});
           loadedTailKeysRef.current.clear();
+          forceReloadTailTaskIdsRef.current.clear();
         }
+      } else if (nextScope !== prevScope) {
+        setDrawerWorkspace("");
       }
 
       if (payload.savedLogs !== undefined) {
@@ -1155,9 +1277,6 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         setSavedLogs([]);
       }
 
-      if (payload.workspaces !== undefined) {
-        setWorkspaces(payload.workspaces);
-      }
       if (payload.devices !== undefined) {
         setDevices(payload.devices);
       }
@@ -1176,18 +1295,28 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
 
       const nextAutoTrack = nextPrefs.autoTrack ?? true;
       if (payload.commands !== undefined) {
-        const prevTop = commandsRef.current[0]?.id ?? null;
+        const prevTopCommand = commandsRef.current[0] ?? null;
         commandsRef.current = payload.commands;
         setCommands(payload.commands);
 
-        const nextSelected = resolveTaskSelection(
-          payload.commands,
-          options.forceApply ? null : selectedTaskIdRef.current,
-          payload.taskId,
-          nextAutoTrack,
-          prevTop,
-          taskLogsRef.current,
-        );
+        const nextSelected =
+          payload.taskId && payload.taskId.trim().length > 0
+            ? payload.taskId
+            : surfaceModeRef.current === "aux_pane"
+              ? resolveAuxPaneTaskSelection(
+                  payload.commands,
+                  options.forceApply ? null : selectedTaskIdRef.current,
+                  prevTopCommand,
+                  taskLogsRef.current,
+                )
+              : resolveTaskSelection(
+                  payload.commands,
+                  options.forceApply ? null : selectedTaskIdRef.current,
+                  payload.taskId,
+                  nextAutoTrack,
+                  prevTopCommand?.id ?? null,
+                  taskLogsRef.current,
+                );
         selectedTaskIdRef.current = nextSelected;
         setSelectedTaskId(nextSelected);
         if (payload.taskId) {
@@ -1220,7 +1349,11 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         return;
       }
       const args: Record<string, unknown> = { action: "status" };
-      if (projectDir && projectDir.trim().length > 0) {
+      if (
+        projectDir &&
+        projectDir.trim().length > 0 &&
+        projectDir !== ALL_WORKSPACES_SCOPE
+      ) {
         args.projectDir = projectDir;
       }
       try {
@@ -1264,10 +1397,17 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         setIsRefreshing(true);
       }
       try {
+        const snapshotArgs: {
+          projectDir?: string;
+          surface: "global" | "aux_pane";
+        } = {
+          ...args,
+          surface: surfaceModeRef.current,
+        };
         const res = await queue.enqueueInteractive(() =>
           app.callServerTool({
             name: "pio_app_snapshot",
-            arguments: args,
+            arguments: snapshotArgs,
           }),
         );
         if (!isMountedRef.current) {
@@ -1292,9 +1432,13 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           forceApply: options.forceApply,
         });
         const parsed = parseCockpitPayload(res.structuredContent);
+        const explicitNonAll =
+          args.projectDir && args.projectDir !== ALL_WORKSPACES_SCOPE
+            ? args.projectDir
+            : undefined;
         const targetDir =
           parsed?.activeProjectDir ??
-          args.projectDir ??
+          explicitNonAll ??
           activeProjectDirRef.current;
         void fetchSerialStatus(targetDir, { interactive: false });
         pollerRef.current?.notifyActivity();
@@ -1341,10 +1485,51 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     const currentAutoTrack = prefsRef.current.autoTrack ?? true;
 
     if (Array.isArray(delta.workspaces)) {
+      workspacesRef.current = delta.workspaces;
       setWorkspaces(delta.workspaces);
     }
 
     if (
+      delta.workspaceScope === "all" ||
+      delta.workspaceScope === "workspace" ||
+      delta.workspaceScope === "unbound"
+    ) {
+      if (delta.workspaceScope !== workspaceScopeRef.current) {
+        setDrawerWorkspace("");
+      }
+      workspaceScopeRef.current = delta.workspaceScope;
+      setWorkspaceScope(delta.workspaceScope);
+      setHasHydrated(true);
+    }
+
+    if (delta.activeProjectDir !== undefined) {
+      const nextActiveDir =
+        typeof delta.activeProjectDir === "string" &&
+        delta.activeProjectDir.trim().length > 0
+          ? delta.activeProjectDir
+          : null;
+      if (nextActiveDir !== activeProjectDirRef.current) {
+        activeProjectDirRef.current = nextActiveDir;
+        setActiveProjectDir(nextActiveDir);
+        setSelectedEnv("");
+        setDrawerWorkspace("");
+        setProjectContextDetails(undefined);
+        setDepsCheckResult(undefined);
+        setInstalledLibsResult(undefined);
+        setSelectedSavedLogPath("");
+        setSavedLogContents({});
+        loadedTailKeysRef.current.clear();
+        forceReloadTailTaskIdsRef.current.clear();
+        if (nextActiveDir !== projectContextRef.current?.projectDir) {
+          projectContextRef.current = undefined;
+          setProjectContext(undefined);
+        }
+      }
+    }
+
+    if (
+      surfaceModeRef.current === "global" &&
+      workspaceScopeRef.current !== "all" &&
       typeof delta.lastWorkspaceDir === "string" &&
       delta.lastWorkspaceDir.trim().length > 0
     ) {
@@ -1356,14 +1541,21 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         (delta.dirty?.workspaces || nextLastWs !== prevLastWs) &&
         nextLastWs !== activeProjectDirRef.current
       ) {
+        workspaceScopeRef.current = "workspace";
+        setWorkspaceScope("workspace");
         activeProjectDirRef.current = nextLastWs;
         setActiveProjectDir(nextLastWs);
         setSelectedEnv("");
+        setDrawerWorkspace("");
         if (nextLastWs !== projectContextRef.current?.projectDir) {
           projectContextRef.current = undefined;
           setProjectContext(undefined);
         }
       }
+    }
+
+    if (Array.isArray(delta.savedLogs)) {
+      setSavedLogs(normalizeSavedLogs(delta.savedLogs));
     }
 
     if (Array.isArray(delta.devices)) {
@@ -1381,20 +1573,29 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       }
     }
 
+    const prevCommands = commandsRef.current;
     if (Array.isArray(delta.commands)) {
       const normalizedCommands = normalizeCommands(delta.commands);
-      const prevTop = commandsRef.current[0]?.id ?? null;
+      const prevTopCommand = prevCommands[0] ?? null;
       commandsRef.current = normalizedCommands;
       setCommands(normalizedCommands);
 
-      const nextSelected = resolveTaskSelection(
-        normalizedCommands,
-        selectedTaskIdRef.current,
-        undefined,
-        currentAutoTrack,
-        prevTop,
-        taskLogsRef.current,
-      );
+      const nextSelected =
+        surfaceModeRef.current === "aux_pane"
+          ? resolveAuxPaneTaskSelection(
+              normalizedCommands,
+              selectedTaskIdRef.current,
+              prevTopCommand,
+              taskLogsRef.current,
+            )
+          : resolveTaskSelection(
+              normalizedCommands,
+              selectedTaskIdRef.current,
+              undefined,
+              currentAutoTrack,
+              prevTopCommand?.id ?? null,
+              taskLogsRef.current,
+            );
       if (nextSelected !== selectedTaskIdRef.current) {
         selectedTaskIdRef.current = nextSelected;
         setSelectedTaskId(nextSelected);
@@ -1428,6 +1629,42 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           },
         };
       });
+    }
+
+    const targetTaskIdForRefresh = selectedTaskIdRef.current;
+    if (targetTaskIdForRefresh) {
+      const prevInfo = findTaskSnapshotInfo(prevCommands, targetTaskIdForRefresh);
+      const nextInfo = findTaskSnapshotInfo(
+        commandsRef.current,
+        targetTaskIdForRefresh,
+      );
+      const hasBuiltInLogDelta =
+        Array.isArray(delta.buildLogDelta) && delta.buildLogDelta.length > 0;
+      const statusOrLogsChanged =
+        Array.isArray(delta.commands) &&
+        nextInfo !== null &&
+        (prevInfo === null ||
+          prevInfo.status !== nextInfo.status ||
+          prevInfo.logPathsKey !== nextInfo.logPathsKey);
+      const isSelectedRunningOnDisk =
+        nextInfo?.status === "running" &&
+        nextInfo.logPathsKey.length > 0 &&
+        !hasBuiltInLogDelta;
+
+      if (
+        delta.activeLogChanged === true ||
+        statusOrLogsChanged ||
+        isSelectedRunningOnDisk
+      ) {
+        const taskKeyFragment = `:${targetTaskIdForRefresh}:`;
+        for (const key of Array.from(loadedTailKeysRef.current)) {
+          if (key.includes(taskKeyFragment)) {
+            loadedTailKeysRef.current.delete(key);
+          }
+        }
+        forceReloadTailTaskIdsRef.current.add(targetTaskIdForRefresh);
+        setLiveTailRefreshTick((tick) => tick + 1);
+      }
     }
   }, []);
 
@@ -1502,14 +1739,30 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           const cursor = taskId
             ? (taskLogsRef.current[taskId]?.cursor ?? 0)
             : undefined;
+          let activeLogPathParam = !isViewingSavedLogRef.current
+            ? currentTaskLogPathRef.current
+            : undefined;
+          if (!isViewingSavedLogRef.current && taskId) {
+            for (const cmd of commandsRef.current) {
+              const matchedTask = cmd.tasks.find((t) => t.taskId === taskId);
+              if (matchedTask) {
+                activeLogPathParam = matchedTask.logPaths?.[0];
+                break;
+              }
+            }
+          }
           inFlightPolledTaskIdRef.current = taskId;
           return {
-            ...(activeProjectDirRef.current
-              ? { projectDir: activeProjectDirRef.current }
-              : {}),
+            ...(workspaceScopeRef.current === "all"
+              ? { projectDir: ALL_WORKSPACES_SCOPE }
+              : activeProjectDirRef.current
+                ? { projectDir: activeProjectDirRef.current }
+                : {}),
+            surface: surfaceModeRef.current,
             sinceRevision: Math.max(0, revisionRef.current),
             ...(taskId ? { activeTaskId: taskId } : {}),
             ...(taskId ? { logCursor: cursor } : {}),
+            ...(activeLogPathParam ? { activeLogPath: activeLogPathParam } : {}),
           };
         },
         onDelta: handleDelta,
@@ -1605,13 +1858,35 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const selectedCommand = activeSelection?.command ?? null;
   const selectedTask = activeSelection?.task ?? null;
   const effectiveTaskId =
-    selectedTask?.taskId ?? selectedCommand?.id ?? (hasLogsOnly || sourceFilter !== "all" ? null : selectedTaskId);
+    selectedTask?.taskId ??
+    selectedCommand?.id ??
+    (hasLogsOnly || sourceFilter !== "all" ? null : selectedTaskId);
   const selectedLogPath = selectedTask?.logPaths?.[0];
 
+  const isAllWorkspacesMode = isGlobalSurface && workspaceScope === "all";
+  const isUnbound =
+    !isAllWorkspacesMode &&
+    (workspaceScope === "unbound" || (hasHydrated && !activeProjectDir));
+  const snapshotProjectArg = isAllWorkspacesMode
+    ? ALL_WORKSPACES_SCOPE
+    : (activeProjectDir ?? undefined);
+
   const isViewingSavedLog = selectedSavedLogPath.trim().length > 0;
+  currentTaskLogPathRef.current = !isViewingSavedLog
+    ? selectedLogPath
+    : undefined;
+  isViewingSavedLogRef.current = isViewingSavedLog;
+
   const activeSavedLogEntry = isViewingSavedLog
     ? savedLogs.find((entry) => entry.path === selectedSavedLogPath)
     : undefined;
+  const effectiveTaskProjectDir =
+    selectedCommand?.projectDir ?? activeProjectDir;
+  const effectivePanel2ProjectDir =
+    (isViewingSavedLog
+      ? activeSavedLogEntry?.projectDir
+      : selectedCommand?.projectDir) ?? activeProjectDir;
+
   const activeLogPath = isViewingSavedLog
     ? selectedSavedLogPath
     : selectedLogPath;
@@ -1641,6 +1916,16 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     const candidates: Array<{ label: string; value?: string; mono?: boolean }> =
       [
         { label: "Command", value: selectedCommand.commandDesc },
+        ...(isAllWorkspacesMode
+          ? [
+              {
+                label: "Workspace",
+                value:
+                  selectedCommand.projectName ?? selectedCommand.projectDir,
+                mono: true,
+              },
+            ]
+          : []),
         { label: "Tool", value: selectedCommand.mcpToolName, mono: true },
         { label: "Source", value: selectedCommand.source },
         {
@@ -1682,9 +1967,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       (item): item is { label: string; value: string; mono?: boolean } =>
         typeof item.value === "string" && item.value.trim().length > 0,
     );
-  }, [selectedCommand, selectedTask]);
+  }, [isAllWorkspacesMode, selectedCommand, selectedTask]);
 
-  // Automatically load saved log tails inline (deduped across renders/polls).
+  // Automatically load saved and live task log tails inline (deduped across renders/polls).
   useEffect(() => {
     if (!app || !isConnected) {
       return;
@@ -1694,7 +1979,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       if (savedLogContents[selectedSavedLogPath] !== undefined) {
         return;
       }
-      const tailKey = `saved:${activeProjectDir ?? ""}:${selectedSavedLogPath}`;
+      const savedLogProjectDir =
+        activeSavedLogEntry?.projectDir ?? activeProjectDir;
+      const tailKey = `saved:${savedLogProjectDir ?? ""}:${selectedSavedLogPath}`;
       if (
         inFlightTailKeysRef.current.has(tailKey) ||
         loadedTailKeysRef.current.has(tailKey)
@@ -1703,8 +1990,8 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       }
       inFlightTailKeysRef.current.add(tailKey);
       const args: Record<string, unknown> = { logPath: selectedSavedLogPath };
-      if (activeProjectDir) {
-        args.projectDir = activeProjectDir;
+      if (savedLogProjectDir) {
+        args.projectDir = savedLogProjectDir;
       }
       void queue
         .enqueueInteractive(() =>
@@ -1740,15 +2027,19 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     if (!effectiveTaskId || !selectedLogPath) {
       return;
     }
-    if ((taskLogs[effectiveTaskId]?.lines.length ?? 0) > 0) {
+    const forceReload = forceReloadTailTaskIdsRef.current.has(effectiveTaskId);
+    if (!forceReload && (taskLogs[effectiveTaskId]?.lines.length ?? 0) > 0) {
       return;
     }
-    const tailKey = `task:${activeProjectDir ?? ""}:${effectiveTaskId}:${selectedLogPath}`;
+    const tailKey = `task:${effectiveTaskProjectDir ?? ""}:${effectiveTaskId}:${selectedLogPath}`;
     if (
       inFlightTailKeysRef.current.has(tailKey) ||
-      loadedTailKeysRef.current.has(tailKey)
+      (!forceReload && loadedTailKeysRef.current.has(tailKey))
     ) {
       return;
+    }
+    if (forceReload) {
+      forceReloadTailTaskIdsRef.current.delete(effectiveTaskId);
     }
     inFlightTailKeysRef.current.add(tailKey);
     const args: Record<string, unknown> = {
@@ -1756,8 +2047,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     };
     if (selectedTask?.taskId) args.taskId = selectedTask.taskId;
     if (selectedCommand?.id) args.commandId = selectedCommand.id;
-    if (activeProjectDir) args.projectDir = activeProjectDir;
+    if (effectiveTaskProjectDir) args.projectDir = effectiveTaskProjectDir;
 
+    const shouldReplaceExisting = forceReload;
     void queue
       .enqueueInteractive(() =>
         app.callServerTool({
@@ -1777,7 +2069,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         const loadedLines = splitLogLines(parsed.text);
         setTaskLogs((prev) => {
           const existing = prev[effectiveTaskId];
-          if (existing && existing.lines.length > 0) {
+          if (!shouldReplaceExisting && existing && existing.lines.length > 0) {
             return prev;
           }
           return {
@@ -1797,10 +2089,13 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       });
   }, [
     activeProjectDir,
+    activeSavedLogEntry?.projectDir,
     app,
     effectiveTaskId,
+    effectiveTaskProjectDir,
     isConnected,
     isViewingSavedLog,
+    liveTailRefreshTick,
     queue,
     savedLogContents,
     selectedCommand?.id,
@@ -1824,13 +2119,31 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       if (!app) {
         return;
       }
+      const effectivePatch =
+        surfaceModeRef.current === "aux_pane"
+          ? {
+              ...(patch.hasLogsOnly !== undefined
+                ? { hasLogsOnly: patch.hasLogsOnly }
+                : {}),
+              ...(patch.sourceFilter !== undefined
+                ? { sourceFilter: patch.sourceFilter }
+                : {}),
+              ...(patch.selectedEnvs !== undefined
+                ? { selectedEnvs: patch.selectedEnvs }
+                : {}),
+            }
+          : patch;
+      if (Object.keys(effectivePatch).length === 0) {
+        return;
+      }
+
       setIsSavingPrefs(true);
       setActionError(null);
       try {
         const saveRes = await queue.enqueueInteractive(() =>
           app.callServerTool({
             name: "pio_app_save_prefs",
-            arguments: patch,
+            arguments: effectivePatch,
           }),
         );
         if (!isMountedRef.current) {
@@ -1850,12 +2163,12 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         } else {
           const merged: CockpitPrefs = {
             ...prefsRef.current,
-            ...patch,
-            ...(patch.selectedEnvs
+            ...effectivePatch,
+            ...(effectivePatch.selectedEnvs
               ? {
                   selectedEnvs: {
                     ...(prefsRef.current.selectedEnvs ?? {}),
-                    ...patch.selectedEnvs,
+                    ...effectivePatch.selectedEnvs,
                   },
                 }
               : {}),
@@ -1864,22 +2177,32 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           setPrefs(merged);
         }
 
-        if (patch.activeWorkspace !== undefined) {
-          activeProjectDirRef.current = patch.activeWorkspace;
-          setActiveProjectDir(patch.activeWorkspace);
+        if (effectivePatch.activeWorkspace !== undefined) {
+          const isAllScope =
+            effectivePatch.activeWorkspace === ALL_WORKSPACES_SCOPE;
+          const nextDir = isAllScope ? null : effectivePatch.activeWorkspace;
+          const nextScope: CockpitWorkspaceScope = isAllScope
+            ? "all"
+            : "workspace";
+          workspaceScopeRef.current = nextScope;
+          setWorkspaceScope(nextScope);
+          activeProjectDirRef.current = nextDir;
+          setActiveProjectDir(nextDir);
           setSelectedEnv("");
+          setDrawerWorkspace("");
           selectedTaskIdRef.current = null;
           setSelectedTaskId(null);
           setSelectedSavedLogPath("");
           setSavedLogContents({});
           loadedTailKeysRef.current.clear();
+          forceReloadTailTaskIdsRef.current.clear();
           setDrawer(INITIAL_DRAWER_STATE);
           setLogOpenNotice(null);
         }
 
         await fetchSnapshot(
           targetProjectDir ? { projectDir: targetProjectDir } : {},
-          { forceApply: patch.activeWorkspace !== undefined },
+          { forceApply: effectivePatch.activeWorkspace !== undefined },
         );
       } catch (err) {
         if (!isMountedRef.current) {
@@ -1898,11 +2221,15 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   );
 
   const handleWorkspaceChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    if (!isGlobalSurface) {
+      return;
+    }
     const nextWorkspace = event.target.value;
     if (!nextWorkspace) {
       return;
     }
     setSelectedEnv("");
+    setDrawerWorkspace("");
     void persistPrefsAndRefresh(
       { activeWorkspace: nextWorkspace },
       nextWorkspace,
@@ -1910,11 +2237,14 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   };
 
   const handleAutoTrackToggle = (event: ChangeEvent<HTMLInputElement>) => {
+    if (!isGlobalSurface) {
+      return;
+    }
     const nextAutoTrack = event.target.checked;
     setPrefs((prev) => ({ ...prev, autoTrack: nextAutoTrack }));
     void persistPrefsAndRefresh(
       { autoTrack: nextAutoTrack },
-      activeProjectDir,
+      snapshotProjectArg ?? null,
     );
   };
 
@@ -1923,7 +2253,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     setPrefs((prev) => ({ ...prev, hasLogsOnly: nextHasLogsOnly }));
     void persistPrefsAndRefresh(
       { hasLogsOnly: nextHasLogsOnly },
-      activeProjectDir,
+      snapshotProjectArg ?? null,
     );
   };
 
@@ -1932,13 +2262,13 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     setPrefs((prev) => ({ ...prev, sourceFilter: nextFilter }));
     void persistPrefsAndRefresh(
       { sourceFilter: nextFilter },
-      activeProjectDir,
+      snapshotProjectArg ?? null,
     );
   };
 
   const handleRefresh = () => {
     void fetchSnapshot(
-      activeProjectDir ? { projectDir: activeProjectDir } : {},
+      snapshotProjectArg ? { projectDir: snapshotProjectArg } : {},
       { forceApply: true },
     );
   };
@@ -2040,6 +2370,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         loading: true,
         taskId: params.taskId,
         commandId: params.commandId,
+        projectDir: params.projectDir,
         requestedLogPath: params.logPath,
         logPath: params.logPath ?? null,
         text: "",
@@ -2133,7 +2464,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       await readTailIntoDrawer({
         taskId: isViewingSavedLog ? undefined : selectedTask?.taskId,
         commandId: isViewingSavedLog ? undefined : selectedCommand?.id,
-        projectDir: activeProjectDir ?? undefined,
+        projectDir: effectivePanel2ProjectDir ?? undefined,
         logPath: targetLogPath,
       });
     } finally {
@@ -2159,12 +2490,28 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
 
   const spoolerEntries = Object.entries(spoolers);
 
+  const defaultDrawerWorkspace =
+    selectedCommand?.projectDir &&
+    workspaceOptions.includes(selectedCommand.projectDir)
+      ? selectedCommand.projectDir
+      : (selectedCommand?.projectDir ?? workspaces[0] ?? "");
+  const drawerEffectiveProjectDir = isAllWorkspacesMode
+    ? drawerWorkspace && workspaceOptions.includes(drawerWorkspace)
+      ? drawerWorkspace
+      : defaultDrawerWorkspace
+    : (activeProjectDir ?? "");
+  const canLaunchTask =
+    isConnected &&
+    (Boolean(activeProjectDir) ||
+      (isAllWorkspacesMode && workspaces.length > 0));
+
   const availableEnvs = useMemo(
     () => projectContext?.environments ?? [],
     [projectContext?.environments],
   );
-  const savedWorkspaceEnv = activeProjectDir
-    ? prefs.selectedEnvs?.[activeProjectDir]
+  const envWorkspaceKey = drawerEffectiveProjectDir || activeProjectDir || "";
+  const savedWorkspaceEnv = envWorkspaceKey
+    ? prefs.selectedEnvs?.[envWorkspaceKey]
     : undefined;
   const effectiveEnv =
     selectedEnv && availableEnvs.includes(selectedEnv)
@@ -2182,19 +2529,19 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   const handleEnvironmentChange = (event: ChangeEvent<HTMLSelectElement>) => {
     const nextEnv = event.target.value;
     setSelectedEnv(nextEnv);
-    if (!activeProjectDir || !nextEnv) {
+    if (!envWorkspaceKey || !nextEnv) {
       return;
     }
     setPrefs((prev) => ({
       ...prev,
       selectedEnvs: {
         ...(prev.selectedEnvs ?? {}),
-        [activeProjectDir]: nextEnv,
+        [envWorkspaceKey]: nextEnv,
       },
     }));
     void persistPrefsAndRefresh(
-      { selectedEnvs: { [activeProjectDir]: nextEnv } },
-      activeProjectDir,
+      { selectedEnvs: { [envWorkspaceKey]: nextEnv } },
+      snapshotProjectArg ?? null,
     );
   };
 
@@ -2230,20 +2577,25 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       const parsed = parseManageWorkspacesResult(res.structuredContent);
       const nextDir = parsed?.activeProjectDir ?? dir;
       if (parsed) {
+        workspacesRef.current = parsed.workspaces;
         setWorkspaces(parsed.workspaces);
         if (parsed.prefs) {
           prefsRef.current = parsed.prefs;
           setPrefs(parsed.prefs);
         }
       }
+      workspaceScopeRef.current = "workspace";
+      setWorkspaceScope("workspace");
       activeProjectDirRef.current = nextDir;
       setActiveProjectDir(nextDir);
       setSelectedEnv("");
+      setDrawerWorkspace("");
       selectedTaskIdRef.current = null;
       setSelectedTaskId(null);
       setSelectedSavedLogPath("");
       setSavedLogContents({});
       loadedTailKeysRef.current.clear();
+      forceReloadTailTaskIdsRef.current.clear();
       setDrawer(INITIAL_DRAWER_STATE);
       setLogOpenNotice(null);
       setProjectContextDetails(undefined);
@@ -2271,7 +2623,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   };
 
   const handleRemoveWorkspace = async () => {
-    if (!app || !activeProjectDir) {
+    if (!app || !activeProjectDir || workspaceScope === "all") {
       return;
     }
     setIsManagingWorkspace(true);
@@ -2296,29 +2648,44 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       const parsed = parseManageWorkspacesResult(res.structuredContent);
       const nextDir = parsed ? parsed.activeProjectDir : null;
       if (parsed) {
+        workspacesRef.current = parsed.workspaces;
         setWorkspaces(parsed.workspaces);
         if (parsed.prefs) {
           prefsRef.current = parsed.prefs;
           setPrefs(parsed.prefs);
         }
       }
+      const nextScope: CockpitWorkspaceScope = nextDir
+        ? "workspace"
+        : isGlobalSurface && (parsed?.workspaces.length ?? 0) > 0
+          ? "all"
+          : "unbound";
+      workspaceScopeRef.current = nextScope;
+      setWorkspaceScope(nextScope);
       activeProjectDirRef.current = nextDir;
       setActiveProjectDir(nextDir);
       setSelectedEnv("");
+      setDrawerWorkspace("");
       selectedTaskIdRef.current = null;
       setSelectedTaskId(null);
       setSelectedSavedLogPath("");
       setSavedLogContents({});
       loadedTailKeysRef.current.clear();
+      forceReloadTailTaskIdsRef.current.clear();
       setDrawer(INITIAL_DRAWER_STATE);
       setLogOpenNotice(null);
       setProjectContextDetails(undefined);
       setDepsCheckResult(undefined);
       setInstalledLibsResult(undefined);
 
-      await fetchSnapshot(nextDir ? { projectDir: nextDir } : {}, {
-        forceApply: true,
-      });
+      await fetchSnapshot(
+        nextDir
+          ? { projectDir: nextDir }
+          : nextScope === "all"
+            ? { projectDir: ALL_WORKSPACES_SCOPE }
+            : {},
+        { forceApply: true },
+      );
       pollerRef.current?.notifyActivity();
     } catch (err) {
       if (!isMountedRef.current) {
@@ -2335,7 +2702,8 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
   };
 
   const runLauncherCommand = async (actionConfig: LauncherActionConfig) => {
-    if (!app || !activeProjectDir) {
+    const targetProjectDir = drawerEffectiveProjectDir;
+    if (!app || !targetProjectDir) {
       return;
     }
     const { tool: toolName, label } = actionConfig;
@@ -2344,7 +2712,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     setActionError(null);
     let hadError = false;
     const args: Record<string, unknown> = {
-      projectDir: activeProjectDir,
+      projectDir: targetProjectDir,
       ...(effectiveEnv ? { environment: effectiveEnv } : {}),
     };
     if (
@@ -2389,7 +2757,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         setShowTaskDrawer(false);
       }
       await fetchSnapshot(
-        activeProjectDir ? { projectDir: activeProjectDir } : {},
+        snapshotProjectArg ? { projectDir: snapshotProjectArg } : {},
         { forceApply: true, preserveActionError: hadError },
       );
       pollerRef.current?.notifyActivity();
@@ -2421,7 +2789,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           arguments: {
             action: "cancel_task",
             taskId: effectiveTaskId,
-            ...(activeProjectDir ? { projectDir: activeProjectDir } : {}),
+            ...(effectiveTaskProjectDir
+              ? { projectDir: effectiveTaskProjectDir }
+              : {}),
           },
         }),
       );
@@ -2437,7 +2807,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         setLauncherNotice(`Cancelled ${effectiveTaskId}.`);
       }
       await fetchSnapshot(
-        activeProjectDir ? { projectDir: activeProjectDir } : {},
+        snapshotProjectArg ? { projectDir: snapshotProjectArg } : {},
         { forceApply: true, preserveActionError: hadError },
       );
       pollerRef.current?.notifyActivity();
@@ -2483,7 +2853,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         );
       }
       await fetchSnapshot(
-        activeProjectDir ? { projectDir: activeProjectDir } : {},
+        snapshotProjectArg ? { projectDir: snapshotProjectArg } : {},
         { forceApply: true, preserveActionError: hadError },
       );
       pollerRef.current?.notifyActivity();
@@ -2635,7 +3005,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       }
       await readTailIntoDrawer({
         logPath: spoolLogPath,
-        projectDir: projectDir ?? activeProjectDir ?? undefined,
+        projectDir: projectDir ?? effectivePanel2ProjectDir ?? undefined,
       });
     } finally {
       if (isMountedRef.current) {
@@ -2821,57 +3191,62 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           </button>
         </div>
 
-        <div className="agy-cockpit-controls">
-          <label className="agy-field">
-            <span className="agy-field-label">Workspace</span>
-            <select
-              aria-label="Active workspace"
-              className="agy-select agy-cockpit-ws-select"
-              value={activeProjectDir ?? ""}
-              onChange={handleWorkspaceChange}
+        {isGlobalSurface ? (
+          <div className="agy-cockpit-controls">
+            <label className="agy-field">
+              <span className="agy-field-label">Workspace</span>
+              <select
+                aria-label="Active workspace"
+                className="agy-select agy-cockpit-ws-select"
+                value={
+                  workspaceScope === "all"
+                    ? ALL_WORKSPACES_SCOPE
+                    : (activeProjectDir ?? "")
+                }
+                onChange={handleWorkspaceChange}
+                disabled={
+                  !isConnected ||
+                  isSavingPrefs ||
+                  isManagingWorkspace ||
+                  workspaceOptions.length === 0
+                }
+              >
+                <option value={ALL_WORKSPACES_SCOPE}>All Workspaces</option>
+                {workspaceOptions.map((dir) => (
+                  <option key={dir} value={dir}>
+                    {formatWorkspaceLabel(dir)}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="button"
+              className="agy-btn agy-btn--xs"
+              onClick={() => setShowAddWorkspace((prev) => !prev)}
+              disabled={!isConnected || isManagingWorkspace}
+            >
+              + Add Workspace
+            </button>
+
+            <button
+              type="button"
+              className="agy-btn agy-btn--xs"
+              onClick={() => void handleRemoveWorkspace()}
               disabled={
                 !isConnected ||
-                isSavingPrefs ||
+                workspaceScope === "all" ||
+                !activeProjectDir ||
                 isManagingWorkspace ||
-                workspaceOptions.length === 0
+                isSavingPrefs
               }
             >
-              {workspaceOptions.length === 0 ? (
-                <option value="">No workspaces registered</option>
-              ) : null}
-              {workspaceOptions.map((dir) => (
-                <option key={dir} value={dir}>
-                  {formatWorkspaceLabel(dir)}
-                </option>
-              ))}
-            </select>
-          </label>
+              Remove
+            </button>
+          </div>
+        ) : null}
 
-          <button
-            type="button"
-            className="agy-btn agy-btn--xs"
-            onClick={() => setShowAddWorkspace((prev) => !prev)}
-            disabled={!isConnected || isManagingWorkspace}
-          >
-            + Add Workspace
-          </button>
-
-          <button
-            type="button"
-            className="agy-btn agy-btn--xs"
-            onClick={() => void handleRemoveWorkspace()}
-            disabled={
-              !isConnected ||
-              !activeProjectDir ||
-              isManagingWorkspace ||
-              isSavingPrefs
-            }
-          >
-            Remove
-          </button>
-        </div>
-
-        {showAddWorkspace && (
+        {isGlobalSurface && showAddWorkspace && (
           <form
             className="agy-cockpit-ws-add-form"
             aria-label="Add workspace form"
@@ -2912,40 +3287,56 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
           </form>
         )}
 
-        {(activeProjectDir || projectContext) && (
+        {(isAllWorkspacesMode || activeProjectDir || projectContext) && (
           <div className="agy-cockpit-context-bar">
-            {activeProjectDir ? (
-              <span className="agy-mono agy-cockpit-path" title={activeProjectDir}>
-                {activeProjectDir}
-              </span>
-            ) : null}
-            {projectContext?.defaultEnvironment ? (
+            {isAllWorkspacesMode ? (
               <span className="agy-badge agy-badge--info">
-                Default: {projectContext.defaultEnvironment}
+                All Workspaces · {workspaces.length}{" "}
+                {workspaces.length === 1 ? "workspace" : "workspaces"}
               </span>
-            ) : null}
-            {projectContext?.environments &&
-            projectContext.environments.length > 0 ? (
-              <span className="agy-badge">
-                Envs: {projectContext.environments.join(", ")}
-              </span>
-            ) : null}
-            {projectContext?.board ? (
-              <span className="agy-badge">Board: {projectContext.board}</span>
-            ) : null}
-            {projectContext?.sourceFiles ? (
-              <span className="agy-badge">
-                Sources: {projectContext.sourceFiles.length}
-              </span>
-            ) : null}
-            {projectContext?.cacheReady ? (
-              <span className="agy-badge agy-badge--success">Cache ready</span>
-            ) : null}
-            {projectContext && !projectContext.hasPlatformioIni ? (
-              <span className="agy-badge agy-badge--warning">
-                Missing platformio.ini
-              </span>
-            ) : null}
+            ) : (
+              <>
+                {activeProjectDir ? (
+                  <span
+                    className="agy-mono agy-cockpit-path"
+                    title={activeProjectDir}
+                  >
+                    {activeProjectDir}
+                  </span>
+                ) : null}
+                {projectContext?.defaultEnvironment ? (
+                  <span className="agy-badge agy-badge--info">
+                    Default: {projectContext.defaultEnvironment}
+                  </span>
+                ) : null}
+                {projectContext?.environments &&
+                projectContext.environments.length > 0 ? (
+                  <span className="agy-badge">
+                    Envs: {projectContext.environments.join(", ")}
+                  </span>
+                ) : null}
+                {projectContext?.board ? (
+                  <span className="agy-badge">
+                    Board: {projectContext.board}
+                  </span>
+                ) : null}
+                {projectContext?.sourceFiles ? (
+                  <span className="agy-badge">
+                    Sources: {projectContext.sourceFiles.length}
+                  </span>
+                ) : null}
+                {projectContext?.cacheReady ? (
+                  <span className="agy-badge agy-badge--success">
+                    Cache ready
+                  </span>
+                ) : null}
+                {projectContext && !projectContext.hasPlatformioIni ? (
+                  <span className="agy-badge agy-badge--warning">
+                    Missing platformio.ini
+                  </span>
+                ) : null}
+              </>
+            )}
             <button
               type="button"
               className={`agy-btn agy-btn--xs agy-config-pill ${
@@ -3054,7 +3445,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                 className="agy-btn agy-btn--xs agy-btn--primary"
                 aria-expanded={showTaskDrawer}
                 aria-controls="cockpit-new-task-drawer"
-                disabled={!isConnected || !activeProjectDir}
+                disabled={!canLaunchTask}
                 onClick={() => setShowTaskDrawer((prev) => !prev)}
               >
                 <TaskIcon kind="new-task" />
@@ -3079,11 +3470,14 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
               const showFullCleanOption = launcherAction === "clean";
               const isSubmitDisabled =
                 !isConnected ||
-                !activeProjectDir ||
+                !drawerEffectiveProjectDir ||
                 runningLauncherAction !== null ||
                 (launcherAction === "flash" && devices.length === 0);
               const summaryParts = [
                 activeActionConfig.label,
+                ...(isAllWorkspacesMode && drawerEffectiveProjectDir
+                  ? [`Workspace: ${getLogBasename(drawerEffectiveProjectDir)}`]
+                  : []),
                 `Env: ${effectiveEnv || "Default"}`,
               ];
               if (requiresPort) {
@@ -3161,6 +3555,36 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                   </div>
 
                   <div className="agy-task-drawer-fields">
+                    {isAllWorkspacesMode ? (
+                      <label className="agy-field agy-field--inline">
+                        <span className="agy-field-label">Workspace</span>
+                        <select
+                          aria-label="Target workspace"
+                          className="agy-select"
+                          value={drawerEffectiveProjectDir}
+                          onChange={(event) => {
+                            setDrawerWorkspace(event.target.value);
+                            setSelectedEnv("");
+                          }}
+                          disabled={
+                            !isConnected ||
+                            runningLauncherAction !== null ||
+                            workspaceOptions.length === 0
+                          }
+                        >
+                          {workspaceOptions.length === 0 ? (
+                            <option value="">No workspaces registered</option>
+                          ) : (
+                            workspaceOptions.map((dir) => (
+                              <option key={dir} value={dir}>
+                                {formatWorkspaceLabel(dir)}
+                              </option>
+                            ))
+                          )}
+                        </select>
+                      </label>
+                    ) : null}
+
                     <label className="agy-field agy-field--inline">
                       <span className="agy-field-label">Environment</span>
                       <select
@@ -3352,19 +3776,29 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
               <span>Has logs</span>
             </label>
 
-            <label className="agy-checkbox-label">
-              <input
-                type="checkbox"
-                aria-label="Auto-track active workspace and task"
-                checked={autoTrack}
-                onChange={handleAutoTrackToggle}
-                disabled={!isConnected || isSavingPrefs}
-              />
-              <span>Auto-track</span>
-            </label>
+            {isGlobalSurface ? (
+              <label className="agy-checkbox-label">
+                <input
+                  type="checkbox"
+                  aria-label="Auto-track active workspace and task"
+                  checked={autoTrack}
+                  onChange={handleAutoTrackToggle}
+                  disabled={!isConnected || isSavingPrefs}
+                />
+                <span>Auto-track</span>
+              </label>
+            ) : null}
           </div>
 
-          {filteredCommands.length === 0 ? (
+          {isUnbound ? (
+            <div className="agy-unbound-state" role="status">
+              <p className="agy-unbound-state-title">No activity available</p>
+              <p className="agy-unbound-state-note">
+                This side pane binds automatically when a PlatformIO tool runs
+                in this conversation.
+              </p>
+            </div>
+          ) : filteredCommands.length === 0 ? (
             <p className="agy-empty-note">
               No tasks match the current workspace and source filter.
             </p>
@@ -3377,6 +3811,12 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                   cmd.commandDesc,
                   cmd.tasks[0]?.type,
                 );
+                const workspacePillLabel = isAllWorkspacesMode
+                  ? (cmd.projectName ??
+                      (cmd.projectDir
+                        ? formatWorkspaceLabel(cmd.projectDir)
+                        : undefined))
+                  : undefined;
 
                 if (cmd.tasks.length <= 1) {
                   const singleTask = cmd.tasks.length === 1 ? cmd.tasks[0] : null;
@@ -3431,6 +3871,14 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                         ) : null}
                       </button>
                       <div className="agy-command-trailing">
+                        {workspacePillLabel ? (
+                          <span
+                            className="agy-workspace-pill"
+                            title={cmd.projectDir ?? workspacePillLabel}
+                          >
+                            {workspacePillLabel}
+                          </span>
+                        ) : null}
                         {statusBadgeLabel !== null ? (
                           <span
                             className={`agy-badge ${getStatusBadgeClass(cardStatus)}`}
@@ -3500,6 +3948,14 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                         ) : null}
                       </div>
                       <div className="agy-command-trailing">
+                        {workspacePillLabel ? (
+                          <span
+                            className="agy-workspace-pill"
+                            title={cmd.projectDir ?? workspacePillLabel}
+                          >
+                            {workspacePillLabel}
+                          </span>
+                        ) : null}
                         {parentStatusBadgeLabel !== null ? (
                           <span
                             className={`agy-badge ${getStatusBadgeClass(cmd.status)}`}
@@ -3663,8 +4119,10 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                     <option value="">Follow selected task</option>
                     {savedLogs.map((entry) => (
                       <option key={entry.path} value={entry.path}>
-                        [{entry.category}] {entry.name} (
-                        {formatCompactBytes(entry.sizeBytes)})
+                        {isAllWorkspacesMode && entry.projectName
+                          ? `[${entry.projectName} · ${entry.category}] `
+                          : `[${entry.category}] `}
+                        {entry.name} ({formatCompactBytes(entry.sizeBytes)})
                       </option>
                     ))}
                   </select>
@@ -4341,7 +4799,8 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                   void readTailIntoDrawer({
                     taskId: drawer.taskId,
                     commandId: drawer.commandId,
-                    projectDir: activeProjectDir ?? undefined,
+                    projectDir:
+                      drawer.projectDir ?? effectivePanel2ProjectDir ?? undefined,
                     logPath: drawer.requestedLogPath,
                   })
                 }

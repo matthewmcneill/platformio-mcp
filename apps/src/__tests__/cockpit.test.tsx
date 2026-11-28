@@ -283,7 +283,9 @@ describe("CockpitApp", () => {
     const snapshotCalls = host.toolCalls.filter(
       (call) => call.name === "pio_app_snapshot",
     );
-    expect(snapshotCalls).toEqual([{ name: "pio_app_snapshot", arguments: {} }]);
+    expect(snapshotCalls).toEqual([
+      { name: "pio_app_snapshot", arguments: { surface: "aux_pane" } },
+    ]);
 
     // Verify projectContext summary badges and hardware/lock custody rack.
     expect(screen.getByText("Default: esp32s3")).toBeInTheDocument();
@@ -547,6 +549,7 @@ describe("CockpitApp", () => {
     });
 
     const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
       onToolCall: (name, args) => {
         if (name === "pio_app_snapshot") {
           const isStm = args.projectDir === "/Users/dev/stm32-blink";
@@ -608,7 +611,7 @@ describe("CockpitApp", () => {
     });
     expect(host.toolCalls).toContainEqual({
       name: "pio_app_snapshot",
-      arguments: { projectDir: "/Users/dev/stm32-blink" },
+      arguments: { projectDir: "/Users/dev/stm32-blink", surface: "global" },
     });
 
     // Toggle sourceFilter -> calls pio_app_save_prefs + filters command list.
@@ -990,6 +993,7 @@ describe("CockpitApp", () => {
     let workspaces = ["/Users/dev/esp32-sensor", "/Users/dev/stm32-blink"];
 
     const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
       onToolCall: (name, args) => {
         if (name === "pio_app_snapshot") {
           return {
@@ -1100,6 +1104,7 @@ describe("CockpitApp", () => {
     let savedEnvs: Record<string, string> | undefined;
 
     const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
       onToolCall: (name, args) => {
         if (name === "pio_app_snapshot") {
           return {
@@ -1919,6 +1924,7 @@ describe("CockpitApp", () => {
     ];
 
     const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
       onToolCall: (name) => {
         if (name === "pio_app_snapshot") {
           return {
@@ -2466,6 +2472,7 @@ describe("CockpitApp", () => {
     });
 
     const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
       onToolCall: (name, args) => {
         if (name === "pio_app_snapshot") {
           const isStm = args.projectDir === "/Users/dev/stm32-blink";
@@ -3391,5 +3398,547 @@ describe("CockpitApp", () => {
     ).toHaveAttribute("aria-expanded", "true");
     expect(within(logsPanel).getByText("Parameters Sent")).toBeInTheDocument();
     expect(within(logsPanel).getByText("9912")).toBeInTheDocument();
+  });
+
+  it("supports Global All Workspaces mode (pills, multi-project Panel 2 resolution, drawer target workspace, and __all__ switch)", async () => {
+    const espDir = "/Users/dev/esp32-sensor";
+    const stmDir = "/Users/dev/stm32-blink";
+    const espLog = `${espDir}/.pio-mcp-workspace/logs/build-esp.log`;
+    const stmSavedLog = `${stmDir}/.pio-mcp-workspace/logs/build/stm-saved.log`;
+
+    const allWorkspacesSnapshot = makeBaseSnapshot({
+      workspaceScope: "all",
+      activeProjectDir: null,
+      workspaces: [espDir, stmDir],
+      projectContext: undefined,
+      prefs: {
+        activeWorkspace: "__all__",
+        autoTrack: true,
+        sourceFilter: "all",
+      },
+      commands: [
+        {
+          id: "cmd-esp-1",
+          commandDesc: "pio run -e esp32s3",
+          timestamp: 1700000005000,
+          status: "success",
+          mcpToolName: "pio_build",
+          source: "agent",
+          projectDir: espDir,
+          projectName: "esp32-sensor",
+          tasks: [
+            {
+              taskId: "task-esp-1",
+              type: "build",
+              status: "success",
+              exitCode: 0,
+              logPaths: [espLog],
+            },
+          ],
+        },
+        {
+          id: "cmd-stm-1",
+          commandDesc: "pio test -e nucleo_f401re",
+          timestamp: 1700000004000,
+          status: "running",
+          mcpToolName: "pio_test",
+          source: "dashboard",
+          projectDir: stmDir,
+          tasks: [
+            {
+              taskId: "task-stm-1",
+              type: "test",
+              status: "running",
+            },
+          ],
+        },
+      ],
+      savedLogs: [
+        {
+          path: stmSavedLog,
+          name: "stm-saved.log",
+          category: "build",
+          sizeBytes: 512,
+          mtimeMs: 1700000003000,
+          projectDir: stmDir,
+          projectName: "stm32-blink",
+        },
+      ],
+    });
+
+    let activeScope: "all" | "workspace" = "all";
+    const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          if (args.projectDir === espDir) {
+            activeScope = "workspace";
+            return {
+              content: [{ type: "text", text: "Snapshot workspace" }],
+              structuredContent: makeBaseSnapshot({
+                workspaceScope: "workspace",
+                activeProjectDir: espDir,
+                workspaces: [espDir, stmDir],
+              }),
+            };
+          }
+          activeScope = "all";
+          return {
+            content: [{ type: "text", text: "Snapshot all" }],
+            structuredContent: allWorkspacesSnapshot,
+          };
+        }
+        if (name === "pio_app_save_prefs") {
+          return {
+            content: [{ type: "text", text: "Saved" }],
+            structuredContent: {
+              saved: true,
+              updatedAt: "2026-11-28T11:00:00.000Z",
+              prefs: {
+                activeWorkspace:
+                  (args.activeWorkspace as string | undefined) ?? "__all__",
+                autoTrack: true,
+                sourceFilter: "all",
+              },
+            },
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          return {
+            content: [{ type: "text", text: "Tail" }],
+            structuredContent: {
+              logPath: args.logPath ?? espLog,
+              text:
+                args.logPath === stmSavedLog
+                  ? "STM_SAVED_LOG_LINE"
+                  : "ESP_BUILD_LOG_LINE",
+              bytesReturned: 18,
+              truncated: false,
+            },
+          };
+        }
+        if (name === "pio_task_control" || name === "pio_build") {
+          return {
+            content: [{ type: "text", text: "OK" }],
+            structuredContent: { success: true },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: activeScope === "all" ? 3 : 4 },
+        };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("All Workspaces · 2 workspaces")).toBeInTheDocument();
+    });
+
+    expect(host.toolCalls).toContainEqual({
+      name: "pio_app_snapshot",
+      arguments: { surface: "global" },
+    });
+
+    const wsSelect = screen.getByLabelText("Active workspace") as HTMLSelectElement;
+    expect(wsSelect.value).toBe("__all__");
+    expect(screen.getByRole("button", { name: "Remove" })).toBeDisabled();
+
+    // Workspace pills render on Task Stream cards (both projectName and formatWorkspaceLabel fallback).
+    const pills = Array.from(container.querySelectorAll(".agy-workspace-pill")).map(
+      (el) => el.textContent,
+    );
+    expect(pills).toContain("esp32-sensor");
+    expect(pills.some((text) => text?.includes("stm32-blink"))).toBe(true);
+
+    // Panel 2 resolves pio_app_read_log_tail projectDir from selected task's projectDir.
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_read_log_tail",
+        arguments: {
+          logPath: espLog,
+          taskId: "task-esp-1",
+          commandId: "cmd-esp-1",
+          projectDir: espDir,
+        },
+      });
+    });
+
+    // Selecting a running task from stm32-blink resolves Cancel projectDir and drawer default workspace to stmDir.
+    fireEvent.click(document.querySelector('button[data-task-id="task-stm-1"]')!);
+
+    // New Task drawer is enabled in All Workspaces mode with Target workspace defaulting to selected task's projectDir.
+    const newTaskBtn = screen.getByRole("button", { name: "New Task" });
+    expect(newTaskBtn).toBeEnabled();
+    fireEvent.click(newTaskBtn);
+    const targetWsSelect = screen.getByLabelText("Target workspace") as HTMLSelectElement;
+    expect(targetWsSelect.value).toBe(stmDir);
+    fireEvent.change(targetWsSelect, { target: { value: espDir } });
+    fireEvent.click(screen.getByRole("button", { name: "Run Build" }));
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_build",
+        arguments: {
+          projectDir: espDir,
+        },
+      });
+    });
+
+    // Cancel running task from stm32-blink -> passes projectDir: stmDir.
+    fireEvent.click(document.querySelector('button[data-task-id="task-stm-1"]')!);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_task_control",
+        arguments: {
+          action: "cancel_task",
+          taskId: "task-stm-1",
+          projectDir: stmDir,
+        },
+      });
+    });
+
+    // Saved logs dropdown resolves entry's projectDir to stmDir.
+    const savedSelect = screen.getByLabelText("Saved workspace logs");
+    fireEvent.change(savedSelect, { target: { value: stmSavedLog } });
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_read_log_tail",
+        arguments: {
+          logPath: stmSavedLog,
+          projectDir: stmDir,
+        },
+      });
+    });
+
+    // Switch to single workspace, then back to All Workspaces ("__all__").
+    fireEvent.change(wsSelect, { target: { value: espDir } });
+    await waitFor(() => {
+      expect(wsSelect.value).toBe(espDir);
+    });
+    fireEvent.change(wsSelect, { target: { value: "__all__" } });
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_save_prefs",
+        arguments: { activeWorkspace: "__all__" },
+      });
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_snapshot",
+        arguments: { projectDir: "__all__", surface: "global" },
+      });
+      expect(wsSelect.value).toBe("__all__");
+    });
+  });
+
+  it("enforces Side Pane (aux_pane) isolation: hides Global controls, shows unbound notice, ignores lastWorkspaceDir, and smart-selects tasks", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let pollStage = 0;
+
+    const boundCommands = [
+      {
+        id: "cmd-old",
+        commandDesc: "pio check -e esp32s3",
+        timestamp: 1700000001000,
+        status: "success",
+        mcpToolName: "pio_check",
+        source: "agent",
+        tasks: [{ taskId: "task-old", type: "check", status: "success", exitCode: 0 }],
+      },
+      {
+        id: "cmd-older",
+        commandDesc: "pio device list",
+        timestamp: 1700000000500,
+        status: "success",
+        mcpToolName: "pio_devices",
+        source: "agent",
+        tasks: [{ taskId: "task-older", type: "device", status: "success", exitCode: 0 }],
+      },
+    ];
+
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Unbound snapshot" }],
+            structuredContent: makeBaseSnapshot({
+              workspaceScope: "unbound",
+              activeProjectDir: null,
+              workspaces: ["/Users/dev/esp32-sensor", "/Users/dev/stm32-blink"],
+              commands: [],
+              savedLogs: [],
+              projectContext: undefined,
+              revision: 1,
+            }),
+          };
+        }
+        if (name === "pio_app_poll_delta") {
+          pollStage += 1;
+          expect(args.surface).toBe("aux_pane");
+          if (pollStage === 1) {
+            // Unbound -> binds via delta.activeProjectDir, while ignoring cross-process lastWorkspaceDir.
+            return {
+              content: [{ type: "text", text: "Bound" }],
+              structuredContent: {
+                unchanged: false,
+                revision: 2,
+                workspaceScope: "workspace",
+                activeProjectDir: "/Users/dev/esp32-sensor",
+                lastWorkspaceDir: "/Users/dev/other-repo",
+                dirty: { commands: true, workspaces: true },
+                commands: boundCommands,
+              },
+            };
+          }
+          if (pollStage === 2) {
+            // New top command arrives while previous top (task-old) was selected -> auto-selects cmd-new.
+            return {
+              content: [{ type: "text", text: "New top" }],
+              structuredContent: {
+                unchanged: false,
+                revision: 3,
+                workspaceScope: "workspace",
+                activeProjectDir: "/Users/dev/esp32-sensor",
+                lastWorkspaceDir: "/Users/dev/other-repo",
+                dirty: { commands: true },
+                commands: [
+                  {
+                    id: "cmd-new",
+                    commandDesc: "pio run -e esp32s3",
+                    timestamp: 1700000002000,
+                    status: "success",
+                    mcpToolName: "pio_build",
+                    source: "agent",
+                    tasks: [{ taskId: "task-new", type: "build", status: "success", exitCode: 0 }],
+                  },
+                  ...boundCommands,
+                ],
+              },
+            };
+          }
+          if (pollStage === 3) {
+            // Another command arrives while user selected older task (task-older) -> preserves task-older!
+            return {
+              content: [{ type: "text", text: "Preserve manual" }],
+              structuredContent: {
+                unchanged: false,
+                revision: 4,
+                workspaceScope: "workspace",
+                activeProjectDir: "/Users/dev/esp32-sensor",
+                dirty: { commands: true },
+                commands: [
+                  {
+                    id: "cmd-newest",
+                    commandDesc: "pio test -e esp32s3",
+                    timestamp: 1700000003000,
+                    status: "success",
+                    mcpToolName: "pio_test",
+                    source: "agent",
+                    tasks: [{ taskId: "task-newest", type: "test", status: "success", exitCode: 0 }],
+                  },
+                  {
+                    id: "cmd-new",
+                    commandDesc: "pio run -e esp32s3",
+                    timestamp: 1700000002000,
+                    status: "success",
+                    mcpToolName: "pio_build",
+                    source: "agent",
+                    tasks: [{ taskId: "task-new", type: "build", status: "success", exitCode: 0 }],
+                  },
+                  ...boundCommands,
+                ],
+              },
+            };
+          }
+          return {
+            content: [{ type: "text", text: "unchanged" }],
+            structuredContent: { unchanged: true, revision: 4 },
+          };
+        }
+        return { content: [], structuredContent: {} };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={250}
+      />,
+    );
+
+    // Unbound state: hides Global controls and Auto-track, shows "No activity available", disables New Task.
+    await waitFor(() => {
+      expect(screen.getByText("No activity available")).toBeInTheDocument();
+    });
+    expect(screen.queryByLabelText("Active workspace")).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Add Workspace" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(
+      screen.queryByLabelText("Auto-track active workspace and task"),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "New Task" })).toBeDisabled();
+
+    // Poll 1: binds to /Users/dev/esp32-sensor and ignores lastWorkspaceDir (/Users/dev/other-repo).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(270);
+    });
+    await waitFor(() => {
+      expect(screen.getByText("/Users/dev/esp32-sensor")).toBeInTheDocument();
+      expect(screen.queryByText("/Users/dev/other-repo")).toBeNull();
+      expect(
+        document.querySelector('button[data-task-id="task-old"]'),
+      ).toHaveAttribute("aria-current", "true");
+    });
+
+    // Poll 2: previous top (task-old) was selected -> jumps to task-new.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(270);
+    });
+    await waitFor(() => {
+      expect(
+        document.querySelector('button[data-task-id="task-new"]'),
+      ).toHaveAttribute("aria-current", "true");
+    });
+
+    // User manually selects older task (task-older); Poll 3 must preserve task-older.
+    fireEvent.click(document.querySelector('button[data-task-id="task-older"]')!);
+    expect(
+      document.querySelector('button[data-task-id="task-older"]'),
+    ).toHaveAttribute("aria-current", "true");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(270);
+    });
+    await waitFor(() => {
+      expect(
+        document.querySelector('button[data-task-id="task-newest"]'),
+      ).toBeInTheDocument();
+      expect(
+        document.querySelector('button[data-task-id="task-older"]'),
+      ).toHaveAttribute("aria-current", "true");
+    });
+
+    // Zero pio_app_save_prefs calls with activeWorkspace or autoTrack.
+    const prefCalls = host.toolCalls.filter((c) => c.name === "pio_app_save_prefs");
+    expect(
+      prefCalls.some(
+        (c) => "activeWorkspace" in c.arguments || "autoTrack" in c.arguments,
+      ),
+    ).toBe(false);
+  });
+
+  it("refreshes inline Log Output and savedLogs when delta reports activeLogChanged: true", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const logPath = "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/live-build.log";
+    const newSavedLog =
+      "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/build/new-saved.log";
+    let tailFetchCount = 0;
+    let deltaSent = false;
+
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot" }],
+            structuredContent: makeBaseSnapshot({
+              commands: [
+                {
+                  id: "cmd-live",
+                  commandDesc: "pio run -e esp32s3",
+                  timestamp: 1700000005000,
+                  status: "running",
+                  mcpToolName: "pio_build",
+                  source: "agent",
+                  tasks: [
+                    {
+                      taskId: "task-live",
+                      type: "build",
+                      status: "running",
+                      logPaths: [logPath],
+                    },
+                  ],
+                },
+              ],
+              savedLogs: [],
+            }),
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          tailFetchCount += 1;
+          return {
+            content: [{ type: "text", text: "Tail" }],
+            structuredContent: {
+              logPath,
+              text:
+                tailFetchCount === 1
+                  ? "INITIAL_BUILD_LINE"
+                  : "INITIAL_BUILD_LINE\nCROSS_PROCESS_NEW_LINE",
+              bytesReturned: tailFetchCount === 1 ? 18 : 42,
+              truncated: false,
+            },
+          };
+        }
+        if (name === "pio_app_poll_delta") {
+          if (!deltaSent) {
+            expect(args.activeLogPath).toBe(logPath);
+            deltaSent = true;
+            return {
+              content: [{ type: "text", text: "Active log changed" }],
+              structuredContent: {
+                unchanged: false,
+                revision: 3,
+                activeLogChanged: true,
+                savedLogs: [
+                  {
+                    path: newSavedLog,
+                    name: "new-saved.log",
+                    category: "build",
+                    sizeBytes: 256,
+                    mtimeMs: 1700000006000,
+                  },
+                ],
+              },
+            };
+          }
+          return {
+            content: [{ type: "text", text: "unchanged" }],
+            structuredContent: { unchanged: true, revision: 3 },
+          };
+        }
+        return { content: [], structuredContent: {} };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={50}
+      />,
+    );
+
+    await waitFor(() => {
+      const logsPanel = document.getElementById("cockpit-panel-logs");
+      expect(logsPanel?.textContent).toContain("INITIAL_BUILD_LINE");
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(70);
+    });
+
+    await waitFor(() => {
+      const logsPanel = document.getElementById("cockpit-panel-logs");
+      expect(logsPanel?.textContent).toContain("CROSS_PROCESS_NEW_LINE");
+      const savedSelect = screen.getByLabelText("Saved workspace logs");
+      expect(within(savedSelect).getByText("[build] new-saved.log (256 B)")).toBeInTheDocument();
+    });
+    expect(tailFetchCount).toBe(2);
   });
 });

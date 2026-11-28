@@ -1694,6 +1694,46 @@ body {
   padding: 6px 10px;
 }
 
+.agy-workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 160px;
+  padding: 1px 6px;
+  border-radius: var(--border-radius-full, 999px);
+  border: 1px solid var(--agy-border-secondary);
+  background: var(--agy-bg-tertiary);
+  color: var(--agy-text-secondary);
+  font-family: var(--agy-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agy-unbound-state {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px dashed var(--agy-border-primary);
+  border-radius: var(--agy-radius-sm);
+  background: var(--agy-bg-primary);
+}
+
+.agy-unbound-state-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-unbound-state-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--agy-text-tertiary);
+}
+
 /* ============================================================================
  * Serial Monitor Workbench Layout & Line Stream
  * ============================================================================ */

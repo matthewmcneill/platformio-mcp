@@ -106,10 +106,12 @@ export interface AppMessageBridge {
  */
 export interface DeltaPollParams {
   projectDir?: string; // Optional active project directory
+  surface?: "global" | "aux_pane"; // Host surface requesting the delta poll
   sinceRevision: number; // Last observed monotonic tracker revision
   activeTaskId?: string; // Active task or command ID for incremental build logs
   logCursor?: number; // Next build log line cursor
   serialCursors?: Record<string, number>; // Next line cursors keyed by serial port
+  activeLogPath?: string; // Primary disk log path of the selected task for live change detection
 }
 
 /**
@@ -132,13 +134,17 @@ export interface DeltaPollResult {
   unchanged: boolean; // True when no state or log deltas occurred since sinceRevision
   revision: number; // Current server monotonic revision
   dirty?: DeltaPollDirtyFlags; // Per-domain dirty indicators when unchanged is false
+  workspaceScope?: "all" | "workspace" | "unbound"; // Resolved workspace scope for this surface
+  activeProjectDir?: string | null; // Resolved active workspace directory or null
   commands?: unknown[]; // Updated compact command records when commands are dirty
+  savedLogs?: unknown[]; // Updated saved workspace log entries when logs or commands are dirty
   devices?: unknown[]; // Updated connected serial devices when hardware is dirty
   spoolers?: Record<string, unknown>; // Updated spooler map when spoolers are dirty
   lockState?: Record<string, unknown>; // Updated hardware lock state when locks are dirty
   workspaces?: string[]; // Updated workspace paths when workspaces are dirty
   lastWorkspaceDir?: string; // Most recently active workspace path
   recentActivity?: unknown[]; // Recent redacted activity records
+  activeLogChanged?: boolean; // True when activeLogPath mtime/size changed on disk
   buildLogDelta?: string[]; // Incremental build log lines for activeTaskId
   nextLogCursor?: number; // Updated build log cursor after buildLogDelta
   serialLogDeltas?: Record<string, unknown>; // Incremental serial log slices per port

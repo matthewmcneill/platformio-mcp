@@ -6,6 +6,8 @@
  * `pio_project_context`, and `pio_libraries` structuredContent contracts.
  *
  * Provides:
+ * - ALL_WORKSPACES_SCOPE: Sentinel value (`"__all__"`) selecting Global All-Workspaces mode.
+ * - CockpitWorkspaceScope: Resolved workspace scope (`"all" | "workspace" | "unbound"`).
  * - CockpitFocusTab: Supported Cockpit focus target identifiers (including backwards-compatible `logs`).
  * - CockpitViewTab: Supported top-level Cockpit view tab identifiers (`tasks`, `devices`, `config`).
  * - CockpitSourceFilter: Task stream source filter modes (`all`, `agent`, `dashboard`).
@@ -44,6 +46,14 @@
  */
 
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+
+/** Sentinel workspace identifier selecting Global All-Workspaces aggregation mode. */
+export const ALL_WORKSPACES_SCOPE = "__all__";
+
+/**
+ * Resolved workspace scope reported by `pio_app_snapshot` and `pio_app_poll_delta`.
+ */
+export type CockpitWorkspaceScope = "all" | "workspace" | "unbound";
 
 /**
  * Supported Cockpit focus targets (`tasks`, `logs`, `devices`, `config`).
@@ -97,6 +107,8 @@ export interface CockpitCommandRecord {
   status: string; // Aggregate command status (running, success, error, terminated)
   mcpToolName?: string; // Invoked MCP tool name (e.g., pio_build)
   source?: string; // Originating actor (`agent` or `dashboard`)
+  projectDir?: string; // Owning workspace directory path when aggregated
+  projectName?: string; // Human-readable owning workspace basename
   error?: string; // Optional error summary
   mcpRequest?: unknown; // Secret-redacted, bounded MCP tool request arguments
   mcpResponse?: unknown; // Secret-redacted, bounded MCP tool response payload
@@ -220,6 +232,8 @@ export interface CockpitSavedLogFile {
   category: string; // Subdirectory category (`build`, `upload`, `test`, `serial`, or `logs`)
   sizeBytes: number; // File size in bytes
   mtimeMs: number; // Last modified epoch timestamp in ms
+  projectDir?: string; // Owning workspace directory path
+  projectName?: string; // Owning workspace basename
 }
 
 /**
@@ -227,6 +241,7 @@ export interface CockpitSavedLogFile {
  */
 export interface CockpitHydrationPayload {
   widget?: string; // Optional widget identifier ("cockpit")
+  workspaceScope?: CockpitWorkspaceScope; // Effective workspace scope (`all`, `workspace`, `unbound`)
   activeProjectDir: string | null; // Active workspace path or null when none
   hasActiveProjectDir: boolean; // True when payload explicitly included activeProjectDir
   workspaces: string[] | undefined; // Registered workspace paths if provided
@@ -348,6 +363,7 @@ export interface CockpitLogDrawerState {
   loading: boolean; // True while `pio_app_read_log_tail` is in flight
   taskId?: string; // Target task ID for reload requests
   commandId?: string; // Target command ID for reload requests
+  projectDir?: string; // Target workspace directory for reload requests
   requestedLogPath?: string; // Explicit log path requested, if any
   logPath: string | null; // Resolved path returned by server (or null for buffer)
   text: string; // Redacted log tail text
@@ -466,6 +482,12 @@ export function normalizeCommands(raw: unknown): CockpitCommandRecord[] {
         ? { mcpToolName: item.mcpToolName }
         : {}),
       ...(typeof item.source === "string" ? { source: item.source } : {}),
+      ...(typeof item.projectDir === "string" && item.projectDir.trim().length > 0
+        ? { projectDir: item.projectDir }
+        : {}),
+      ...(typeof item.projectName === "string" && item.projectName.trim().length > 0
+        ? { projectName: item.projectName }
+        : {}),
       ...(typeof item.error === "string" ? { error: item.error } : {}),
       ...(item.mcpRequest !== undefined
         ? { mcpRequest: item.mcpRequest }
@@ -649,6 +671,12 @@ export function normalizeSavedLogs(raw: unknown): CockpitSavedLogFile[] {
         typeof item.mtimeMs === "number" && Number.isFinite(item.mtimeMs)
           ? item.mtimeMs
           : 0,
+      ...(typeof item.projectDir === "string" && item.projectDir.trim().length > 0
+        ? { projectDir: item.projectDir }
+        : {}),
+      ...(typeof item.projectName === "string" && item.projectName.trim().length > 0
+        ? { projectName: item.projectName }
+        : {}),
     });
   }
   return entries;
@@ -729,8 +757,16 @@ export function parseCockpitPayload(
     ? raw.workspaces.filter((w): w is string => typeof w === "string")
     : undefined;
 
+  const workspaceScope: CockpitWorkspaceScope | undefined =
+    raw.workspaceScope === "all" ||
+    raw.workspaceScope === "workspace" ||
+    raw.workspaceScope === "unbound"
+      ? raw.workspaceScope
+      : undefined;
+
   return {
     ...(typeof raw.widget === "string" ? { widget: raw.widget } : {}),
+    ...(workspaceScope !== undefined ? { workspaceScope } : {}),
     activeProjectDir,
     hasActiveProjectDir,
     workspaces,
