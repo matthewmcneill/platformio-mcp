@@ -3,7 +3,7 @@
 ## Recommended Tool & MCP App Workflows
 1. **Orient first (read-only)**: Call `pio_project_context` on `projectDir` (or `pio_workbench({})` to open `ui://pio-agy/cockpit/v1.html`), `pio_devices` (`devices` view) to verify attached adapters/locks, and `pio_boards` / `pio_libraries` for board or dependency lookup.
 2. **Initialize, packages, build, lint & test**: Use `pio_project_init` and `pio_manage_packages` for project setup, then `pio_build`, `pio_check`, `pio_test`, and `pio_clean`. `pio_build` and `pio_test` render inline `pipeline` views in `ui://pio-agy/diagnostics/v1.html`.
-3. **Flash & verify**: Use `pio_flash` for USB firmware (including ESP32 `fastDirect`, `noBuild`, `appOnly`, `beforeReset`, `bootloopRetryTimeoutMs`), `target: "filesystem"`, `target: "ota"`, or `verify` serial boot assertions (renders inline `pipeline`).
+3. **Flash & verify**: Use `pio_flash` for USB firmware (including ESP32 `fastDirect`, `noBuild`, `appOnly`, `beforeReset`, `bootloopRetryTimeoutMs`), `target: "filesystem"`, `target: "ota"`, or `verify` serial boot assertions (renders inline `pipeline`). Foreground USB uploads automatically run in-process `AgySerialService` post-flash boot capture (`bootCaptureSeconds`, defaulting to Global Workbench preference, `PIO_AGY_BOOT_CAPTURE_SECONDS`, or `5s`; pass `0` or `startMonitorAfter: false` to skip, or `startMonitorAfter: true` to keep the session open) into a separate `.pio-mcp-workspace/logs/serial/<sessionId>.log` spool log while keeping `.pio-mcp-workspace/logs/upload/` logs clean.
 4. **Serial workbench**: Manage sessions via `pio_serial_monitor` (`aux_pane` `ui://pio-agy/serial/v1.html`, single-owner session service + tee spool logs). Use `pio_serial_write` (`destructiveHint: true`) for confirmation-gated TX only against an active `sessionId`.
 5. **Inline firmware diagnostics**:
    - `pio_decode_backtrace` (`backtrace`) for crash logs or offline `coredumpPath`.
@@ -14,6 +14,7 @@
 6. **Task lifecycle & optional advanced tools**: Poll `pio_task_status` and manage jobs/locks via `pio_task_control` (`cancel_task`, `release_lock`, `reset_server`). `pio_debug` and `pio_run_target` are disabled unless `PIO_AGY_ENABLE_ADVANCED_TOOLS=true`.
 
 ## Surface & Log Fallback Awareness
+- **Global Workbench vs. Side Pane scoping**: The `global` sidebar Cockpit defaults to `All Workspaces` (`__all__`) across registered workspaces and exposes the workspace switcher, `+ Add Workspace` / `Remove`, `Auto-track`, and **Workbench Defaults** (`Default post-flash boot capture`) in Config. The `aux_pane` Side Pane is conversation-fixed to the owning workspace (`unbound` until an agent tool call binds it), hides Global-only workspace/default controls, and never mutates Global `activeWorkspace` or `autoTrack` preferences.
 - In `aux_pane` / `inline` views, file/log links invoke `com.google.antigravity/toggle-aux-pane` (`fileView`). In `global` sidebar views (where `message` and `updateModelContext` capabilities are absent), `fileView` degrades cleanly to an inline `pio_app_read_log_tail` drawer or copyable path, and chat/context buttons are capability-gated.
 
 ## Hardware Lock & Coexistence

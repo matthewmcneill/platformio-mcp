@@ -3941,4 +3941,192 @@ describe("CockpitApp", () => {
     });
     expect(tailFetchCount).toBe(2);
   });
+
+  it("renders Default post-flash boot capture in Global Config (including All Workspaces), supports custom values, and persists via pio_app_save_prefs", async () => {
+    let savedBootCapture: number | undefined;
+    const espDir = "/Users/dev/esp32-sensor";
+
+    const host = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot" }],
+            structuredContent: makeBaseSnapshot({
+              workspaceScope: "all",
+              activeProjectDir: null,
+              workspaces: [espDir],
+              projectContext: undefined,
+              prefs: {
+                activeWorkspace: "__all__",
+                autoTrack: true,
+                sourceFilter: "all",
+                ...(savedBootCapture !== undefined
+                  ? { defaultBootCaptureSeconds: savedBootCapture }
+                  : {}),
+              },
+            }),
+          };
+        }
+        if (name === "pio_app_save_prefs") {
+          expect(args).not.toHaveProperty("activeWorkspace");
+          expect(args).not.toHaveProperty("autoTrack");
+          savedBootCapture = args.defaultBootCaptureSeconds as number;
+          return {
+            content: [{ type: "text", text: "Saved" }],
+            structuredContent: {
+              saved: true,
+              updatedAt: "2026-11-28T12:00:00.000Z",
+              prefs: {
+                activeWorkspace: "__all__",
+                autoTrack: true,
+                sourceFilter: "all",
+                defaultBootCaptureSeconds: savedBootCapture,
+              },
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 2 },
+        };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("All Workspaces · 1 workspace")).toBeInTheDocument();
+    });
+
+    expect(container.querySelector("[data-surface]")).toHaveAttribute(
+      "data-surface",
+      "global",
+    );
+
+    const configPanel = document.getElementById("cockpit-panel-config")!;
+    expect(within(configPanel).getByText("Workbench Defaults")).toBeInTheDocument();
+
+    const bootSelect = within(configPanel).getByLabelText(
+      "Default post-flash boot capture",
+    ) as HTMLSelectElement;
+    expect(bootSelect.value).toBe("5");
+
+    // Change to 0 -> updates immediately and persists without overwriting activeWorkspace or autoTrack.
+    fireEvent.change(bootSelect, { target: { value: "0" } });
+    expect(bootSelect.value).toBe("0");
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_save_prefs",
+        arguments: { defaultBootCaptureSeconds: 0 },
+      });
+    });
+
+    // Change to 10 -> updates immediately and persists via pio_app_save_prefs.
+    fireEvent.change(bootSelect, { target: { value: "10" } });
+    expect(bootSelect.value).toBe("10");
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_app_save_prefs",
+        arguments: { defaultBootCaptureSeconds: 10 },
+      });
+    });
+
+    // parseCockpitPrefs validates 0..60 and rejects out-of-range / non-finite values.
+    expect(parseCockpitPrefs({ defaultBootCaptureSeconds: 7 })).toEqual({
+      defaultBootCaptureSeconds: 7,
+    });
+    expect(parseCockpitPrefs({ defaultBootCaptureSeconds: -1 })).toEqual({});
+    expect(parseCockpitPrefs({ defaultBootCaptureSeconds: 61 })).toEqual({});
+    expect(parseCockpitPrefs({ defaultBootCaptureSeconds: Number.NaN })).toEqual({});
+  });
+
+  it("renders dynamic custom option when prefs.defaultBootCaptureSeconds is outside preset list and hides Workbench Defaults on Side Pane", async () => {
+    // 1. Global Cockpit with custom value (e.g. 7s) renders custom option.
+    const globalHost = createMockHostTransport({
+      hostCapabilities: { serverTools: {} },
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot" }],
+            structuredContent: makeBaseSnapshot({
+              prefs: {
+                activeWorkspace: "/Users/dev/esp32-sensor",
+                autoTrack: true,
+                defaultBootCaptureSeconds: 7,
+              },
+            }),
+          };
+        }
+        return { content: [], structuredContent: { unchanged: true, revision: 2 } };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={globalHost.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      const select = screen.getByLabelText(
+        "Default post-flash boot capture",
+      ) as HTMLSelectElement;
+      expect(select.value).toBe("7");
+      expect(within(select).getByText("7s (Custom)")).toBeInTheDocument();
+    });
+
+    cleanup();
+
+    // 2. Side Pane (aux_pane) hides Workbench Defaults and Default post-flash boot capture.
+    const sidePaneHost = createMockHostTransport({
+      hostCapabilities: {
+        serverTools: {},
+        message: { text: {} },
+        updateModelContext: {},
+      },
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot" }],
+            structuredContent: makeBaseSnapshot({
+              prefs: {
+                defaultBootCaptureSeconds: 10,
+              },
+            }),
+          };
+        }
+        return { content: [], structuredContent: { unchanged: true, revision: 2 } };
+      },
+    });
+
+    const { container } = render(
+      <CockpitApp
+        transport={sidePaneHost.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector("[data-surface]")).toHaveAttribute(
+        "data-surface",
+        "aux_pane",
+      );
+    });
+
+    const configPanel = document.getElementById("cockpit-panel-config")!;
+    expect(within(configPanel).queryByText("Workbench Defaults")).toBeNull();
+    expect(
+      within(configPanel).queryByLabelText("Default post-flash boot capture"),
+    ).toBeNull();
+  });
 });

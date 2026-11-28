@@ -1072,6 +1072,37 @@ body {
   overflow-wrap: anywhere;
 }
 
+.agy-workbench-defaults {
+  margin-top: 4px;
+  padding: 10px;
+  border: 1px solid var(--agy-border-secondary);
+  border-radius: var(--agy-radius-sm);
+  background: var(--agy-bg-primary);
+}
+
+.agy-workbench-default-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.agy-workbench-default-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--agy-text-primary);
+}
+
+.agy-workbench-default-select {
+  min-width: 180px;
+}
+
+.agy-workbench-default-hint {
+  margin: 0;
+  line-height: 1.4;
+}
+
 /* Wide global sidebar split-pane mode (>= 720px container/viewport) */
 @container cockpit (min-width: 720px) {
   .agy-cockpit-tabs {

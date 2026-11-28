@@ -220,6 +220,7 @@ export interface CockpitPrefs {
   openTabs?: CockpitOpenTabRef[]; // Saved UI tab references
   serialFilters?: Record<string, string>; // Per-port serial filter patterns
   selectedEnvs?: Record<string, string>; // Remembered PlatformIO environment per workspace
+  defaultBootCaptureSeconds?: number; // Default post-flash boot capture window in seconds (0..60)
   updatedAt?: string; // ISO-8601 timestamp of last save
 }
 
@@ -627,6 +628,12 @@ export function parseCockpitPrefs(raw: unknown): CockpitPrefs | undefined {
     ...(openTabs !== undefined ? { openTabs } : {}),
     ...(serialFilters !== undefined ? { serialFilters } : {}),
     ...(selectedEnvs !== undefined ? { selectedEnvs } : {}),
+    ...(typeof raw.defaultBootCaptureSeconds === "number" &&
+    Number.isFinite(raw.defaultBootCaptureSeconds) &&
+    raw.defaultBootCaptureSeconds >= 0 &&
+    raw.defaultBootCaptureSeconds <= 60
+      ? { defaultBootCaptureSeconds: raw.defaultBootCaptureSeconds }
+      : {}),
     ...(typeof raw.updatedAt === "string"
       ? { updatedAt: raw.updatedAt }
       : {}),

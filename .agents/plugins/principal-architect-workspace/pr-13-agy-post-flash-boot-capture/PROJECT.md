@@ -52,9 +52,9 @@ work_orders:
   title: Add Global Workbench boot capture default setting, update plugin docs for
     29 tools, and add Cockpit tests
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 3
+  commit_sha: 56941d179883dfb822705c2b779459b36ac0a364
 ---
 
 # PR-13 — Add unified AgySerialService post-flash boot capture, global default setting, and pio_flash schema/docs polish

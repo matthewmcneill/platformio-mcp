@@ -5,7 +5,7 @@ pr_id: PR-13
 title: Add Global Workbench boot capture default setting, update plugin docs for 29
   tools, and add Cockpit tests
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/cockpit/types.ts
 - apps/src/cockpit/CockpitApp.tsx
@@ -29,7 +29,26 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 4508ae4238e08234b1d6110650c2708d7f06eb2560f26b18d2a4ac7683251346
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 3
+  receipt_id: rcpt_05d395b94b68
+  commit_sha: 56941d179883dfb822705c2b779459b36ac0a364
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/shared/styles.css
+  - plugins/pio-antigravity/rules/AGENTS.md
+  - plugins/pio-antigravity/skills/pio-antigravity/SKILL.md
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/prefs-store.ts"
+    "src/agy/tools/flash.ts" "src/agy/tools/app-only.ts" "src/agy/index.ts" && npm
+    run agy:test: Duration  2.10s (transform 1.13s, setup 0ms, import 2.33s, tests
+    2.85s, environment 1.55s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-13.2 — Global Workbench Boot Capture Setting & Plugin Documentation (`29` Tools)

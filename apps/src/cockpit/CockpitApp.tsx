@@ -77,6 +77,16 @@ import {
 
 const MAX_BUFFERED_LOG_LINES = 500;
 const LIVE_TAIL_MAX_LINES = 30;
+const DEFAULT_BOOT_CAPTURE_SECONDS = 5;
+const MAX_BOOT_CAPTURE_SECONDS = 60;
+const BOOT_CAPTURE_PRESETS: ReadonlyArray<{ value: number; label: string }> = [
+  { value: 0, label: "Off (0s — clean upload)" },
+  { value: 3, label: "3s" },
+  { value: 5, label: "5s (Default)" },
+  { value: 10, label: "10s" },
+  { value: 15, label: "15s" },
+  { value: 30, label: "30s" },
+];
 const APP_INFO = { name: "PIO Workbench", version: "1.0.0" } as const;
 
 interface TaskLogBuffer {
@@ -2113,6 +2123,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
         hasLogsOnly?: boolean;
         sourceFilter?: CockpitSourceFilter;
         selectedEnvs?: Record<string, string>;
+        defaultBootCaptureSeconds?: number;
       },
       targetProjectDir: string | null,
     ) => {
@@ -2244,6 +2255,31 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
     setPrefs((prev) => ({ ...prev, autoTrack: nextAutoTrack }));
     void persistPrefsAndRefresh(
       { autoTrack: nextAutoTrack },
+      snapshotProjectArg ?? null,
+    );
+  };
+
+  const handleBootCaptureDefaultChange = (
+    event: ChangeEvent<HTMLSelectElement>,
+  ) => {
+    if (!isGlobalSurface) {
+      return;
+    }
+    const nextSeconds = Number(event.target.value);
+    if (
+      !Number.isFinite(nextSeconds) ||
+      nextSeconds < 0 ||
+      nextSeconds > MAX_BOOT_CAPTURE_SECONDS
+    ) {
+      return;
+    }
+    prefsRef.current = {
+      ...prefsRef.current,
+      defaultBootCaptureSeconds: nextSeconds,
+    };
+    setPrefs((prev) => ({ ...prev, defaultBootCaptureSeconds: nextSeconds }));
+    void persistPrefsAndRefresh(
+      { defaultBootCaptureSeconds: nextSeconds },
       snapshotProjectArg ?? null,
     );
   };
@@ -4637,6 +4673,62 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
               <dd>{prefs.updatedAt ?? "Not saved yet"}</dd>
             </dl>
           )}
+
+          {isGlobalSurface ? (() => {
+            const effectiveBootCaptureSeconds =
+              typeof prefs.defaultBootCaptureSeconds === "number" &&
+              Number.isFinite(prefs.defaultBootCaptureSeconds) &&
+              prefs.defaultBootCaptureSeconds >= 0 &&
+              prefs.defaultBootCaptureSeconds <= MAX_BOOT_CAPTURE_SECONDS
+                ? prefs.defaultBootCaptureSeconds
+                : DEFAULT_BOOT_CAPTURE_SECONDS;
+            const hasCustomBootCapture = !BOOT_CAPTURE_PRESETS.some(
+              (option) => option.value === effectiveBootCaptureSeconds,
+            );
+            return (
+              <div className="agy-rack-section agy-workbench-defaults">
+                <div className="agy-panel-title-group">
+                  <h3 className="agy-rack-heading">Workbench Defaults</h3>
+                </div>
+                <div className="agy-workbench-default-row">
+                  <label
+                    htmlFor="cockpit-default-boot-capture"
+                    className="agy-workbench-default-label"
+                  >
+                    Default post-flash boot capture
+                  </label>
+                  <select
+                    id="cockpit-default-boot-capture"
+                    aria-label="Default post-flash boot capture"
+                    className="agy-select agy-workbench-default-select"
+                    value={String(effectiveBootCaptureSeconds)}
+                    disabled={!isConnected || isSavingPrefs}
+                    onChange={handleBootCaptureDefaultChange}
+                  >
+                    {BOOT_CAPTURE_PRESETS.map((option) => (
+                      <option key={option.value} value={String(option.value)}>
+                        {option.label}
+                      </option>
+                    ))}
+                    {hasCustomBootCapture ? (
+                      <option value={String(effectiveBootCaptureSeconds)}>
+                        {effectiveBootCaptureSeconds}s (Custom)
+                      </option>
+                    ) : null}
+                  </select>
+                </div>
+                <p className="agy-subtitle agy-workbench-default-hint">
+                  Captures post-flash serial output into{" "}
+                  <span className="agy-mono">
+                    .pio-mcp-workspace/logs/serial/&lt;sessionId&gt;.log
+                  </span>{" "}
+                  while keeping upload logs clean; per-call{" "}
+                  <span className="agy-mono">pio_flash</span> arguments override
+                  this default.
+                </p>
+              </div>
+            );
+          })() : null}
 
           {projectContextDetails ? (
             <div className="agy-rack-section">
