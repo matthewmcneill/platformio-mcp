@@ -35,10 +35,26 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 1d7fc1a54f756f22f79c697754a6110e8f766461cc44b635cf7b12dbb63b06ae
-status: PLANNED
-approved_at: null
+status: APPROVED
+approved_at: '2026-11-28T11:36:19.916149Z'
 github_pr: null
-work_orders: []
+work_orders:
+- id: WO-12.1
+  slug: wo1-cross-process-sync-and-surface-resolution
+  title: Add EventTracker.syncDiskState, All Workspaces aggregation, and surface-aware
+    resolution
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-12.2
+  slug: wo2-cockpit-surface-scoping-and-live-logs
+  title: Implement Global vs Side Pane Cockpit surface scoping and live cross-process
+    log refresh
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-12 — Add cross-process statSync live sync, live log tail refresh, and Global vs Side Pane surface scoping
@@ -76,7 +92,35 @@ work_orders: []
 
 ## 3. Implementation Plan & Work Order Breakdown
 
-_(To be authored by Tier 2 Principal Architect in Part II before `pa pr approve-plan PR-12`.)_
+### Goal Description
+Deliver `PR-12` (`feat/pr-12-agy-live-sync-and-surface-scoping`) stacked on `feat/pr-11-agy-audit-containment-and-serial-shim` within the 13-file Charter boundary to add zero-pollution cross-process `fs.statSync` disk change detection, live disk log tail refresh, and explicit Global (`All Workspaces`) vs. Conversation Side Pane (`aux_pane`) surface scoping:
+1. **`WO-12.1` (Cross-Process Disk Sync, `All Workspaces` Aggregation & Surface-Aware Resolution)**:
+   - Export `DiskSyncOptions`, `DiskSyncResult`, and `EventTracker.syncDiskState(options)` in [event-tracker.ts](src/agy/state/event-tracker.ts) using lightweight `fs.statSync` fingerprints (`mtimeMs:size` / `"missing"`) across up to 25 workspaces (`command_history.json` + `.pio-mcp-workspace/logs/` subdirs), `workspaces.json`, and optional `activeLogPath`, seeding first observations silently (except newly discovered workspaces that already contain `command_history.json`) and never bumping `revision` when idle.
+   - Export `ALL_WORKSPACES_SCOPE = "__all__"` in [prefs-store.ts](src/agy/state/prefs-store.ts) and accept `"__all__"` cleanly in `activeWorkspace`.
+   - Re-export `ALL_WORKSPACES_SCOPE`, export `AgyWorkbenchSurface` and `AgyWorkspaceScope`, add `cwdResolver` on `PioAppOnlyDeps`, add `surface` and `activeLogPath` to `pio_app_snapshot` / `pio_app_poll_delta`, intercept `args.projectDir === ALL_WORKSPACES_SCOPE` before `dispatchAgyTool`, tag compacted commands and saved logs with `projectDir` / `projectName`, maintain an mtime-keyed command cache, implement chronological `All Workspaces` aggregation, enforce strict `aux_pane` isolation (`"unbound"` -> `"No activity available"` instead of falling back to `prefs.activeWorkspace` or `workspaces[0]`), and trigger `syncDiskState` inside `pio_app_snapshot` and `pio_app_poll_delta` in [app-only.ts](src/agy/tools/app-only.ts).
+   - Pass `activeProjectDir` to `compactCommandRecord` in [workbench.ts](src/agy/tools/workbench.ts), and expand [server-core.test.ts](tests/agy/server-core.test.ts), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), and [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts).
+2. **`WO-12.2` (Cockpit Global vs. Side Pane Surface Scoping & Live Cross-Process Log Refresh)**:
+   - Extend `DeltaPollParams` and `DeltaPollResult` in [bridge.ts](apps/src/shared/bridge.ts) with `surface`, `activeLogPath`, `workspaceScope`, `activeProjectDir`, `savedLogs`, and `activeLogChanged`.
+   - Export `ALL_WORKSPACES_SCOPE` and `CockpitWorkspaceScope`, add `projectDir` / `projectName` to `CockpitCommandRecord` and `CockpitSavedLogFile`, and parse `workspaceScope` in [types.ts](apps/src/cockpit/types.ts).
+   - Update [CockpitApp.tsx](apps/src/cockpit/CockpitApp.tsx) and [styles.css](apps/src/shared/styles.css) for Global (`All Workspaces` default, workspace pills, multi-project Panel 2 resolution, drawer Workspace selector, `Auto-track`) vs. Side Pane (hidden workspace switcher & `Auto-track`, zero Global prefs writes, `"No activity available"` unbound state, smart auto-select on incoming tasks) plus live cross-process disk log tail & `savedLogs` refresh.
+   - Update existing Global capability assertions and add full Global, Side Pane, and live-sync tests in [cockpit.test.tsx](apps/src/__tests__/cockpit.test.tsx) and [hardening.test.tsx](apps/src/__tests__/hardening.test.tsx).
+
+### User Review Required
+> [!IMPORTANT]
+> - **Side Pane (`aux_pane`) Isolation**: `surface: "aux_pane"` never reads or writes `prefs.activeWorkspace` or `prefs.autoTrack` and never falls back to `workspaces[0]`, rendering `"No activity available"` when no workspace is bound to the conversation.
+> - **Global Workbench (`global`) Default**: `surface: "global"` defaults to `"All Workspaces"` (`"__all__"`) when no concrete workspace is persisted, merging up to 25 workspaces chronologically and scoping Panel 2 details/logs/cancel to the selected task's `projectDir`.
+
+### Proposed Changes & Work Order Breakdown
+
+| WO ID | Slug | Complexity | Scope Summary | Required Skills |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-12.1` | `wo1-cross-process-sync-and-surface-resolution` | `architect` | `[MODIFY]` [event-tracker.ts](src/agy/state/event-tracker.ts), [prefs-store.ts](src/agy/state/prefs-store.ts), [app-only.ts](src/agy/tools/app-only.ts), [workbench.ts](src/agy/tools/workbench.ts), [server-core.test.ts](tests/agy/server-core.test.ts), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts) | `house-style-docs`, `mcp-app-development` |
+| `WO-12.2` | `wo2-cockpit-surface-scoping-and-live-logs` | `architect` | `[MODIFY]` [bridge.ts](apps/src/shared/bridge.ts), [styles.css](apps/src/shared/styles.css), [types.ts](apps/src/cockpit/types.ts), [CockpitApp.tsx](apps/src/cockpit/CockpitApp.tsx), [cockpit.test.tsx](apps/src/__tests__/cockpit.test.tsx), [hardening.test.tsx](apps/src/__tests__/hardening.test.tsx) | `house-style-docs`, `mcp-app-development` |
+
+### Verification Plan
+1. Execute `WO-12.1` on stacked branch `pr-12-agy-live-sync-and-surface-scoping/wo1-cross-process-sync-and-surface-resolution` and verify with `~/.local/bin/pa wo verify WO-12.1`.
+2. Execute `WO-12.2` on stacked branch `pr-12-agy-live-sync-and-surface-scoping/wo2-cockpit-surface-scoping-and-live-logs` and verify with `~/.local/bin/pa wo verify WO-12.2`.
+3. Fast-forward `feat/pr-12-agy-live-sync-and-surface-scoping`, verify `cockpit.html` size ceilings (`< 1.2 MB` raw, `< 220 KiB` gzip), `0` runtime `dangerouslySetInnerHTML`, `0` `tsc`/`eslint` errors, `npm run agy:test`, and the strictly 4-file Option-2 `src/core/` diff, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-12` (`Step 6B`).
 
 ## 4. Outcome & Session Log
 
