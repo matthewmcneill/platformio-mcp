@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: ACTIVE
+status: COMPLETED
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -382,3 +382,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-28T09:38Z | `PR-11` Chartered | `feat/pr-11-agy-audit-containment-and-serial-shim` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to fix `AsyncLocalStorage` `mcpContext` timer/device-scan leak, enforce fail-closed `APP_ONLY_SILENT_TOOLS` audit containment, and add `pio_app_serial_poll` (`29` tools: `22` model + `7` app-only). Creating stacked branch & dispatching Tier 2 PA. |
 | 2026-11-28T09:58Z | `PR-11` Graduated & Programme `COMPLETED` | `feat/pr-11-agy-audit-containment-and-serial-shim` (`6ed2b9d7`) | Audit Round 1 `APPROVED` (`d7ea8cf7` / audited `74fbfc23`); `WO-11.1` (`c5057d0a`: fail-closed `APP_ONLY_SILENT_TOOLS` + `mcpContext.exit` in `dispatch.ts`, `EventTracker` timer/scan `mcpContext.exit` + `15s`/`30s` defaults, `pio_app_serial_poll` app-only shim, 100% `pio_serial_monitor` auditing) + `WO-11.2` (`ab8f440c`: route Cockpit & SerialApp `status`/`read` polling to `pio_app_serial_poll`); `cockpit.html` `703,575 bytes` (`179,994 bytes` `gzip -c`), `serial.html` `671,332 bytes` (`172,911 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 79/79 & `apps` 78/78 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-28T11:32Z | `PR-12` Chartered | `feat/pr-12-agy-live-sync-and-surface-scoping` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to add cross-process `fs.statSync` live sync + live disk log tail refresh and separate Global (`All Workspaces` default, switcher, `Auto-track`) from fixed Conversation Side Pane (`No activity available` when unbound). Locking Charter & dispatching Tier 2 PA. |
+| 2026-11-28T11:56Z | `PR-12` Graduated & Programme `COMPLETED` | `feat/pr-12-agy-live-sync-and-surface-scoping` (`984509ac`) | Audit Round 1 `APPROVED` (`c5b73f63` / audited `05bd493d`); `WO-12.1` (`1f4a6574`: `EventTracker.syncDiskState`, mtime-cached command reads, `All Workspaces` aggregation, strict `aux_pane` isolation) + `WO-12.2` (`89090d68`: Global `All Workspaces` UI + `Auto-track`, Side Pane fixed/unbound `"No activity available"`, live cross-process disk log tail + `savedLogs` refresh); `cockpit.html` `710,492 bytes` (`181,734 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 82/82 & `apps` 81/81 passed; strictly 4-file `src/core/` Option-2 diff intact. |
