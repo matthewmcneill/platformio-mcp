@@ -3,7 +3,7 @@ schema_version: 1
 programme_id: prog-pio-antigravity
 title: 'PIO Antigravity: Native MCP Apps Workbench & Curated Server'
 base_branch: feat/fast-direct-upload-bootloop-catch
-status: ACTIVE
+status: COMPLETED
 prs:
 - id: PR-01
   slug: pr-01-agy-server-foundation
@@ -351,3 +351,4 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-27T16:17Z | `PR-10` Chartered | `feat/pr-10-agy-cockpit-task-details-panel` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to surface full task details (`mcpRequest`, `mcpResponse`, CLI `commandDesc`, `pid`, clickable log file chips) when clicking any task in Cockpit. Creating stacked branch & dispatching Tier 2 PA. |
 | 2026-11-27T16:43Z | `PR-10` Graduated & Programme `COMPLETED` | `feat/pr-10-agy-cockpit-task-details-panel` (`832ff07a`) | Audit Round 1 `APPROVED` (`06b8d48f` / audited `71c80aac`); `WO-10.1` (`a6000069`: `MAX_COMMAND_PAYLOAD_BYTES=2048`, secret-redacted `mcpRequest`/`mcpResponse`, `task.commandDesc`, `task.pid`, shared `compactCommandRecord`) + `WO-10.2` (`47dd631e`: collapsible **Task Details** inspector, `CopyTaskIdButton`, metadata grid, `Parameters Sent` / `Response Received`, clickable `Log Files` chips); `cockpit.html` `703,574 bytes` (`687.1 KiB`) raw / `179,988 bytes` `gzip -c` (`0` runtime `dangerouslySetInnerHTML` in `apps/src/`), `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 76/76 & `apps` 78/78 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-28T09:38Z | `PR-11` Chartered | `feat/pr-11-agy-audit-containment-and-serial-shim` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to fix `AsyncLocalStorage` `mcpContext` timer/device-scan leak, enforce fail-closed `APP_ONLY_SILENT_TOOLS` audit containment, and add `pio_app_serial_poll` (`29` tools: `22` model + `7` app-only). Creating stacked branch & dispatching Tier 2 PA. |
+| 2026-11-28T09:58Z | `PR-11` Graduated & Programme `COMPLETED` | `feat/pr-11-agy-audit-containment-and-serial-shim` (`6ed2b9d7`) | Audit Round 1 `APPROVED` (`d7ea8cf7` / audited `74fbfc23`); `WO-11.1` (`c5057d0a`: fail-closed `APP_ONLY_SILENT_TOOLS` + `mcpContext.exit` in `dispatch.ts`, `EventTracker` timer/scan `mcpContext.exit` + `15s`/`30s` defaults, `pio_app_serial_poll` app-only shim, 100% `pio_serial_monitor` auditing) + `WO-11.2` (`ab8f440c`: route Cockpit & SerialApp `status`/`read` polling to `pio_app_serial_poll`); `cockpit.html` `703,575 bytes` (`179,994 bytes` `gzip -c`), `serial.html` `671,332 bytes` (`172,911 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 79/79 & `apps` 78/78 passed; strictly 4-file `src/core/` Option-2 diff intact. |
