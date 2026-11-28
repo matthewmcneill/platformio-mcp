@@ -1226,7 +1226,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
       try {
         const invoke = () =>
           app.callServerTool({
-            name: "pio_serial_monitor",
+            name: "pio_app_serial_poll",
             arguments: args,
           });
         const res = options.interactive

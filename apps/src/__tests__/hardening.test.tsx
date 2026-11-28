@@ -585,7 +585,7 @@ describe("Global surface capability gating & toggle-aux-pane fallbacks across al
             },
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           return {
             content: [{ type: "text", text: "Status" }],
             structuredContent: {
@@ -714,7 +714,7 @@ describe("Global surface capability gating & toggle-aux-pane fallbacks across al
             },
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status" }],
@@ -1364,7 +1364,7 @@ describe("XSS injection resistance across Cockpit, Serial, and Diagnostics", () 
             },
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status" }],

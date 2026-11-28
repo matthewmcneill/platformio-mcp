@@ -4,7 +4,7 @@ wo_id: WO-11.2
 pr_id: PR-11
 title: Route Cockpit and SerialApp status/read polling to pio_app_serial_poll
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/cockpit/CockpitApp.tsx
 - apps/src/serial/SerialApp.tsx
@@ -31,7 +31,25 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 4ac36ed82e1c2e9594bf15790581873899fe4a1d60452d15a83a4af8d4cbdaf0
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 3
+  receipt_id: rcpt_3224f130d9de
+  commit_sha: c5057d0a2ad86f61b4857f89817d3511a9e25e33
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/hardening.test.tsx
+  - apps/src/__tests__/serial.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/serial/SerialApp.tsx
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/dispatch.ts"
+    "src/agy/state/event-tracker.ts" "src/agy/tools/serial.ts" "src/agy/tools/app-only.ts"
+    "src/agy/index.ts" && npm run agy:test: Duration  2.79s (transform 2.70s, setup
+    0ms, import 4.78s, tests 3.44s, environ'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-11.2 — Route Cockpit and SerialApp Polling to `pio_app_serial_poll`

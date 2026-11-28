@@ -1,6 +1,6 @@
 /**
  * Unit & Integration Tests for PIO Serial Monitor Workbench (`SerialApp`)
- * Exercises `{}` startup hydration (`pio_app_snapshot` + `pio_serial_monitor` status),
+ * Exercises `{}` startup hydration (`pio_app_snapshot` + `pio_app_serial_poll` status),
  * `pio_serial_monitor` `ontoolresult` synchronization, monotonic line-cursor streaming
  * (`pio_app_poll_delta` `serialCursors` + incremental `read` + 2,000-line ring cap),
  * per-port regex filtering persisted via `pio_app_save_prefs`, line selection ->
@@ -316,7 +316,7 @@ afterEach(() => {
 });
 
 describe("SerialApp", () => {
-  it("hydrates on {} via pio_app_snapshot + pio_serial_monitor status and supports Start/Stop/Refresh controls", async () => {
+  it("hydrates on {} via pio_app_snapshot + pio_app_serial_poll status and supports Start/Stop/Refresh controls", async () => {
     let sessions: Array<Record<string, unknown>> = [];
 
     const host = createMockHostTransport({
@@ -327,7 +327,7 @@ describe("SerialApp", () => {
             structuredContent: makeBaseSnapshot({ prefs: { serialFilters: {} } }),
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status ready" }],
@@ -340,6 +340,24 @@ describe("SerialApp", () => {
               }),
             };
           }
+          if (args.action === "read") {
+            return {
+              content: [{ type: "text", text: "Read 0 lines" }],
+              structuredContent: {
+                widget: "serial",
+                action: "read",
+                sessionId: args.sessionId,
+                lines: ["ESP-ROM:esp32s3"],
+                cursor: 1,
+                nextCursor: 1,
+                droppedLines: 0,
+                truncated: false,
+                state: "open",
+              },
+            };
+          }
+        }
+        if (name === "pio_serial_monitor") {
           if (args.action === "start") {
             const started = {
               sessionId: "ser-new",
@@ -364,22 +382,6 @@ describe("SerialApp", () => {
                 state: "open",
                 spoolLogPath: started.spoolLogPath,
                 session: started,
-              },
-            };
-          }
-          if (args.action === "read") {
-            return {
-              content: [{ type: "text", text: "Read 0 lines" }],
-              structuredContent: {
-                widget: "serial",
-                action: "read",
-                sessionId: args.sessionId,
-                lines: ["ESP-ROM:esp32s3"],
-                cursor: 1,
-                nextCursor: 1,
-                droppedLines: 0,
-                truncated: false,
-                state: "open",
               },
             };
           }
@@ -428,7 +430,7 @@ describe("SerialApp", () => {
       arguments: {},
     });
     expect(host.toolCalls).toContainEqual({
-      name: "pio_serial_monitor",
+      name: "pio_app_serial_poll",
       arguments: { action: "status" },
     });
 
@@ -465,15 +467,15 @@ describe("SerialApp", () => {
       expect(screen.getByText("ser-new (stopped)")).toBeInTheDocument();
     });
 
-    // Refresh calls action: "status".
+    // Refresh calls action: "status" via pio_app_serial_poll.
     const statusCallsBefore = host.toolCalls.filter(
-      (c) => c.name === "pio_serial_monitor" && c.arguments.action === "status",
+      (c) => c.name === "pio_app_serial_poll" && c.arguments.action === "status",
     ).length;
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() => {
       const statusCallsAfter = host.toolCalls.filter(
         (c) =>
-          c.name === "pio_serial_monitor" && c.arguments.action === "status",
+          c.name === "pio_app_serial_poll" && c.arguments.action === "status",
       ).length;
       expect(statusCallsAfter).toBe(statusCallsBefore + 1);
     });
@@ -493,7 +495,7 @@ describe("SerialApp", () => {
             }),
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status ready" }],
@@ -632,7 +634,7 @@ describe("SerialApp", () => {
             structuredContent: makeBaseSnapshot(),
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status ready" }],
@@ -760,7 +762,7 @@ describe("SerialApp", () => {
             }),
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status ready" }],
@@ -899,7 +901,7 @@ describe("SerialApp", () => {
             }),
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           return {
             content: [{ type: "text", text: "Status ready" }],
             structuredContent: makeBaseStatus({
@@ -958,7 +960,7 @@ describe("SerialApp", () => {
             }),
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status ready" }],
@@ -1146,7 +1148,7 @@ describe("SerialApp", () => {
             }),
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status ready" }],

@@ -54,9 +54,9 @@ work_orders:
   slug: wo2-apps-use-pio-app-serial-poll
   title: Route Cockpit and SerialApp status/read polling to pio_app_serial_poll
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 3
+  commit_sha: c5057d0a2ad86f61b4857f89817d3511a9e25e33
 ---
 
 # PR-11 — Enforce fail-closed audit containment, fix EventTracker mcpContext leak, and add pio_app_serial_poll shim

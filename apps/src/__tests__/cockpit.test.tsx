@@ -1350,7 +1350,7 @@ describe("CockpitApp", () => {
             structuredContent: makeBaseSnapshot({ spoolers: {} }),
           };
         }
-        if (name === "pio_serial_monitor") {
+        if (name === "pio_app_serial_poll") {
           if (args.action === "status") {
             return {
               content: [{ type: "text", text: "Status ok" }],
@@ -1361,6 +1361,8 @@ describe("CockpitApp", () => {
               },
             };
           }
+        }
+        if (name === "pio_serial_monitor") {
           if (args.action === "start") {
             const started = {
               sessionId: "ser-1",
@@ -1425,6 +1427,14 @@ describe("CockpitApp", () => {
       expect(
         screen.getByRole("button", { name: "Start Serial" }),
       ).toBeInTheDocument();
+    });
+
+    expect(host.toolCalls).toContainEqual({
+      name: "pio_app_serial_poll",
+      arguments: {
+        action: "status",
+        projectDir: "/Users/dev/esp32-sensor",
+      },
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Start Serial" }));

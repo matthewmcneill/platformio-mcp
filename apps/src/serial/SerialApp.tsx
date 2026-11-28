@@ -506,7 +506,7 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
       try {
         const invoke = () =>
           app.callServerTool({
-            name: "pio_serial_monitor",
+            name: "pio_app_serial_poll",
             arguments: {
               action: "read",
               sessionId,
@@ -792,7 +792,7 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
         ),
         queue.enqueueInteractive(() =>
           app.callServerTool({
-            name: "pio_serial_monitor",
+            name: "pio_app_serial_poll",
             arguments: { action: "status" },
           }),
         ),
@@ -1148,7 +1148,7 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
     try {
       const res = await queue.enqueueInteractive(() =>
         app.callServerTool({
-          name: "pio_serial_monitor",
+          name: "pio_app_serial_poll",
           arguments: { action: "status" },
         }),
       );
