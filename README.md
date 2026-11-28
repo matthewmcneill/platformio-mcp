@@ -142,6 +142,25 @@ The plugin release gates run on Windows, macOS, and Linux, exercise the authenti
 
 For headless verification and status inspection, the same CLI also provides `plugin validate`, `target-resolve`, `monitor-status`, `monitor-health`, `task-history`, `approval-status`, and `pending-approvals`. Run `platformio-mcp --help` for bounded options and JSON output support.
 
+### 5. Install the Antigravity Plugin (PIO Workbench)
+
+This fork also includes **`pio-antigravity`**, an Antigravity-native plugin built on top of `platformio-mcp` that brings a live **PIO Workbench**, serial monitor, and inline firmware diagnostics straight into Antigravity via MCP Apps—with no separate browser dashboard required.
+
+![PIO Workbench in Antigravity](docs/assets/pio_agy_workbench_side_pane.png)
+
+From a clone:
+
+```bash
+npm install
+npm --prefix apps install
+npm run agy:build
+npm run agy:install:dev
+```
+
+`npm run agy:install:dev` symlinks `plugins/pio-antigravity` into `~/.gemini/config/plugins/pio-antigravity` (supports `--dry-run` and `--force`). It coexists cleanly alongside `platformio-mcp` by sharing `~/.platformio-mcp` for serial hardware lock coordination.
+
+See the [PIO Antigravity Plugin README](plugins/pio-antigravity/README.md) for screenshots, tool details, and workflows, and the [PIO Antigravity Design Specification](docs/pio-antigravity-design-spec.md) for architecture notes.
+
 ## Manual MCP Config
 
 ```json
@@ -212,6 +231,7 @@ Getting started:
 - [LLM Installation Guide](docs/LLMInstallationGuide.md)
 
 Guides and references:
+- [PIO Antigravity Plugin Guide](plugins/pio-antigravity/README.md)
 - [Agent Customization Guide](docs/reference/AgentCustomizationGuide.md)
 - [MCP Server Command Reference](docs/MCPServerCommandReference.md)
 - [Troubleshooting Guide](docs/TroubleshootingGuide.md)
@@ -222,6 +242,7 @@ Guides and references:
 
 Specifications:
 - [PIO Agent Design Specification](docs/PIOMCPDesignSpecification.md)
+- [PIO Antigravity Design Specification](docs/pio-antigravity-design-spec.md)
 - [Web UX Design Specification](docs/WebUXDesignSpecification.md)
 - [Development Guide](docs/reference/DevelopmentGuide.md)
 
