@@ -35,7 +35,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 1caa9e2669c688c07c4eb9a1bb73ddd4ddb170238a875bb983a757c83b527898
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-28T23:30:49.884814Z'
 github_pr: null
 work_orders:
@@ -117,3 +117,16 @@ Deliver `PR-13` (`feat/pr-13-agy-post-flash-boot-capture`) stacked on `feat/pr-1
 ## 4. Outcome & Session Log
 
 _(To be updated upon audit and graduation.)_
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-13` / `pr-13-agy-post-flash-boot-capture` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-28
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`706a072b3624`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-13.1 | COMPLETED | 3 | `8b687687bdfb` |
+| WO-13.2 | COMPLETED | 3 | `56941d179883` |
+<!-- pa:graduation-summary end -->

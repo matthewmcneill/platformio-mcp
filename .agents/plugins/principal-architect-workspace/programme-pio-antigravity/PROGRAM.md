@@ -297,7 +297,7 @@ prs:
   required_skills:
   - house-style-docs
   - mcp-app-development
-  status: PLANNED
+  status: GRADUATED
   github_pr: null
 ---
 
