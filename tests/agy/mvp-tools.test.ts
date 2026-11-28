@@ -251,7 +251,7 @@ describe("Antigravity 22 model-facing tools", () => {
         ?.visibility;
       return Array.isArray(vis) && vis.includes("app");
     });
-    expect(appOnlyTools).toHaveLength(6);
+    expect(appOnlyTools).toHaveLength(7);
 
     const names = modelTools.map((t) => t.name).sort();
     expect(names).toEqual(EXPECTED_TOOL_NAMES);

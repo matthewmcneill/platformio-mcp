@@ -63,6 +63,7 @@ const EXPECTED_APP_ONLY_TOOLS = [
   "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
   "pio_app_save_prefs",
+  "pio_app_serial_poll",
   "pio_app_snapshot",
 ];
 
@@ -123,7 +124,7 @@ async function assertServerProtocolSurface(
   serverDataDir: string,
 ): Promise<void> {
   const toolsResult = await client.listTools();
-  expect(toolsResult.tools).toHaveLength(28);
+  expect(toolsResult.tools).toHaveLength(29);
 
   const toolNames = toolsResult.tools.map((tool) => tool.name).sort();
   expect(toolNames).toEqual(
@@ -349,9 +350,12 @@ describe("plugins/pio-antigravity manifest & package scripts", () => {
     expect(skillText.startsWith("---\n")).toBe(true);
     expect(skillText).toContain("name: pio-antigravity");
     expect(skillText).toContain("description:");
+    // Note: pio_app_serial_poll is an internal UI polling shim and plugins/** is outside PR-11 scope.
     for (const toolName of [
       ...EXPECTED_MODEL_TOOLS,
-      ...EXPECTED_APP_ONLY_TOOLS,
+      ...EXPECTED_APP_ONLY_TOOLS.filter(
+        (name) => name !== "pio_app_serial_poll",
+      ),
       "pio_debug",
       "pio_run_target",
     ]) {
@@ -534,7 +538,7 @@ describe("launch-pio-agy.mjs & install-dev-symlink.mjs", () => {
 });
 
 describe("Stdio MCP protocol integration", () => {
-  it("serves 28 tools, pio_workbench({}), pio_serial_monitor({}), and all 3 ui:// resources from build/agy/index.js directly", async () => {
+  it("serves 29 tools, pio_workbench({}), pio_serial_monitor({}), and all 3 ui:// resources from build/agy/index.js directly", async () => {
     expect(fs.existsSync(BUILT_SERVER_ENTRY)).toBe(true);
 
     const pluginDataDir = createTempDir("pio-agy-direct-pdata-");

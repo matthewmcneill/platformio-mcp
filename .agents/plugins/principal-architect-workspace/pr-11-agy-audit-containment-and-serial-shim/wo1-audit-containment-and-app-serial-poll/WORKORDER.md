@@ -5,7 +5,7 @@ pr_id: PR-11
 title: Enforce fail-closed audit containment, fix EventTracker mcpContext leak, and
   add pio_app_serial_poll shim
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/dispatch.ts
 - src/agy/state/event-tracker.ts
@@ -40,7 +40,31 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: c8e09856c1c6e2ed33c463b2e7e6b25dae75f783298251e09c19f5d8c41814d9
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 2
+  receipt_id: rcpt_26ff1d88f74e
+  commit_sha: 07a2b4b01efd7daea124661fa71bf9a50debf567
+  files_modified:
+  - src/agy/dispatch.ts
+  - src/agy/index.ts
+  - src/agy/state/event-tracker.ts
+  - src/agy/tools/app-only.ts
+  - src/agy/tools/serial.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/hardening.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/pr03-serial-diag-tools.test.ts
+  - tests/agy/server-core.test.ts
+  - tests/agy/server-protocol.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/dispatch.ts"
+    "src/agy/state/event-tracker.ts" "src/agy/tools/serial.ts" "src/agy/tools/app-only.ts"
+    "src/agy/index.ts" && npx vitest run tests/agy: Duration  6.33s (transform 874ms,
+    setup 55ms, import 2.42s, tests 3.15s'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-11.1 — Fail-Closed Audit Containment, EventTracker Isolation & `pio_app_serial_poll` Shim

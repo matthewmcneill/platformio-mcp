@@ -481,9 +481,8 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       serialFilters: { "/dev/cu.usbmodem101": "ERROR|READY" },
     });
 
-    // 1. Default {} -> status action with aux_pane UI metadata and zero command/revision mutation.
+    // 1. Default {} -> status action with aux_pane UI metadata IS recorded and bumps revision.
     const revBeforeEmptyStatus = ctx.tracker.getRevision();
-    const historyBeforeEmptyStatus = getCommandHistory(projectDir);
     const globalHistoryBeforeEmptyStatus = getCommandHistory();
     const statusRes = await client.callTool({
       name: "pio_serial_monitor",
@@ -499,9 +498,16 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
         serialFilters: { "/dev/cu.usbmodem101": "ERROR|READY" },
       },
     });
-    expect(ctx.tracker.getRevision()).toBe(revBeforeEmptyStatus);
-    expect(getCommandHistory(projectDir)).toEqual(historyBeforeEmptyStatus);
-    expect(getCommandHistory()).toEqual(globalHistoryBeforeEmptyStatus);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeEmptyStatus);
+    const globalHistoryAfterEmptyStatus = getCommandHistory();
+    expect(globalHistoryAfterEmptyStatus.length).toBeGreaterThan(
+      globalHistoryBeforeEmptyStatus.length,
+    );
+    expect(
+      globalHistoryAfterEmptyStatus[globalHistoryAfterEmptyStatus.length - 1]
+        ?.mcpToolName,
+    ).toBe("pio_serial_monitor");
 
     // 2. Start session -> records command history and bumps revision.
     const revBeforeStart = ctx.tracker.getRevision();
@@ -528,7 +534,7 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       historyBeforeStart.length,
     );
 
-    // 2b. Status while session is active -> activeSession is cloned (not "[Circular]") and does not mutate history or revision.
+    // 2b. Status while session is active -> activeSession is cloned (not "[Circular]") and records command history + revision.
     const revBeforeActiveStatus = ctx.tracker.getRevision();
     const historyBeforeActiveStatus = getCommandHistory(projectDir);
     const activeStatusRes = await client.callTool({
@@ -550,17 +556,19 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       (activeStatusSc.activeSession as { sessionId: string }).sessionId,
     ).toBe(startSc.sessionId);
     expect(activeStatusSc.sessionId).toBe(startSc.sessionId);
-    expect(ctx.tracker.getRevision()).toBe(revBeforeActiveStatus);
-    expect(getCommandHistory(projectDir)).toEqual(historyBeforeActiveStatus);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeActiveStatus);
+    expect(getCommandHistory(projectDir).length).toBeGreaterThan(
+      historyBeforeActiveStatus.length,
+    );
 
-    // Emit device boot output and flush spool tee before verifying read invariance.
+    // Emit device boot output and flush spool tee before verifying read.
     const handle = harness.latestHandle()!;
     handle.emitIncoming("ESP-ROM:esp32s3\nWIFI_READY\n");
     await harness.agySerial.syncSpoolLog(startSc.sessionId);
 
-    // 3. Incremental read -> does not mutate command_history.json or bump revision.
+    // 3. Incremental read -> records command_history.json and bumps revision.
     const revBeforeRead = ctx.tracker.getRevision();
-    const historyBeforeRead = getCommandHistory(projectDir);
     const globalHistoryBeforeRead = getCommandHistory();
     const readRes = await client.callTool({
       name: "pio_serial_monitor",
@@ -583,9 +591,11 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       state: "open",
       spoolLogPath: startSc.spoolLogPath,
     });
-    expect(ctx.tracker.getRevision()).toBe(revBeforeRead);
-    expect(getCommandHistory(projectDir)).toEqual(historyBeforeRead);
-    expect(getCommandHistory()).toEqual(globalHistoryBeforeRead);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeRead);
+    expect(getCommandHistory().length).toBeGreaterThan(
+      globalHistoryBeforeRead.length,
+    );
 
     // 4. Write over UART with embedded secret -> redacts in command_history.json and bumps revision.
     const revBeforeWrite = ctx.tracker.getRevision();
@@ -1127,7 +1137,7 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
 
   it("gates pio_debug and pio_run_target behind PIO_AGY_ENABLE_ADVANCED_TOOLS === 'true' and shuts down debug sessions on dispose()", async () => {
     const defaultTools = await client.listTools();
-    expect(defaultTools.tools.length).toBeGreaterThanOrEqual(28);
+    expect(defaultTools.tools).toHaveLength(29);
     expect(
       defaultTools.tools.some(
         (tool) => tool.name === "pio_debug" || tool.name === "pio_run_target",

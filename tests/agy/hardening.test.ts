@@ -3,7 +3,7 @@
  * Strictly Node-only Vitest suite validating:
  * - EventTracker lazy hardware scan startup, overlapping scanInFlight suppression,
  *   15 s idle auto-stop, and complete portalEvents listener cleanup on dispose()
- * - createAgyServer 28-tool default vs 30-tool PIO_AGY_ENABLE_ADVANCED_TOOLS=true gate
+ * - createAgyServer 29-tool default vs 31-tool PIO_AGY_ENABLE_ADVANCED_TOOLS=true gate
  * - < 512 KB structuredContent ceiling enforcement and secret redaction across
  *   enforceStructuredContentCeiling, buildAgyToolResult, and dispatchAgyTool (>600 KB stress)
  * - Option-2 bypass try/finally restoration returning isPolicyBypassEnabled() to false
@@ -82,6 +82,7 @@ const EXPECTED_APP_ONLY_TOOLS = [
   "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
   "pio_app_save_prefs",
+  "pio_app_serial_poll",
   "pio_app_snapshot",
 ];
 
@@ -196,7 +197,7 @@ describe("EventTracker lifecycle, overlap suppression & portalEvents cleanup", (
   });
 });
 
-describe("createAgyServer tool registration matrix (28 vs 30 advanced gate)", () => {
+describe("createAgyServer tool registration matrix (29 vs 31 advanced gate)", () => {
   let tempRoot: string;
 
   beforeEach(() => {
@@ -273,23 +274,23 @@ describe("createAgyServer tool registration matrix (28 vs 30 advanced gate)", ()
     }
   }
 
-  it("registers strictly 28 tools (22 model + 6 app-only) by default and 30 tools (24 model + 6 app-only) with PIO_AGY_ENABLE_ADVANCED_TOOLS=true", async () => {
+  it("registers strictly 29 tools (22 model + 7 app-only) by default and 31 tools (24 model + 7 app-only) with PIO_AGY_ENABLE_ADVANCED_TOOLS=true", async () => {
     const standard = await listServerToolsWithEnv(undefined);
-    expect(standard.allNames).toHaveLength(28);
+    expect(standard.allNames).toHaveLength(29);
     expect(standard.modelNames).toEqual(EXPECTED_STANDARD_MODEL_TOOLS);
     expect(standard.appOnlyNames).toEqual(EXPECTED_APP_ONLY_TOOLS);
     expect(standard.allNames).not.toContain("pio_debug");
     expect(standard.allNames).not.toContain("pio_run_target");
 
     const advanced = await listServerToolsWithEnv("true");
-    expect(advanced.allNames).toHaveLength(30);
+    expect(advanced.allNames).toHaveLength(31);
     expect(advanced.modelNames).toEqual(
       [...EXPECTED_STANDARD_MODEL_TOOLS, "pio_debug", "pio_run_target"].sort(),
     );
     expect(advanced.appOnlyNames).toEqual(EXPECTED_APP_ONLY_TOOLS);
 
     const disabledExplicit = await listServerToolsWithEnv("false");
-    expect(disabledExplicit.allNames).toHaveLength(28);
+    expect(disabledExplicit.allNames).toHaveLength(29);
   });
 });
 
@@ -372,7 +373,6 @@ describe("< 512 KB structuredContent ceiling & Option-2 bypass cleanup", () => {
           notes: [`secret=${secretOpenAi}`],
         },
       }),
-      { recordCommand: false, emitActivity: false },
     );
 
     const dispatchedBytes = measureJsonBytes(dispatched.structuredContent);

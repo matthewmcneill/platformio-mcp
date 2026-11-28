@@ -18,7 +18,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { portalEvents } from "../../src/api/events.js";
 import {
+  APP_ONLY_SILENT_TOOLS,
   dispatchAgyTool,
+  isSilentDispatchAllowed,
   normalizeAgyError,
   redactUnknownSecrets,
 } from "../../src/agy/dispatch.js";
@@ -255,25 +257,55 @@ describe("src/agy/dispatch.ts", () => {
     expect(normalized.message).toBe("Oops [REDACTED_SECRET]");
   });
 
-  it("skips command_history.json and portalEvents when recordCommand: false and emitActivity: false", async () => {
+  it("skips command_history.json, portalEvents, and exits mcpContext for allowlisted app-only tools", async () => {
+    expect([...APP_ONLY_SILENT_TOOLS].sort()).toEqual([
+      "pio_app_manage_workspaces",
+      "pio_app_poll_delta",
+      "pio_app_query_size_symbols",
+      "pio_app_read_log_tail",
+      "pio_app_save_prefs",
+      "pio_app_serial_poll",
+      "pio_app_snapshot",
+    ]);
+    for (const allowedTool of APP_ONLY_SILENT_TOOLS) {
+      expect(isSilentDispatchAllowed(allowedTool)).toBe(true);
+    }
+
     const activitySpy = vi.fn();
     const workspaceSpy = vi.fn();
     portalEvents.on("agent_activity", activitySpy);
     portalEvents.on("workspace_state", workspaceSpy);
 
     try {
-      const result = await dispatchAgyTool(
+      for (const toolName of [
         "pio_app_poll_delta",
-        projectDir,
-        async () =>
-          buildAgyToolResult({
-            text: "unchanged",
-            structuredContent: { unchanged: true, revision: 0 },
-          }),
-        { recordCommand: false, emitActivity: false },
-      );
+        "pio_app_snapshot",
+        "pio_app_serial_poll",
+      ] as const) {
+        let observedStore: { activityId: string; targetProjectDir?: string } | undefined =
+          { activityId: "sentinel" };
 
-      expect(result.isError).toBeUndefined();
+        const result = await mcpContext.run(
+          { activityId: "outer-leaked-activity", targetProjectDir: projectDir },
+          () =>
+            dispatchAgyTool(
+              toolName,
+              projectDir,
+              async () => {
+                observedStore = mcpContext.getStore();
+                return buildAgyToolResult({
+                  text: "ok",
+                  structuredContent: { unchanged: true, revision: 0 },
+                });
+              },
+              { recordCommand: false, emitActivity: false },
+            ),
+        );
+
+        expect(result.isError).toBeUndefined();
+        expect(observedStore).toBeUndefined();
+      }
+
       expect(
         fs.existsSync(
           path.join(projectDir, ".pio-mcp-workspace", "registry", "command_history.json"),
@@ -281,6 +313,60 @@ describe("src/agy/dispatch.ts", () => {
       ).toBe(false);
       expect(activitySpy).not.toHaveBeenCalled();
       expect(workspaceSpy).not.toHaveBeenCalled();
+    } finally {
+      portalEvents.off("agent_activity", activitySpy);
+      portalEvents.off("workspace_state", workspaceSpy);
+    }
+  });
+
+  it("enforces fail-closed recording, activity emission, and mcpContext.run on non-allowlisted tools even with suppression flags", async () => {
+    const nonAllowlistedTools = [
+      "pio_build",
+      "pio_flash",
+      "pio_clean",
+      "pio_serial_monitor",
+      "pio_serial_write",
+      "pio_task_control",
+      "pio_devices",
+    ] as const;
+
+    const activitySpy = vi.fn();
+    const workspaceSpy = vi.fn();
+    portalEvents.on("agent_activity", activitySpy);
+    portalEvents.on("workspace_state", workspaceSpy);
+
+    try {
+      for (const toolName of nonAllowlistedTools) {
+        expect(isSilentDispatchAllowed(toolName)).toBe(false);
+        let seenActivityId: string | undefined;
+        let ctxActivityId = "";
+
+        const result = await dispatchAgyTool(
+          toolName,
+          projectDir,
+          async (ctx) => {
+            ctxActivityId = ctx.activityId;
+            seenActivityId = mcpContext.getStore()?.activityId;
+            return buildAgyToolResult({
+              text: `${toolName} ok`,
+              structuredContent: { ok: true },
+            });
+          },
+          { recordCommand: false, emitActivity: false },
+        );
+
+        expect(result.isError).toBeUndefined();
+        expect(seenActivityId).toBe(ctxActivityId);
+        expect(seenActivityId).toBeTruthy();
+      }
+
+      const history = getCommandHistory(projectDir);
+      expect(history).toHaveLength(nonAllowlistedTools.length);
+      expect(history.map((entry) => entry.mcpToolName).sort()).toEqual(
+        [...nonAllowlistedTools].sort(),
+      );
+      expect(activitySpy).toHaveBeenCalledTimes(nonAllowlistedTools.length * 2);
+      expect(workspaceSpy).toHaveBeenCalledTimes(nonAllowlistedTools.length);
     } finally {
       portalEvents.off("agent_activity", activitySpy);
       portalEvents.off("workspace_state", workspaceSpy);
@@ -543,6 +629,64 @@ describe("src/agy/state/event-tracker.ts", () => {
       // Further time passes -> stays stopped.
       await vi.advanceTimersByTimeAsync(30_000);
       expect(deviceLister).toHaveBeenCalledTimes(2);
+    } finally {
+      tracker.dispose();
+    }
+  });
+
+  it("isolates EventTracker markUiPollActive() and deviceLister from caller mcpContext and keeps revision steady on unchanged devices", async () => {
+    vi.useFakeTimers();
+    const emitter = new EventEmitter();
+    const stableDevices: SerialDevice[] = [
+      {
+        port: "/dev/cu.usbmodem101",
+        description: "ESP32-S3",
+        hwid: "USB VID:PID=303A:1001",
+      },
+    ];
+    const seenStores: Array<ReturnType<typeof mcpContext.getStore>> = [];
+    const deviceLister = vi.fn(async () => {
+      seenStores.push(mcpContext.getStore());
+      return stableDevices;
+    });
+
+    const tracker = createEventTracker({
+      emitter,
+      deviceLister,
+      autoStart: true,
+    });
+
+    try {
+      mcpContext.run(
+        { activityId: "leaked-id", targetProjectDir: "/tmp/leaked-proj" },
+        () => {
+          tracker.markUiPollActive();
+        },
+      );
+
+      // Default pollIntervalMs is 15,000 ms; scan #1 updates devices -> rev 1.
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(deviceLister).toHaveBeenCalledTimes(1);
+      expect(seenStores).toEqual([undefined]);
+      expect(tracker.getRevision()).toBe(1);
+
+      // Scan #2 at t = 30,000 ms runs before 30,000 ms idle cutoff only if UI renewed;
+      // renew at t = 15s so scan #2 runs at t = 30s with unchanged devices -> revision stays 1.
+      mcpContext.run(
+        { activityId: "leaked-id-2", targetProjectDir: "/tmp/leaked-proj" },
+        () => {
+          tracker.markUiPollActive();
+        },
+      );
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(deviceLister).toHaveBeenCalledTimes(2);
+      expect(seenStores).toEqual([undefined, undefined]);
+      expect(tracker.getRevision()).toBe(1);
+
+      // Without further renewal, default idleTimeoutMs = 30_000 stops scanning at t = 45s.
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(deviceLister).toHaveBeenCalledTimes(2);
+      expect(tracker.isHardwareScanActive()).toBe(false);
     } finally {
       tracker.dispose();
     }

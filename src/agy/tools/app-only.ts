@@ -1,9 +1,9 @@
 /**
  * Antigravity App-Only UI Plumbing Tools
- * Registers the 6 app-only MCP tools (`_meta.ui.visibility: ["app"]`) for
+ * Registers the 7 app-only MCP tools (`_meta.ui.visibility: ["app"]`) for
  * single-flight workbench hydration, coalesced delta polling, bounded secret-redacted
  * log tail reading, atomic UI preferences persistence, interactive ELF size symbol
- * querying, and non-polluting workspace registry management.
+ * querying, non-polluting workspace registry management, and silent serial polling.
  *
  * Provides:
  * - MAX_APP_LOG_TAIL_BYTES: Strict 128 KB ceiling for log tail reads.
@@ -17,9 +17,10 @@
  * - PioAppSavePrefsInputSchema: Zod raw input shape for pio_app_save_prefs.
  * - PioAppQuerySizeSymbolsInputSchema: Zod raw input shape for pio_app_query_size_symbols.
  * - PioAppManageWorkspacesInputSchema: Zod raw input shape for pio_app_manage_workspaces.
+ * - PioAppSerialPollInputSchema: Zod raw input shape for pio_app_serial_poll.
  * - compactCommandRecord: Serializes a CommandRecord with secret redaction and bounded payloads.
  * - listWorkspaceSavedLogs: Symlink-safe scanner for `.pio-mcp-workspace/logs/`.
- * - registerMvpAppTools: Registers all 6 app-only tools on McpServer.
+ * - registerMvpAppTools: Registers all 7 app-only tools on McpServer.
  */
 
 import fs from "node:fs";
@@ -56,6 +57,15 @@ import {
 } from "../result.js";
 import type { EventTracker, LogBufferSlice } from "../state/event-tracker.js";
 import type { PrefsStore, UiPrefs, UiTabRef } from "../state/prefs-store.js";
+import {
+  getAgySerialService,
+  type AgySerialService,
+} from "../state/serial-service.js";
+import {
+  executeSerialRead,
+  executeSerialStatus,
+  type PioSerialDeps,
+} from "./serial.js";
 
 /** Maximum byte budget for `pio_app_read_log_tail` responses (128 KiB). */
 export const MAX_APP_LOG_TAIL_BYTES = 128 * 1024;
@@ -102,6 +112,7 @@ export interface SavedWorkspaceLogEntry {
 export interface PioAppOnlyDeps {
   tracker: EventTracker; // Started portalEvents tracker for revision and buffered logs
   prefsStore: PrefsStore; // Atomic UI preferences store inside --plugin-data
+  serialService?: AgySerialService; // Unified single-owner serial service (defaults to singleton)
   deviceLister?: () => Promise<SerialDevice[]>; // Optional device scanner override
 }
 
@@ -180,6 +191,19 @@ export const PioAppQuerySizeSymbolsInputSchema = {
 export const PioAppManageWorkspacesInputSchema = {
   action: z.enum(["list", "add", "remove"]),
   dir: z.string().optional(),
+};
+
+/**
+ * Zod raw input shape accepted by `pio_app_serial_poll`.
+ */
+export const PioAppSerialPollInputSchema = {
+  action: z.enum(["status", "read"]).optional(),
+  projectDir: z.string().optional(),
+  sessionId: z.string().optional(),
+  port: z.string().optional(),
+  cursor: z.number().int().min(0).optional(),
+  maxLines: z.number().int().min(1).max(1000).optional(),
+  durationSeconds: z.number().min(0).max(120).optional(),
 };
 
 function sliceWithoutLoneSurrogate(text: string, maxChars: number): string {
@@ -771,16 +795,22 @@ export function listWorkspaceSavedLogs(
 }
 
 /**
- * Registers the 6 app-only UI plumbing tools (`_meta.ui.visibility: ["app"]`)
+ * Registers the 7 app-only UI plumbing tools (`_meta.ui.visibility: ["app"]`)
  * on an Antigravity McpServer instance.
  *
  * @param server - High-level McpServer instance.
- * @param deps - Shared EventTracker, PrefsStore, and optional device scanner.
+ * @param deps - Shared EventTracker, PrefsStore, optional serialService, and optional device scanner.
  */
 export function registerMvpAppTools(
   server: McpServer,
   deps: PioAppOnlyDeps,
 ): void {
+  const serialDeps: PioSerialDeps = {
+    tracker: deps.tracker,
+    prefsStore: deps.prefsStore,
+    serialService: deps.serialService ?? getAgySerialService(),
+    deviceLister: deps.deviceLister,
+  };
   // 1. pio_app_snapshot
   registerAppTool(
     server,
@@ -1395,5 +1425,46 @@ export function registerMvpAppTools(
         },
         { recordCommand: false, emitActivity: false },
       ),
+  );
+
+  // 7. pio_app_serial_poll
+  registerAppTool(
+    server,
+    "pio_app_serial_poll",
+    {
+      title: "App Serial Poll",
+      description:
+        "App-only read-only serial monitor status and incremental log reader polling AgySerialService without mutating command history or activity revision.",
+      inputSchema: PioAppSerialPollInputSchema,
+      annotations: {
+        title: "App Serial Poll",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { visibility: ["app"] },
+      },
+    },
+    async (args) => {
+      const action = args?.action ?? "status";
+      const explicitDir =
+        args?.projectDir && args.projectDir.trim().length > 0
+          ? args.projectDir
+          : undefined;
+
+      return dispatchAgyTool(
+        "pio_app_serial_poll",
+        explicitDir,
+        async (ctx) => {
+          if (action === "read") {
+            return executeSerialRead(args, serialDeps);
+          }
+          return executeSerialStatus(args, ctx.projectDir, serialDeps);
+        },
+        { recordCommand: false, emitActivity: false },
+      );
+    },
   );
 }

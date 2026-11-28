@@ -2,12 +2,15 @@
  * Antigravity Isolated Tool Dispatcher
  * Executes Antigravity MCP tool handlers inside AsyncLocalStorage mcpContext,
  * validates workspace paths (rejecting filesystem root `/`), redacts secrets,
- * records command ledger entries, emits portalEvents activity, and enforces
+ * records command ledger entries, emits portalEvents activity, enforces fail-closed
+ * silent-dispatch containment strictly for allowlisted app-only tools, and enforces
  * the < 512 KB structuredContent ceiling without touching legacy policy maps.
  *
  * Provides:
+ * - APP_ONLY_SILENT_TOOLS: Strict allowlist of 7 app-only tools permitted to skip audit recording.
  * - DispatchAgyToolOptions: Execution flags for ledger/telemetry suppression.
  * - AgyExecutionContext: Context passed to tool handlers (activityId, projectDir).
+ * - isSilentDispatchAllowed: Returns true only for allowlisted app-only tools.
  * - redactUnknownSecrets: Re-exported recursive secret redactor.
  * - normalizeAgyError: Normalizes arbitrary failures into redacted PlatformIOError.
  * - dispatchAgyTool: Unified wrapper for model-facing and app-only tool handlers.
@@ -32,9 +35,35 @@ import {
 export { redactUnknownSecrets };
 
 /**
+ * Strict allowlist of app-only MCP tools permitted to suppress command history
+ * recording and portalEvents activity emission during background UI polling.
+ */
+export const APP_ONLY_SILENT_TOOLS: ReadonlySet<string> = new Set([
+  "pio_app_snapshot",
+  "pio_app_poll_delta",
+  "pio_app_read_log_tail",
+  "pio_app_save_prefs",
+  "pio_app_query_size_symbols",
+  "pio_app_manage_workspaces",
+  "pio_app_serial_poll",
+]);
+
+/**
+ * Returns whether `toolName` is allowlisted to suppress command history and
+ * activity telemetry via `{ recordCommand: false, emitActivity: false }`.
+ *
+ * @param toolName - Public or app-only MCP tool identifier.
+ * @returns True strictly when `toolName` belongs to `APP_ONLY_SILENT_TOOLS`.
+ */
+export function isSilentDispatchAllowed(toolName: string): boolean {
+  return APP_ONLY_SILENT_TOOLS.has(toolName);
+}
+
+/**
  * Execution options controlling ledger persistence and telemetry emission.
- * App-only polling tools pass `{ recordCommand: false, emitActivity: false }`
- * to avoid mutating command_history.json or triggering self-invalidating EventTracker loops.
+ * Only allowlisted app-only tools in `APP_ONLY_SILENT_TOOLS` may honor
+ * `{ recordCommand: false, emitActivity: false }` to avoid mutating
+ * command_history.json or triggering self-invalidating EventTracker loops.
  */
 export interface DispatchAgyToolOptions {
   recordCommand?: boolean; // Whether to write command_history.json entries (default true)
@@ -167,8 +196,9 @@ export async function dispatchAgyTool(
   opts?: DispatchAgyToolOptions,
 ): Promise<CallToolResult> {
   const activityId = crypto.randomUUID();
-  const recordCommand = opts?.recordCommand !== false;
-  const emitActivity = opts?.emitActivity !== false;
+  const silentAllowed = isSilentDispatchAllowed(toolName);
+  const recordCommand = !(opts?.recordCommand === false && silentAllowed);
+  const emitActivity = !(opts?.emitActivity === false && silentAllowed);
 
   let validatedDir: string | undefined;
   let ledgerDir: string | undefined;
@@ -223,10 +253,14 @@ export async function dispatchAgyTool(
       }
     }
 
-    const rawResult = await mcpContext.run(
-      { activityId, targetProjectDir: validatedDir },
-      () => handler({ activityId, projectDir: validatedDir }),
-    );
+    const rawResult = recordCommand
+      ? await mcpContext.run(
+          { activityId, targetProjectDir: validatedDir },
+          () => handler({ activityId, projectDir: validatedDir }),
+        )
+      : await mcpContext.exit(() =>
+          handler({ activityId, projectDir: validatedDir }),
+        );
     const finalResult = sanitizeToolResult(rawResult);
     const failed = finalResult.isError === true;
 

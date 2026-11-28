@@ -19,9 +19,10 @@ import { portalEvents } from "../../api/events.js";
 import { redactSecretsInText } from "../../core/policy/redact.js";
 import { listDevices } from "../../tools/devices.js";
 import type { SerialDevice } from "../../types.js";
+import { mcpContext } from "../../utils/mcp-context.js";
 
-const DEFAULT_POLL_INTERVAL_MS = 5_000;
-const DEFAULT_IDLE_TIMEOUT_MS = 15_000;
+const DEFAULT_POLL_INTERVAL_MS = 15_000;
+const DEFAULT_IDLE_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_LINES_PER_TASK = 500;
 const DEFAULT_MAX_BYTES_PER_TASK = 256 * 1024;
 const MAX_REVISION_HISTORY = 1_000;
@@ -98,8 +99,8 @@ export interface TrackerDelta {
 export interface EventTrackerOptions {
   emitter?: EventEmitter; // Custom EventEmitter replacing portalEvents in unit tests
   deviceLister?: () => Promise<SerialDevice[]>; // Injectable device discovery callback
-  pollIntervalMs?: number; // Active UI hardware scan interval in ms (default 5,000)
-  idleTimeoutMs?: number; // Idle timeout after last UI poll before stopping scan (default 15,000)
+  pollIntervalMs?: number; // Active UI hardware scan interval in ms (default 15,000)
+  idleTimeoutMs?: number; // Idle timeout after last UI poll before stopping scan (default 30,000)
   maxLinesPerTask?: number; // Maximum retained lines per log buffer key (default 500)
   maxBytesPerTask?: number; // Maximum retained UTF-8 bytes per log buffer key (default 256 KiB)
   autoStart?: boolean; // Attach emitter listeners immediately in constructor (default false)
@@ -232,9 +233,11 @@ export class EventTracker {
     this.lastUiPollAt = Date.now();
     if (this.scanTimer) return;
 
-    this.scanTimer = setInterval(() => {
-      void this.runScheduledScan();
-    }, this.pollIntervalMs);
+    this.scanTimer = mcpContext.exit(() =>
+      setInterval(() => {
+        void this.runScheduledScan();
+      }, this.pollIntervalMs),
+    );
     this.scanTimer.unref?.();
   }
 
@@ -431,7 +434,7 @@ export class EventTracker {
 
     this.scanInFlight = true;
     try {
-      const latest = await this.deviceLister();
+      const latest = await mcpContext.exit(() => this.deviceLister());
       if (!this.disposed && !this.devicesEqual(this.devices, latest)) {
         this.devices = [...latest];
         this.recordRevision(["hardware"]);

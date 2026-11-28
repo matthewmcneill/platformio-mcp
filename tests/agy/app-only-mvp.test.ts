@@ -1,8 +1,9 @@
 /**
  * Antigravity MVP App-Only Tools Unit Tests
- * Strictly Node-only Vitest suite exercising all 5 app-only tools
+ * Strictly Node-only Vitest suite exercising all 7 app-only tools
  * (`pio_app_snapshot`, `pio_app_poll_delta`, `pio_app_read_log_tail`,
- * `pio_app_save_prefs`, `pio_app_query_size_symbols`) registered by
+ * `pio_app_save_prefs`, `pio_app_query_size_symbols`,
+ * `pio_app_manage_workspaces`, `pio_app_serial_poll`) registered by
  * createAgyServer() over InMemoryTransport.
  */
 
@@ -73,6 +74,7 @@ const EXPECTED_ALL_TOOL_NAMES = [
   "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
   "pio_app_save_prefs",
+  "pio_app_serial_poll",
   "pio_app_snapshot",
   "pio_boards",
   "pio_build",
@@ -104,10 +106,11 @@ const EXPECTED_APP_ONLY_NAMES = [
   "pio_app_query_size_symbols",
   "pio_app_read_log_tail",
   "pio_app_save_prefs",
+  "pio_app_serial_poll",
   "pio_app_snapshot",
 ];
 
-describe("Antigravity 6 app-only tools", () => {
+describe("Antigravity 7 app-only tools", () => {
   let tempRoot: string;
   let pluginDataDir: string;
   let dataDir: string;
@@ -194,7 +197,7 @@ describe("Antigravity 6 app-only tools", () => {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it("exposes all 28 tools on raw tools/list with visibility:['app'] strictly on the 6 app-only tools", async () => {
+  it("exposes all 29 tools on raw tools/list with visibility:['app'] strictly on the 7 app-only tools", async () => {
     const listed = await client.listTools();
     expect(listed.tools.map((t) => t.name).sort()).toEqual(
       EXPECTED_ALL_TOOL_NAMES,
@@ -219,6 +222,7 @@ describe("Antigravity 6 app-only tools", () => {
       "pio_app_poll_delta",
       "pio_app_read_log_tail",
       "pio_app_query_size_symbols",
+      "pio_app_serial_poll",
     ]) {
       expect(byName.get(roAppTool)?.annotations).toMatchObject({
         readOnlyHint: true,
@@ -1062,5 +1066,111 @@ describe("Antigravity 6 app-only tools", () => {
     expect(largeResp.preview).toBe(
       Buffer.from(largeResp.preview, "utf8").toString("utf8"),
     );
+  });
+
+  it("polls serial status and incremental lines via pio_app_serial_poll without mutating command history or tracker revision", async () => {
+    const activitySpy = vi.fn();
+    const workspaceSpy = vi.fn();
+    portalEvents.on("agent_activity", activitySpy);
+    portalEvents.on("workspace_state", workspaceSpy);
+
+    const sessionId = "ser-app-poll-1";
+    const spoolLogPath = path.join(
+      projectDir,
+      ".pio-mcp-workspace",
+      "logs",
+      "serial",
+      `${sessionId}.log`,
+    );
+    const listSpy = vi
+      .spyOn(ctx.serialService, "listSessions")
+      .mockResolvedValue([
+        {
+          sessionId,
+          projectDir,
+          path: "/dev/cu.usbmodem201",
+          baudRate: 115200,
+          state: "open",
+          startedAt: Date.now(),
+          spoolLogPath,
+          lastCursor: 2,
+          bufferedLines: 2,
+          totalDroppedLines: 0,
+          totalTruncatedBytes: 0,
+          cleanupPending: false,
+        },
+      ]);
+    const readSpy = vi
+      .spyOn(ctx.serialService, "readSession")
+      .mockResolvedValue({
+        sessionId,
+        lines: ["BOOT OK", "READY"],
+        cursor: 2,
+        firstAvailableCursor: 0,
+        latestCursor: 2,
+        cursorStatus: "ok",
+        droppedLines: 0,
+        totalTruncatedBytes: 0,
+        partial: false,
+        moreAvailable: false,
+        state: "open",
+        readStatus: "ok",
+        matched: false,
+        spoolLogPath,
+      });
+
+    try {
+      const initialRev = ctx.tracker.getRevision();
+
+      const statusRes = await client.callTool({
+        name: "pio_app_serial_poll",
+        arguments: { projectDir },
+      });
+      expect(statusRes.isError).toBeUndefined();
+      expect(listSpy).toHaveBeenCalledWith(projectDir);
+      expect(statusRes.structuredContent).toMatchObject({
+        widget: "serial",
+        action: "status",
+        projectDir,
+        sessionId,
+        spoolLogPath,
+      });
+
+      const readRes = await client.callTool({
+        name: "pio_app_serial_poll",
+        arguments: {
+          action: "read",
+          sessionId,
+          cursor: 0,
+          maxLines: 50,
+        },
+      });
+      expect(readRes.isError).toBeUndefined();
+      expect(readSpy).toHaveBeenCalledWith(sessionId, {
+        cursor: 0,
+        maxLines: 50,
+        timeoutMs: 0,
+      });
+      expect(readRes.structuredContent).toMatchObject({
+        widget: "serial",
+        action: "read",
+        sessionId,
+        lines: ["BOOT OK", "READY"],
+        nextCursor: 2,
+        state: "open",
+        spoolLogPath,
+      });
+
+      expect(ctx.tracker.getRevision()).toBe(initialRev);
+      expect(hoistedMocks.registerCommand).not.toHaveBeenCalled();
+      expect(hoistedMocks.updateCommandStatus).not.toHaveBeenCalled();
+      expect(activitySpy).not.toHaveBeenCalled();
+      expect(workspaceSpy).not.toHaveBeenCalled();
+    } finally {
+      listSpy.mockRestore();
+      readSpy.mockRestore();
+      portalEvents.off("agent_activity", activitySpy);
+      portalEvents.off("workspace_state", workspaceSpy);
+    }
   });
 });

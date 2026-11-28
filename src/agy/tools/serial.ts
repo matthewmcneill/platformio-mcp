@@ -9,6 +9,8 @@
  * - PioSerialDeps: Dependencies injected into registerSerialTools.
  * - PioSerialMonitorInputSchema: Zod raw input shape for pio_serial_monitor.
  * - PioSerialWriteInputSchema: Zod raw input shape for pio_serial_write.
+ * - executeSerialStatus: Read-only serial monitor status snapshot shared with pio_app_serial_poll.
+ * - executeSerialRead: Read-only incremental serial log reader shared with pio_app_serial_poll.
  * - registerSerialTools: Registers `pio_serial_monitor` and `pio_serial_write`.
  */
 
@@ -16,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
   compileBoundedPattern,
@@ -298,6 +301,132 @@ function pickActiveStatusSession(
 }
 
 /**
+ * Executes the read-only serial monitor status query returning sessions,
+ * activeSession, connected devices, spooler states, hardware lock status,
+ * and serial filter preferences.
+ *
+ * @param args - Optional projectDir and sessionId filters.
+ * @param ctxProjectDir - Validated workspace path from AgyExecutionContext.
+ * @param deps - Shared tracker, prefsStore, serialService, and optional device scanner.
+ * @returns Sanitized CallToolResult with `widget: "serial"` and `action: "status"`.
+ */
+export async function executeSerialStatus(
+  args: { projectDir?: string; sessionId?: string } | undefined,
+  ctxProjectDir: string | undefined,
+  deps: PioSerialDeps,
+): Promise<CallToolResult> {
+  const candidateDir =
+    ctxProjectDir ??
+    (args?.projectDir && args.projectDir.trim().length > 0
+      ? args.projectDir
+      : undefined);
+  const resolvedDir = await resolveOptionalProjectDir(candidateDir, deps);
+  const canScopeToDir =
+    resolvedDir !== undefined && fs.existsSync(resolvedDir);
+  const sessions = await deps.serialService.listSessions(
+    canScopeToDir ? resolvedDir : undefined,
+  );
+  const devices = await scanConnectedDevices(deps);
+  const prefs = deps.prefsStore.get();
+  const lockState = hardwareLockManager.getLockStatus();
+  const liveSpoolers = getSpoolerStates();
+  const spoolers =
+    Object.keys(liveSpoolers).length > 0
+      ? liveSpoolers
+      : deps.tracker.getSpoolerStates();
+  const activeSession = pickActiveStatusSession(sessions, args?.sessionId);
+  const clonedSessions = sessions.map((session) => structuredClone(session));
+  const clonedActiveSession = activeSession
+    ? structuredClone(activeSession)
+    : null;
+
+  return buildAgyToolResult({
+    widget: "serial",
+    text: `Serial monitor status: ${clonedSessions.length} session(s), ${devices.length} device(s), lock=${lockState.isLocked ? "locked" : "unlocked"}.`,
+    structuredContent: {
+      widget: "serial",
+      action: "status",
+      projectDir: resolvedDir ?? null,
+      sessions: clonedSessions,
+      activeSession: clonedActiveSession,
+      sessionId: clonedActiveSession?.sessionId ?? null,
+      spoolLogPath: clonedActiveSession?.spoolLogPath ?? null,
+      devices: devices.map((device) => structuredClone(device)),
+      spoolers: structuredClone(spoolers),
+      lockState: structuredClone(lockState),
+      prefs: {
+        serialFilters: structuredClone(prefs.serialFilters ?? {}),
+      },
+    },
+  });
+}
+
+/**
+ * Executes an incremental read-only serial log read against an existing session
+ * resolved by `sessionId` or unambiguous `port`.
+ *
+ * @param args - Optional sessionId, port, cursor, maxLines, and durationSeconds bounds.
+ * @param deps - Shared serialService and serial dependencies.
+ * @returns Sanitized CallToolResult with `widget: "serial"` and `action: "read"`.
+ */
+export async function executeSerialRead(
+  args:
+    | {
+        sessionId?: string;
+        port?: string;
+        cursor?: number;
+        maxLines?: number;
+        durationSeconds?: number;
+      }
+    | undefined,
+  deps: PioSerialDeps,
+): Promise<CallToolResult> {
+  const sessionId = await resolveReadSessionId(
+    args?.sessionId,
+    args?.port,
+    deps,
+  );
+  const timeoutMs =
+    args?.durationSeconds !== undefined
+      ? Math.round(Math.max(0, Math.min(args.durationSeconds, 120)) * 1000)
+      : 0;
+  const read = await deps.serialService.readSession(sessionId, {
+    cursor: args?.cursor ?? 0,
+    maxLines: args?.maxLines ?? DEFAULT_MAX_LINES,
+    timeoutMs,
+  });
+  const truncated =
+    read.cursorStatus === "stale" ||
+    read.droppedLines > 0 ||
+    read.totalTruncatedBytes > 0;
+
+  return buildAgyToolResult({
+    widget: "serial",
+    text: `Read ${read.lines.length} serial line(s) from ${sessionId} (nextCursor=${read.cursor}, state=${read.state}).`,
+    structuredContent: {
+      widget: "serial",
+      action: "read",
+      sessionId,
+      lines: read.lines,
+      requestedCursor: args?.cursor ?? 0,
+      cursor: read.cursor,
+      nextCursor: read.cursor,
+      firstAvailableCursor: read.firstAvailableCursor,
+      latestCursor: read.latestCursor,
+      cursorStatus: read.cursorStatus,
+      droppedLines: read.droppedLines,
+      truncated,
+      partial: read.partial,
+      moreAvailable: read.moreAvailable,
+      state: read.state,
+      readStatus: read.readStatus,
+      error: read.error ?? null,
+      spoolLogPath: read.spoolLogPath ?? null,
+    },
+  });
+}
+
+/**
  * Registers `pio_serial_monitor` and `pio_serial_write` on `server`.
  *
  * @param server - High-level McpServer instance.
@@ -341,53 +470,7 @@ export function registerSerialTools(
         explicitDir,
         async (ctx) => {
           if (action === "status") {
-            const resolvedDir = await resolveOptionalProjectDir(
-              ctx.projectDir,
-              deps,
-            );
-            const canScopeToDir =
-              resolvedDir !== undefined && fs.existsSync(resolvedDir);
-            const sessions = await deps.serialService.listSessions(
-              canScopeToDir ? resolvedDir : undefined,
-            );
-            const devices = await scanConnectedDevices(deps);
-            const prefs = deps.prefsStore.get();
-            const lockState = hardwareLockManager.getLockStatus();
-            const liveSpoolers = getSpoolerStates();
-            const spoolers =
-              Object.keys(liveSpoolers).length > 0
-                ? liveSpoolers
-                : deps.tracker.getSpoolerStates();
-            const activeSession = pickActiveStatusSession(
-              sessions,
-              args?.sessionId,
-            );
-            const clonedSessions = sessions.map((session) =>
-              structuredClone(session),
-            );
-            const clonedActiveSession = activeSession
-              ? structuredClone(activeSession)
-              : null;
-
-            return buildAgyToolResult({
-              widget: "serial",
-              text: `Serial monitor status: ${clonedSessions.length} session(s), ${devices.length} device(s), lock=${lockState.isLocked ? "locked" : "unlocked"}.`,
-              structuredContent: {
-                widget: "serial",
-                action: "status",
-                projectDir: resolvedDir ?? null,
-                sessions: clonedSessions,
-                activeSession: clonedActiveSession,
-                sessionId: clonedActiveSession?.sessionId ?? null,
-                spoolLogPath: clonedActiveSession?.spoolLogPath ?? null,
-                devices: devices.map((device) => structuredClone(device)),
-                spoolers: structuredClone(spoolers),
-                lockState: structuredClone(lockState),
-                prefs: {
-                  serialFilters: structuredClone(prefs.serialFilters ?? {}),
-                },
-              },
-            });
+            return executeSerialStatus(args, ctx.projectDir, deps);
           }
 
           if (action === "start") {
@@ -426,51 +509,7 @@ export function registerSerialTools(
           }
 
           if (action === "read") {
-            const sessionId = await resolveReadSessionId(
-              args?.sessionId,
-              args?.port,
-              deps,
-            );
-            const timeoutMs =
-              args?.durationSeconds !== undefined
-                ? Math.round(
-                    Math.max(0, Math.min(args.durationSeconds, 120)) * 1000,
-                  )
-                : 0;
-            const read = await deps.serialService.readSession(sessionId, {
-              cursor: args?.cursor ?? 0,
-              maxLines: args?.maxLines ?? DEFAULT_MAX_LINES,
-              timeoutMs,
-            });
-            const truncated =
-              read.cursorStatus === "stale" ||
-              read.droppedLines > 0 ||
-              read.totalTruncatedBytes > 0;
-
-            return buildAgyToolResult({
-              widget: "serial",
-              text: `Read ${read.lines.length} serial line(s) from ${sessionId} (nextCursor=${read.cursor}, state=${read.state}).`,
-              structuredContent: {
-                widget: "serial",
-                action: "read",
-                sessionId,
-                lines: read.lines,
-                requestedCursor: args?.cursor ?? 0,
-                cursor: read.cursor,
-                nextCursor: read.cursor,
-                firstAvailableCursor: read.firstAvailableCursor,
-                latestCursor: read.latestCursor,
-                cursorStatus: read.cursorStatus,
-                droppedLines: read.droppedLines,
-                truncated,
-                partial: read.partial,
-                moreAvailable: read.moreAvailable,
-                state: read.state,
-                readStatus: read.readStatus,
-                error: read.error ?? null,
-                spoolLogPath: read.spoolLogPath ?? null,
-              },
-            });
+            return executeSerialRead(args, deps);
           }
 
           if (action === "stop") {
@@ -667,9 +706,6 @@ export function registerSerialTools(
           });
         },
         {
-          ...(action === "status" || action === "read"
-            ? { recordCommand: false, emitActivity: false }
-            : {}),
           argsSummary: {
             action,
             ...(explicitDir ? { projectDir: explicitDir } : {}),

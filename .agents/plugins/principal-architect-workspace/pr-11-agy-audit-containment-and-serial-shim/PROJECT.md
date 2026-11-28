@@ -47,9 +47,9 @@ work_orders:
   title: Enforce fail-closed audit containment, fix EventTracker mcpContext leak,
     and add pio_app_serial_poll shim
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 2
+  commit_sha: 07a2b4b01efd7daea124661fa71bf9a50debf567
 - id: WO-11.2
   slug: wo2-apps-use-pio-app-serial-poll
   title: Route Cockpit and SerialApp status/read polling to pio_app_serial_poll
