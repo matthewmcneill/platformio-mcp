@@ -35,10 +35,26 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 1caa9e2669c688c07c4eb9a1bb73ddd4ddb170238a875bb983a757c83b527898
-status: PLANNED
-approved_at: null
+status: APPROVED
+approved_at: '2026-11-28T23:30:49.884814Z'
 github_pr: null
-work_orders: []
+work_orders:
+- id: WO-13.1
+  slug: wo1-post-flash-boot-capture-backend
+  title: Implement AgySerialService post-flash boot capture, 4-tier bootCaptureSeconds
+    precedence, and pio_flash schema/text enrichment
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-13.2
+  slug: wo2-workbench-boot-capture-setting-and-docs
+  title: Add Global Workbench boot capture default setting, update plugin docs for
+    29 tools, and add Cockpit tests
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-13 — Add unified AgySerialService post-flash boot capture, global default setting, and pio_flash schema/docs polish
@@ -75,7 +91,28 @@ work_orders: []
 
 ## 3. Implementation Plan & Work Order Breakdown
 
-_(To be authored by Tier 2 Principal Architect in Part II before `pa pr approve-plan PR-13`.)_
+### Goal Description
+Deliver `PR-13` (`feat/pr-13-agy-post-flash-boot-capture`) stacked on `feat/pr-12-agy-live-sync-and-surface-scoping` within the 13-file Charter boundary across two sequential Work Orders:
+1. **`WO-13.1` (Unified `AgySerialService` Post-Flash Boot Capture & `pio_flash` Backend)**:
+   - Export `DEFAULT_BOOT_CAPTURE_SECONDS = 5`, `MAX_BOOT_CAPTURE_SECONDS = 60`, and `defaultBootCaptureSeconds?: number` in [prefs-store.ts](src/agy/state/prefs-store.ts), and accept/persist `defaultBootCaptureSeconds` in [app-only.ts](src/agy/tools/app-only.ts).
+   - Update [flash.ts](src/agy/tools/flash.ts) to export `PioFlashDeps`, `resolveEffectiveBootCaptureSeconds`, and `resolveMonitorBaudRate`, add `.describe(...)` annotations across `PioFlashInputSchema`, pass `startMonitorAfter: false` into legacy upload functions, attach `AgySerialService` in-process on foreground USB success (25 ms `/dev` port-readiness & USB-CDC re-enumeration retry, `monitor_speed` lookup from `platformio.ini`), bound redacted boot output (`bootLog` / `bootLogPath` / `serialSessionId` / `bootCaptureSeconds` / `bootBaudRate` / `monitorLeftOpen` / `bootCaptureNote`), honor `startMonitorAfter: true` to keep the session open, surface `monitorSnippet` & `rawMonitorLogPath` on `verify`, and keep upload logs pure.
+   - Wire `{ prefsStore: deps.prefsStore, serialService }` in [index.ts](src/agy/index.ts) and add comprehensive Node tests in [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), and [server-core.test.ts](tests/agy/server-core.test.ts).
+2. **`WO-13.2` (Global Workbench Boot Capture Setting & Plugin Documentation)**:
+   - Add `defaultBootCaptureSeconds?: number` to `CockpitPrefs` and `parseCockpitPrefs` in [types.ts](apps/src/cockpit/types.ts).
+   - Render the **Workbench Defaults** (`Default post-flash boot capture`) selector inside `#cockpit-panel-config` on Global surface only (hidden on Side Pane) in [CockpitApp.tsx](apps/src/cockpit/CockpitApp.tsx) and [styles.css](apps/src/shared/styles.css), persisting changes via `pio_app_save_prefs`.
+   - Update [AGENTS.md](plugins/pio-antigravity/rules/AGENTS.md) and [SKILL.md](plugins/pio-antigravity/skills/pio-antigravity/SKILL.md) to reflect **29 standard tools (`22` model + `7` app-only)**, `pio_app_serial_poll`, `PR-12` surface scoping, and `PR-13` post-flash boot capture, and add React tests in [cockpit.test.tsx](apps/src/__tests__/cockpit.test.tsx).
+
+### Proposed Changes & Work Order Breakdown
+
+| WO ID | Slug | Complexity | Scope Summary | Required Skills |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-13.1` | `wo1-post-flash-boot-capture-backend` | `architect` | `[MODIFY]` [prefs-store.ts](src/agy/state/prefs-store.ts), [flash.ts](src/agy/tools/flash.ts), [app-only.ts](src/agy/tools/app-only.ts), [index.ts](src/agy/index.ts), [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts), [app-only-mvp.test.ts](tests/agy/app-only-mvp.test.ts), [server-core.test.ts](tests/agy/server-core.test.ts) | `house-style-docs`, `mcp-app-development` |
+| `WO-13.2` | `wo2-workbench-boot-capture-setting-and-docs` | `standard` | `[MODIFY]` [types.ts](apps/src/cockpit/types.ts), [CockpitApp.tsx](apps/src/cockpit/CockpitApp.tsx), [styles.css](apps/src/shared/styles.css), [AGENTS.md](plugins/pio-antigravity/rules/AGENTS.md), [SKILL.md](plugins/pio-antigravity/skills/pio-antigravity/SKILL.md), [cockpit.test.tsx](apps/src/__tests__/cockpit.test.tsx) | `house-style-docs`, `mcp-app-development` |
+
+### Verification Plan
+1. Execute `WO-13.1` on stacked branch `pr-13-agy-post-flash-boot-capture/wo1-post-flash-boot-capture-backend` and verify with `~/.local/bin/pa wo verify WO-13.1`.
+2. Execute `WO-13.2` on stacked branch `pr-13-agy-post-flash-boot-capture/wo2-workbench-boot-capture-setting-and-docs` and verify with `~/.local/bin/pa wo verify WO-13.2`.
+3. Fast-forward `feat/pr-13-agy-post-flash-boot-capture`, verify `cockpit.html` size ceilings (`< 1.2 MB` raw, `< 220 KiB` gzip), `0` runtime `dangerouslySetInnerHTML`, `0` `tsc`/`eslint` errors, `npm run agy:test`, and the strictly 4-file Option-2 `src/core/` diff, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-13` (`Step 6B`).
 
 ## 4. Outcome & Session Log
 
