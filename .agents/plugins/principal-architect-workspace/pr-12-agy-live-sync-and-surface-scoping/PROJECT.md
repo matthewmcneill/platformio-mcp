@@ -35,7 +35,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 1d7fc1a54f756f22f79c697754a6110e8f766461cc44b635cf7b12dbb63b06ae
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-28T11:36:19.916149Z'
 github_pr: null
 work_orders:
@@ -125,3 +125,16 @@ Deliver `PR-12` (`feat/pr-12-agy-live-sync-and-surface-scoping`) stacked on `fea
 ## 4. Outcome & Session Log
 
 _(To be updated upon audit and graduation.)_
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-12` / `pr-12-agy-live-sync-and-surface-scoping` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-28
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`05bd493d3568`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-12.1 | COMPLETED | 2 | `5fa5c057f7d5` |
+| WO-12.2 | COMPLETED | 4 | `1f4a6574bdbc` |
+<!-- pa:graduation-summary end -->
