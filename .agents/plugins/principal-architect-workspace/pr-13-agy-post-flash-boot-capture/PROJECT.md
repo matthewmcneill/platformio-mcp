@@ -44,9 +44,9 @@ work_orders:
   title: Implement AgySerialService post-flash boot capture, 4-tier bootCaptureSeconds
     precedence, and pio_flash schema/text enrichment
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 3
+  commit_sha: 8b687687bdfb055d69efbe9b13b988506d9d3ae3
 - id: WO-13.2
   slug: wo2-workbench-boot-capture-setting-and-docs
   title: Add Global Workbench boot capture default setting, update plugin docs for

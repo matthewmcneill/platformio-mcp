@@ -67,6 +67,7 @@ import {
 } from "../state/event-tracker.js";
 import {
   ALL_WORKSPACES_SCOPE,
+  MAX_BOOT_CAPTURE_SECONDS,
   type PrefsStore,
   type UiPrefs,
   type UiTabRef,
@@ -198,6 +199,11 @@ export const PioAppSavePrefsInputSchema = {
   openTabs: z.array(AppOpenTabInputSchema).max(50).optional(),
   serialFilters: z.record(z.string(), z.string()).optional(),
   selectedEnvs: z.record(z.string(), z.string()).optional(),
+  defaultBootCaptureSeconds: z
+    .number()
+    .min(0)
+    .max(MAX_BOOT_CAPTURE_SECONDS)
+    .optional(),
 };
 
 /**
@@ -1633,6 +1639,9 @@ export function registerMvpAppTools(
           }
           if (args?.selectedEnvs !== undefined) {
             patch.selectedEnvs = args.selectedEnvs;
+          }
+          if (args?.defaultBootCaptureSeconds !== undefined) {
+            patch.defaultBootCaptureSeconds = args.defaultBootCaptureSeconds;
           }
 
           const saved = deps.prefsStore.save(patch);

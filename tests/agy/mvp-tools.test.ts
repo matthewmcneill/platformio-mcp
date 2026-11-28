@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoistedMocks = vi.hoisted(() => ({
@@ -138,6 +139,14 @@ vi.mock("../../src/utils/command-registry.js", () => ({
 
 import { createAgyServer, type AgyServerContext } from "../../src/agy/index.js";
 import { UI_URIS } from "../../src/agy/resources.js";
+import { PrefsStore } from "../../src/agy/state/prefs-store.js";
+import type { AgySerialService } from "../../src/agy/state/serial-service.js";
+import {
+  PioFlashInputSchema,
+  registerFlashTool,
+  resolveEffectiveBootCaptureSeconds,
+  resolveMonitorBaudRate,
+} from "../../src/agy/tools/flash.js";
 import { planAction } from "../../src/core/action-dispatcher.js";
 import { disablePolicyBypassMode } from "../../src/core/policy/bypass.js";
 import { hardwareLockManager } from "../../src/utils/lock-manager.js";
@@ -823,13 +832,14 @@ describe("Antigravity 22 model-facing tools", () => {
       recommendedNextAction: "Done",
     });
 
-    // 1. Default USB firmware.
+    // 1. Default USB firmware (bootCaptureSeconds: 0 skips 3s wait on fake port).
     const usbRes = await client.callTool({
       name: "pio_flash",
       arguments: {
         projectDir,
         environment: "esp32s3",
         port: "/dev/cu.usbmodem101",
+        bootCaptureSeconds: 0,
       },
     });
     expect(usbRes.isError).toBeUndefined();
@@ -842,7 +852,7 @@ describe("Antigravity 22 model-facing tools", () => {
       environment: "esp32s3",
       verbose: undefined,
       background: undefined,
-      startMonitorAfter: undefined,
+      startMonitorAfter: false,
       noBuild: undefined,
       appOnly: undefined,
       beforeReset: undefined,
@@ -860,6 +870,7 @@ describe("Antigravity 22 model-facing tools", () => {
         noBuild: true,
         appOnly: true,
         bootloopRetryTimeoutMs: 4000,
+        bootCaptureSeconds: 0,
       },
     });
     expect(fastDirectRes.isError).toBeUndefined();
@@ -872,7 +883,7 @@ describe("Antigravity 22 model-facing tools", () => {
       environment: "esp32s3",
       verbose: undefined,
       background: undefined,
-      startMonitorAfter: undefined,
+      startMonitorAfter: false,
       noBuild: true,
       appOnly: true,
       beforeReset: "default-reset",
@@ -899,7 +910,7 @@ describe("Antigravity 22 model-facing tools", () => {
       "esp32s3",
       undefined,
       undefined,
-      undefined,
+      false,
     );
 
     // 4. OTA target (and missing host rejection).
@@ -1613,5 +1624,604 @@ describe("Antigravity 22 model-facing tools", () => {
     )[0]?.text ?? "";
     expect(histText).toContain("[REDACTED_SECRET]");
     expect(histText).not.toContain("sk-secret999999");
+  });
+
+  it("resolves 4-tier bootCaptureSeconds precedence and PioFlashInputSchema descriptions", () => {
+    // Tier 1: explicit argSeconds wins over everything and clamps to [0, 60].
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        argSeconds: 0,
+        startMonitorAfter: true,
+        prefs: { defaultBootCaptureSeconds: 15 },
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: "20" },
+      }),
+    ).toBe(0);
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        argSeconds: -5,
+        prefs: { defaultBootCaptureSeconds: 15 },
+      }),
+    ).toBe(0);
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        argSeconds: 120,
+      }),
+    ).toBe(60);
+
+    // Tier 2: startMonitorAfter: false disables boot capture when argSeconds omitted/NaN.
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        argSeconds: Number.NaN,
+        startMonitorAfter: false,
+        prefs: { defaultBootCaptureSeconds: 15 },
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: "20" },
+      }),
+    ).toBe(0);
+
+    // Tier 3: prefs.defaultBootCaptureSeconds overrides env & built-in default.
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        startMonitorAfter: true,
+        prefs: { defaultBootCaptureSeconds: 12 },
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: "20" },
+      }),
+    ).toBe(12);
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        prefs: { defaultBootCaptureSeconds: 0 },
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: "20" },
+      }),
+    ).toBe(0);
+
+    // Tier 4: PIO_AGY_BOOT_CAPTURE_SECONDS env overrides built-in default when prefs invalid/absent.
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        prefs: { defaultBootCaptureSeconds: 99 },
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: " 18 " },
+      }),
+    ).toBe(18);
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: "0" },
+      }),
+    ).toBe(0);
+
+    // Tier 5: built-in 5s default when all tiers are absent or invalid.
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        prefs: { defaultBootCaptureSeconds: -2 },
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: "" },
+      }),
+    ).toBe(5);
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: "not-a-number" },
+      }),
+    ).toBe(5);
+    expect(
+      resolveEffectiveBootCaptureSeconds({
+        env: { PIO_AGY_BOOT_CAPTURE_SECONDS: "61" },
+      }),
+    ).toBe(5);
+
+    // Every PioFlashInputSchema field has a non-empty Zod .describe(...) annotation.
+    const expectedFields = [
+      "projectDir",
+      "target",
+      "environment",
+      "port",
+      "host",
+      "otaPort",
+      "auth",
+      "fastDirect",
+      "noBuild",
+      "appOnly",
+      "beforeReset",
+      "bootloopRetryTimeoutMs",
+      "verbose",
+      "background",
+      "startMonitorAfter",
+      "bootCaptureSeconds",
+      "verify",
+    ] as const;
+    for (const field of expectedFields) {
+      expect(
+        PioFlashInputSchema[field].description,
+        `Expected .describe() on PioFlashInputSchema.${field}`,
+      ).toBeTruthy();
+    }
+  });
+
+  it("resolves monitor_speed from platformio.ini with extends inheritance, cycle guard, and [env] fallback", () => {
+    const iniRoot = path.join(tempRoot, "ini-cases");
+    fs.mkdirSync(iniRoot, { recursive: true });
+
+    // 1. Missing platformio.ini -> 115200.
+    expect(resolveMonitorBaudRate(iniRoot)).toBe(115200);
+
+    // 2. [env:<name>], [platformio] default_envs, extends chain (comma/space + env: prefix), inline comments, [env] fallback.
+    const projA = path.join(iniRoot, "proj-a");
+    fs.mkdirSync(projA, { recursive: true });
+    fs.writeFileSync(
+      path.join(projA, "platformio.ini"),
+      [
+        "[platformio]",
+        "default_envs = s3_child ; comment",
+        "",
+        "[common_slow]",
+        "monitor_speed = 9600 # inline comment",
+        "",
+        "[common_fast]",
+        "monitor_speed = 921600 ; fast UART",
+        "",
+        "[env:base_uart]",
+        "extends = common_slow",
+        "",
+        "[env:s3_child]",
+        "extends = env:base_uart, common_fast",
+        "",
+        "[env:direct_env]",
+        "monitor_speed = 460800",
+        "",
+        "[env:fallback_env]",
+        "board = esp32dev",
+        "",
+        "[env]",
+        "monitor_speed = 57600",
+        "",
+        "[env:bad_speed]",
+        "monitor_speed = 99999999",
+      ].join("\n"),
+      "utf8",
+    );
+
+    // default_envs picks s3_child, where later extends parent (common_fast = 921600) wins.
+    expect(resolveMonitorBaudRate(projA)).toBe(921600);
+    expect(resolveMonitorBaudRate(projA, "direct_env")).toBe(460800);
+    expect(resolveMonitorBaudRate(projA, "base_uart")).toBe(9600);
+    // fallback_env inherits from global [env] section (57600).
+    expect(resolveMonitorBaudRate(projA, "fallback_env")).toBe(57600);
+    // Out-of-range monitor_speed in bad_speed falls back to [env] (57600) -> or 115200 when no [env].
+    expect(resolveMonitorBaudRate(projA, "bad_speed")).toBe(57600);
+
+    // 3. Cycle guard + first [env:*] fallback when default_envs absent + out-of-range fallback 115200.
+    const projCycle = path.join(iniRoot, "proj-cycle");
+    fs.mkdirSync(projCycle, { recursive: true });
+    fs.writeFileSync(
+      path.join(projCycle, "platformio.ini"),
+      [
+        "[env:first_one]",
+        "monitor_speed = 230400",
+        "",
+        "[env:cycle_a]",
+        "extends = env:cycle_b",
+        "",
+        "[env:cycle_b]",
+        "extends = env:cycle_a",
+        "",
+        "[env:too_low]",
+        "monitor_speed = 50",
+      ].join("\n"),
+      "utf8",
+    );
+
+    expect(resolveMonitorBaudRate(projCycle)).toBe(230400);
+    expect(resolveMonitorBaudRate(projCycle, "cycle_a")).toBe(115200);
+    expect(resolveMonitorBaudRate(projCycle, "too_low")).toBe(115200);
+  });
+
+  it("captures post-flash boot output via AgySerialService with re-enumeration retry, redaction, keepOpen, skip, non-fatal failure, and verify enrichment", async () => {
+    const getText = (res: Awaited<ReturnType<typeof client.callTool>>) => {
+      const content = res.content as Array<{ type: string; text?: string }>;
+      expect(content[0]?.type).toBe("text");
+      return content[0]?.text ?? "";
+    };
+
+    const createCustomFlashClient = async (
+      customDeps: Parameters<typeof registerFlashTool>[1],
+    ) => {
+      const customServer = new McpServer(
+        { name: "flash-unit", version: "1.0.0" },
+        { capabilities: { tools: {} } },
+      );
+      registerFlashTool(customServer, customDeps);
+      const [cTrans, sTrans] = InMemoryTransport.createLinkedPair();
+      const customClient = new Client({
+        name: "flash-unit-client",
+        version: "1.0.0",
+      });
+      await customServer.connect(sTrans);
+      await customClient.connect(cTrans);
+      return {
+        client: customClient,
+        close: async () => {
+          await customClient.close().catch(() => {});
+          await customServer.close().catch(() => {});
+        },
+      };
+    };
+
+    fs.writeFileSync(
+      path.join(projectDir, "platformio.ini"),
+      "[env:esp32s3]\nmonitor_speed = 921600\n",
+      "utf8",
+    );
+
+    const spoolPath1 = path.join(
+      projectDir,
+      ".pio-mcp-workspace",
+      "logs",
+      "serial",
+      "ser-boot-1.log",
+    );
+    const spoolPath2 = path.join(
+      projectDir,
+      ".pio-mcp-workspace",
+      "logs",
+      "serial",
+      "ser-boot-2.log",
+    );
+
+    // 1. Default USB firmware boot capture:
+    //    - portExists returns false twice before port enumerates
+    //    - startSession throws once transiently, opens ser-boot-1, disconnects within 1000ms (USB-CDC reset), retries & opens ser-boot-2
+    //    - readSession advances cursor cleanly, redacts secrets, includes trailing partial, and stops session
+    let portProbeCount = 0;
+    let startAttempt = 0;
+    let readCallForSession2 = 0;
+    const mockSerialService = {
+      startSession: vi.fn(async () => {
+        startAttempt += 1;
+        if (startAttempt === 1) {
+          throw new Error("Resource busy during re-enumeration");
+        }
+        if (startAttempt === 2) {
+          return {
+            sessionId: "ser-boot-1",
+            projectDir,
+            path: "/dev/cu.usbmodem101",
+            baudRate: 921600,
+            startedAt: new Date().toISOString(),
+            state: "open",
+            linesBuffered: 0,
+            nextCursor: 0,
+            bytesReceived: 0,
+            cleanupPending: false,
+            spoolLogPath: spoolPath1,
+          };
+        }
+        return {
+          sessionId: "ser-boot-2",
+          projectDir,
+          path: "/dev/cu.usbmodem101",
+          baudRate: 921600,
+          startedAt: new Date().toISOString(),
+          state: "open",
+          linesBuffered: 0,
+          nextCursor: 0,
+          bytesReceived: 0,
+          cleanupPending: false,
+          spoolLogPath: spoolPath2,
+        };
+      }),
+      readSession: vi.fn(async (sessionId: string, opts: { cursor?: number }) => {
+        if (sessionId === "ser-boot-1") {
+          return {
+            lines: ["ESP-ROM:esp32s3-20210327"],
+            cursor: 1,
+            firstAvailableCursor: 0,
+            latestCursor: 1,
+            cursorStatus: "current",
+            droppedLines: 0,
+            moreAvailable: false,
+            partial: "",
+            partialCursor: 1,
+            partialTruncatedBytes: 0,
+            state: "disconnected",
+            readStatus: "closed",
+            matched: false,
+            redactionApplied: true,
+            redactionOutputMayBeTruncated: false,
+            lineTruncatedBytes: [0],
+            receivedBytes: 25,
+            totalDroppedLines: 0,
+            totalDroppedBytes: 0,
+            totalTruncatedBytes: 0,
+            spoolLogPath: spoolPath1,
+          };
+        }
+        readCallForSession2 += 1;
+        if (readCallForSession2 === 1) {
+          expect(opts.cursor).toBe(0);
+          return {
+            lines: ["wifi_password=supersecret123", "BOOT READY"],
+            cursor: 2,
+            firstAvailableCursor: 0,
+            latestCursor: 2,
+            cursorStatus: "current",
+            droppedLines: 0,
+            moreAvailable: false,
+            partial: "",
+            partialCursor: 2,
+            partialTruncatedBytes: 0,
+            state: "open",
+            readStatus: "ready",
+            matched: false,
+            redactionApplied: true,
+            redactionOutputMayBeTruncated: false,
+            lineTruncatedBytes: [0, 0],
+            receivedBytes: 40,
+            totalDroppedLines: 0,
+            totalDroppedBytes: 0,
+            totalTruncatedBytes: 0,
+            spoolLogPath: spoolPath2,
+          };
+        }
+        expect(opts.cursor).toBe(2);
+        return {
+          lines: [],
+          cursor: 2,
+          firstAvailableCursor: 0,
+          latestCursor: 2,
+          cursorStatus: "current",
+          droppedLines: 0,
+          moreAvailable: false,
+          partial: "prompt> ",
+          partialCursor: 2,
+          partialTruncatedBytes: 0,
+          state: "open",
+          readStatus: "empty",
+          matched: false,
+          redactionApplied: true,
+          redactionOutputMayBeTruncated: false,
+          lineTruncatedBytes: [],
+          receivedBytes: 48,
+          totalDroppedLines: 0,
+          totalDroppedBytes: 0,
+          totalTruncatedBytes: 0,
+          spoolLogPath: spoolPath2,
+        };
+      }),
+      stopSession: vi.fn(async (sessionId: string) => ({
+        sessionId,
+        projectDir,
+        path: "/dev/cu.usbmodem101",
+        baudRate: 921600,
+        startedAt: new Date().toISOString(),
+        state: "stopped",
+        linesBuffered: 2,
+        nextCursor: 2,
+        bytesReceived: 48,
+        cleanupPending: false,
+        spoolLogPath: sessionId === "ser-boot-1" ? spoolPath1 : spoolPath2,
+      })),
+    } as unknown as AgySerialService;
+
+    const customPrefs = new PrefsStore(path.join(tempRoot, "flash-prefs"));
+    customPrefs.save({ defaultBootCaptureSeconds: 0.25 });
+
+    hoistedMocks.uploadFirmwareCore.mockResolvedValueOnce({
+      success: true,
+      port: "/dev/cu.usbmodem101",
+      rawLogPath: path.join(projectDir, ".pio-mcp-workspace", "logs", "upload", "up-1.log"),
+    });
+
+    const flashHarness = await createCustomFlashClient({
+      prefsStore: customPrefs,
+      serialService: mockSerialService,
+      bootPortWaitTimeoutMs: 500,
+      portPollIntervalMs: 25,
+      capturePollIntervalMs: 100,
+      sleep: async () => {},
+      portExists: () => {
+        portProbeCount += 1;
+        return portProbeCount >= 3;
+      },
+    });
+
+    try {
+      const bootRes = await flashHarness.client.callTool({
+        name: "pio_flash",
+        arguments: {
+          projectDir,
+          environment: "esp32s3",
+          port: "/dev/cu.usbmodem101",
+        },
+      });
+      expect(bootRes.isError).toBeUndefined();
+      const bootText = getText(bootRes);
+      expect(bootText).toContain("Firmware upload succeeded on /dev/cu.usbmodem101.");
+      expect(bootText).toContain("Upload log:");
+      expect(bootText).toContain(`Boot log (0.25s @ 921600 baud, ${spoolPath2}):`);
+      expect(bootText).toContain("ESP-ROM:esp32s3-20210327");
+      expect(bootText).toContain("[REDACTED_SECRET]");
+      expect(bootText).not.toContain("supersecret123");
+      expect(bootText).toContain("BOOT READY");
+      expect(bootText).toContain("prompt> ");
+      expect(bootText).not.toContain("Serial session left open");
+
+      expect(bootRes.structuredContent).toMatchObject({
+        widget: "pipeline",
+        target: "firmware",
+        success: true,
+        serialSessionId: "ser-boot-2",
+        bootLogPath: spoolPath2,
+        bootCaptureSeconds: 0.25,
+        bootBaudRate: 921600,
+        monitorLeftOpen: false,
+      });
+      expect(
+        (bootRes.structuredContent as { bootLog?: string }).bootLog,
+      ).not.toContain("supersecret123");
+      expect(mockSerialService.startSession).toHaveBeenCalledWith({
+        projectDir,
+        path: "/dev/cu.usbmodem101",
+        baudRate: 921600,
+      });
+      expect(mockSerialService.stopSession).toHaveBeenCalledWith("ser-boot-1");
+      expect(mockSerialService.stopSession).toHaveBeenCalledWith("ser-boot-2");
+
+      // 2. startMonitorAfter: true keeps session open and omits stopSession.
+      vi.clearAllMocks();
+      startAttempt = 2; // Open ser-boot-2 directly on next call.
+      readCallForSession2 = 0;
+      hoistedMocks.uploadFirmwareCore.mockResolvedValueOnce({
+        success: true,
+        port: "/dev/cu.usbmodem101",
+      });
+
+      const keepOpenRes = await flashHarness.client.callTool({
+        name: "pio_flash",
+        arguments: {
+          projectDir,
+          environment: "esp32s3",
+          port: "/dev/cu.usbmodem101",
+          startMonitorAfter: true,
+          bootCaptureSeconds: 0.2,
+        },
+      });
+      expect(keepOpenRes.isError).toBeUndefined();
+      const keepOpenText = getText(keepOpenRes);
+      expect(keepOpenText).toContain("Serial session left open: ser-boot-2");
+      expect(keepOpenRes.structuredContent).toMatchObject({
+        serialSessionId: "ser-boot-2",
+        monitorLeftOpen: true,
+        bootCaptureSeconds: 0.2,
+      });
+      expect(mockSerialService.stopSession).not.toHaveBeenCalled();
+
+      // 3. bootCaptureSeconds: 0 skips AgySerialService completely; filesystem skips by default.
+      vi.clearAllMocks();
+      hoistedMocks.uploadFirmwareCore.mockResolvedValueOnce({
+        success: true,
+        port: "/dev/cu.usbmodem101",
+      });
+      const skipRes = await flashHarness.client.callTool({
+        name: "pio_flash",
+        arguments: {
+          projectDir,
+          environment: "esp32s3",
+          port: "/dev/cu.usbmodem101",
+          bootCaptureSeconds: 0,
+        },
+      });
+      expect(skipRes.isError).toBeUndefined();
+      expect(mockSerialService.startSession).not.toHaveBeenCalled();
+
+      hoistedMocks.uploadFilesystem.mockResolvedValueOnce({
+        success: true,
+        port: "/dev/cu.usbmodem101",
+      });
+      const fsDefaultRes = await flashHarness.client.callTool({
+        name: "pio_flash",
+        arguments: {
+          projectDir,
+          target: "filesystem",
+          environment: "esp32s3",
+          port: "/dev/cu.usbmodem101",
+        },
+      });
+      expect(fsDefaultRes.isError).toBeUndefined();
+      expect(mockSerialService.startSession).not.toHaveBeenCalled();
+
+      // 4. Non-fatal serial attach failure keeps pio_flash success: true with bootCaptureNote.
+      vi.clearAllMocks();
+      (mockSerialService.startSession as ReturnType<typeof vi.fn>).mockRejectedValue(
+        new Error("Port disappeared after reset"),
+      );
+      hoistedMocks.uploadFirmwareCore.mockResolvedValueOnce({
+        success: true,
+        port: "/dev/cu.usbmodem101",
+      });
+      const nonFatalRes = await flashHarness.client.callTool({
+        name: "pio_flash",
+        arguments: {
+          projectDir,
+          environment: "esp32s3",
+          port: "/dev/cu.usbmodem101",
+          bootCaptureSeconds: 0.2,
+        },
+      });
+      expect(nonFatalRes.isError).toBeUndefined();
+      expect(nonFatalRes.structuredContent).toMatchObject({
+        success: true,
+        monitorLeftOpen: false,
+      });
+      expect(
+        (nonFatalRes.structuredContent as { bootCaptureNote?: string })
+          .bootCaptureNote,
+      ).toContain("Port disappeared after reset");
+      expect(getText(nonFatalRes)).toContain("Port disappeared after reset");
+    } finally {
+      await flashHarness.close();
+    }
+
+    // 5. verify mode surfaces redacted, bounded monitorSnippet & rawMonitorLogPath in model text.
+    const hugeSnippet = [
+      "BOOT OK",
+      "OPENAI_API_KEY=sk-live-verifysecret99",
+      ...Array.from({ length: 220 }, (_, idx) => `line-${idx}`),
+    ].join("\n");
+    const monitorLogPath = path.join(
+      projectDir,
+      ".pio-mcp-workspace",
+      "logs",
+      "serial",
+      "verify-1.log",
+    );
+    hoistedMocks.agentFlashMonitorVerify.mockResolvedValueOnce({
+      success: true,
+      projectDir,
+      environment: "esp32s3",
+      flashSuccess: true,
+      monitorSuccess: true,
+      verificationStatus: "passed",
+      matchedExpectations: ["BOOT OK"],
+      unmatchedExpectations: [],
+      rejectedPatterns: [],
+      detectedRuntimeErrors: [],
+      recommendedNextAction: "Verified cleanly",
+      rawMonitorLogPath: monitorLogPath,
+      monitorSnippet: hugeSnippet,
+    });
+
+    const verifyRes = await client.callTool({
+      name: "pio_flash",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        port: "/dev/cu.usbmodem101",
+        verify: { expect: ["BOOT OK"] },
+      },
+    });
+    expect(verifyRes.isError).toBeUndefined();
+    const verifyText = getText(verifyRes);
+    expect(verifyText).toContain(`Monitor log: ${monitorLogPath}`);
+    expect(verifyText).toContain("Monitor snippet:");
+    expect(verifyText).toContain("BOOT OK");
+    expect(verifyText).toContain("[REDACTED_SECRET]");
+    expect(verifyText).not.toContain("sk-live-verifysecret99");
+    expect(verifyText).toContain("... [truncated]");
+    expect(verifyText).not.toContain("line-215");
+
+    // 6. Confirm createAgyServer wires prefsStore into registerFlashTool (defaultBootCaptureSeconds: 0 skips capture).
+    ctx.prefsStore.save({ defaultBootCaptureSeconds: 0 });
+    hoistedMocks.uploadFirmwareCore.mockResolvedValueOnce({
+      success: true,
+      port: "/dev/cu.usbmodem101",
+    });
+    const wiredRes = await client.callTool({
+      name: "pio_flash",
+      arguments: {
+        projectDir,
+        environment: "esp32s3",
+        port: "/dev/cu.usbmodem101",
+      },
+    });
+    expect(wiredRes.isError).toBeUndefined();
+    expect(
+      (wiredRes.structuredContent as { serialSessionId?: string })
+        .serialSessionId,
+    ).toBeUndefined();
   });
 });

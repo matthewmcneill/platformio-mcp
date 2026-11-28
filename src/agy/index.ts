@@ -107,7 +107,10 @@ export function registerMvpModelTools(
   registerProjectTools(server);
   registerDevicesTool(server, deps);
   registerBuildTools(server);
-  registerFlashTool(server);
+  registerFlashTool(server, {
+    prefsStore: deps.prefsStore,
+    serialService,
+  });
   registerSerialTools(server, {
     tracker: deps.tracker,
     prefsStore: deps.prefsStore,

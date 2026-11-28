@@ -1500,4 +1500,38 @@ describe("Antigravity 7 app-only tools", () => {
       fs.rmSync(auxTemp, { recursive: true, force: true });
     }
   });
+
+  it("persists and validates defaultBootCaptureSeconds (0..60) via pio_app_save_prefs and pio_app_snapshot", async () => {
+    for (const value of [0, 12, 60]) {
+      const saveRes = await client.callTool({
+        name: "pio_app_save_prefs",
+        arguments: { defaultBootCaptureSeconds: value },
+      });
+      expect(saveRes.isError).toBeUndefined();
+      expect(saveRes.structuredContent).toMatchObject({
+        saved: true,
+        prefs: { defaultBootCaptureSeconds: value },
+      });
+
+      const snapRes = await client.callTool({
+        name: "pio_app_snapshot",
+        arguments: {},
+      });
+      expect(snapRes.isError).toBeUndefined();
+      expect(snapRes.structuredContent).toMatchObject({
+        prefs: { defaultBootCaptureSeconds: value },
+      });
+      expect(new PrefsStore(pluginDataDir).get().defaultBootCaptureSeconds).toBe(
+        value,
+      );
+    }
+
+    for (const invalidValue of [-1, 61]) {
+      const invalidRes = await client.callTool({
+        name: "pio_app_save_prefs",
+        arguments: { defaultBootCaptureSeconds: invalidValue },
+      });
+      expect(invalidRes.isError).toBe(true);
+    }
+  });
 });

@@ -6,6 +6,8 @@
  *
  * Provides:
  * - ALL_WORKSPACES_SCOPE: Sentinel `activeWorkspace` value (`"__all__"`) for Global All-Workspaces mode.
+ * - DEFAULT_BOOT_CAPTURE_SECONDS: Built-in default post-flash boot capture window in seconds (5).
+ * - MAX_BOOT_CAPTURE_SECONDS: Maximum allowed post-flash boot capture window in seconds (60).
  * - UiTabRef: Persisted UI log, serial, file, or task tab reference.
  * - UiPrefs: Top-level UI preferences schema persisted across iframe teardowns.
  * - resolvePluginDataDir: Resolves `--plugin-data` CLI flag or env override.
@@ -24,6 +26,16 @@ const PREFS_FILENAME = "ui-prefs.json";
  * Sentinel `activeWorkspace` value representing the aggregated Global All-Workspaces scope.
  */
 export const ALL_WORKSPACES_SCOPE = "__all__";
+
+/**
+ * Default post-flash serial boot capture window in seconds when unconfigured.
+ */
+export const DEFAULT_BOOT_CAPTURE_SECONDS = 5;
+
+/**
+ * Maximum allowed post-flash serial boot capture window in seconds.
+ */
+export const MAX_BOOT_CAPTURE_SECONDS = 60;
 
 /**
  * Reference to a persisted tab inside the Antigravity Workbench UI.
@@ -48,6 +60,7 @@ export interface UiPrefs {
   openTabs?: UiTabRef[]; // Currently open log/serial/file tabs
   serialFilters?: Record<string, string>; // Saved regex/text filter per serial port
   selectedEnvs?: Record<string, string>; // Remembered PlatformIO environment per workspace path
+  defaultBootCaptureSeconds?: number; // Default post-flash boot capture window in seconds (0..60)
   updatedAt?: string; // ISO-8601 timestamp of last atomic persistence
 }
 
@@ -69,6 +82,11 @@ const UiPrefsSchema = z
     openTabs: z.array(UiTabRefSchema).optional(),
     serialFilters: z.record(z.string(), z.string()).optional(),
     selectedEnvs: z.record(z.string(), z.string()).optional(),
+    defaultBootCaptureSeconds: z
+      .number()
+      .min(0)
+      .max(MAX_BOOT_CAPTURE_SECONDS)
+      .optional(),
     updatedAt: z.string().optional(),
   })
   .passthrough();

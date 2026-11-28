@@ -5,7 +5,7 @@ pr_id: PR-13
 title: Implement AgySerialService post-flash boot capture, 4-tier bootCaptureSeconds
   precedence, and pio_flash schema/text enrichment
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/state/prefs-store.ts
 - src/agy/tools/flash.ts
@@ -36,7 +36,27 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: f4b76f44a84af16b9d864ce7d4b25c80a5c466d10372338587bc967b29afd2d4
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 3
+  receipt_id: rcpt_fadef705c090
+  commit_sha: 8b687687bdfb055d69efbe9b13b988506d9d3ae3
+  files_modified:
+  - src/agy/index.ts
+  - src/agy/state/prefs-store.ts
+  - src/agy/tools/app-only.ts
+  - src/agy/tools/flash.ts
+  - tests/agy/app-only-mvp.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/server-core.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/prefs-store.ts"
+    "src/agy/tools/flash.ts" "src/agy/tools/app-only.ts" "src/agy/index.ts" && npx
+    vitest run tests/agy: Duration  5.51s (transform 694ms, setup 49ms, import 2.01s,
+    tests 2.83s, environment 0ms)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-13.1 — Unified `AgySerialService` Post-Flash Boot Capture & `pio_flash` Backend

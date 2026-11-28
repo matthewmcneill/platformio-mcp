@@ -47,6 +47,8 @@ import {
 } from "../../src/agy/state/event-tracker.js";
 import {
   ALL_WORKSPACES_SCOPE,
+  DEFAULT_BOOT_CAPTURE_SECONDS,
+  MAX_BOOT_CAPTURE_SECONDS,
   PrefsStore,
   resolvePluginDataDir,
 } from "../../src/agy/state/prefs-store.js";
@@ -959,6 +961,36 @@ describe("src/agy/state/prefs-store.ts", () => {
     });
     const files = fs.readdirSync(pluginDataDir);
     expect(files).toEqual(["ui-prefs.json"]);
+  });
+
+  it("exports boot capture constants, persists defaultBootCaptureSeconds, and drops invalid out-of-range values gracefully on get()", () => {
+    expect(DEFAULT_BOOT_CAPTURE_SECONDS).toBe(5);
+    expect(MAX_BOOT_CAPTURE_SECONDS).toBe(60);
+
+    const pluginDataDir = path.join(tempRoot, "boot-prefs");
+    const store = new PrefsStore(pluginDataDir);
+
+    for (const validValue of [0, 15, 60]) {
+      const saved = store.save({ defaultBootCaptureSeconds: validValue });
+      expect(saved.defaultBootCaptureSeconds).toBe(validValue);
+      expect(new PrefsStore(pluginDataDir).get().defaultBootCaptureSeconds).toBe(
+        validValue,
+      );
+    }
+
+    for (const invalidValue of [-1, 61, "fast", null]) {
+      fs.writeFileSync(
+        store.filePath,
+        JSON.stringify({
+          activeWorkspace: ALL_WORKSPACES_SCOPE,
+          defaultBootCaptureSeconds: invalidValue,
+        }),
+        "utf8",
+      );
+      const loaded = store.get();
+      expect(loaded).toEqual({});
+      expect(loaded.defaultBootCaptureSeconds).toBeUndefined();
+    }
   });
 });
 
