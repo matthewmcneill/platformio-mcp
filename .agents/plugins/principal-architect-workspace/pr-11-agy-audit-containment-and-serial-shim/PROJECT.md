@@ -38,7 +38,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 147b77b2b33d5bbbbd545ed07345a8a93cd70c63482b88357339294d810fc5e8
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-11-28T09:41:35.935035Z'
 github_pr: null
 work_orders:
@@ -96,3 +96,16 @@ Deliver `PR-11` (`feat/pr-11-agy-audit-containment-and-serial-shim`) stacked on 
 3. Fast-forward `feat/pr-11-agy-audit-containment-and-serial-shim`, verify bundle size ceilings, `0` runtime `dangerouslySetInnerHTML`, `0` `tsc`/`eslint` errors, `npm run agy:test`, and the strictly 4-file Option-2 `src/core/` diff, complete Cold-Firewall Audit (`Step 6A`), and graduate `PR-11` (`Step 6B`).
 
 ## 4. Outcome & Session Log
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-11` / `pr-11-agy-audit-containment-and-serial-shim` — `GRADUATED`)
+
+- **Completed Date:** 2026-11-28
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`74fbfc23755f`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-11.1 | COMPLETED | 2 | `07a2b4b01efd` |
+| WO-11.2 | COMPLETED | 3 | `c5057d0a2ad8` |
+<!-- pa:graduation-summary end -->
