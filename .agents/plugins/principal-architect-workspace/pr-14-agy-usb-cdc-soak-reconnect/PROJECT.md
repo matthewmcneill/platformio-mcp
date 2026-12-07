@@ -39,10 +39,26 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 334e2635e0de9e1d15f4478b1cd7114b018d0411be03fab394614d7628ebf003
-status: PLANNED
-approved_at: null
+status: APPROVED
+approved_at: '2026-12-07T14:07:22.160497Z'
 github_pr: null
-work_orders: []
+work_orders:
+- id: WO-14.1
+  slug: wo1-usb-cdc-safe-transport-and-soak-reconnect
+  title: Implement POSIX EOF safe serial transport, AgySerialService mid-soak autoReconnect,
+    and pio_flash session handoff
+  complexity: architect
+  status: PENDING
+  attempts: 0
+  commit_sha: null
+- id: WO-14.2
+  slug: wo2-ui-reconnecting-state-and-docs
+  title: Add SerialApp & CockpitApp reconnecting state UX, fold Has logs serial task
+    test, and update plugin docs
+  complexity: standard
+  status: PENDING
+  attempts: 0
+  commit_sha: null
 ---
 
 # PR-14 — Add USB-CDC mid-soak auto-reconnect, POSIX 0-byte EOF disconnect transport, non-resetting DTR/RTS re-open, and pio_flash session handoff
@@ -93,4 +109,33 @@ work_orders: []
 
 ## 3. Implementation Plan & Work Order Breakdown
 
+### Goal Description
+Deliver `PR-14` (`feat/pr-14-agy-usb-cdc-soak-reconnect`) stacked on `feat/pr-13-agy-post-flash-boot-capture` within the locked 16-file Charter boundary across two sequential Work Orders (`WO-14.1` and `WO-14.2`) with zero edits to `src/core/`:
+1. **`WO-14.1` (Safe POSIX 0-Byte `EOF` Serial Transport, `AgySerialService` Mid-Soak `autoReconnect`, `pio_flash` Handoff & Task Log Fold-In)**:
+   - Create [serial-transport.ts](src/agy/state/serial-transport.ts) exporting `wrapSafeSerialBinding`, `safePosixSerialRead`, and `createAgySerialTransport` to fix `@serialport/bindings-cpp`'s 0-byte POSIX `EOF` recursion spin-loop, enforce non-resetting `hupcl: false` on POSIX (`hupcl: true` on `win32`), and avoid `port.set()` DTR/RTS transitions on open/re-open.
+   - Upgrade [serial-service.ts](src/agy/state/serial-service.ts) to default to `PolicySerialSessionService({ transport: createAgySerialTransport })`, virtualize logical sessions (`logicalSessionId`, monotonic `SerialSessionBuffer`, and single `<sessionId>.log` spool file) across mid-soak USB-CDC re-opens, verify unique `VID:PID + serialNumber` identity before hopping across macOS `/dev/cu.usbmodem*` suffix drift, yield quietly during upload locks/claims, and expose `getSessionPort` + `stopSessionsForUpload`.
+   - Update [serial.ts](src/agy/tools/serial.ts), [flash.ts](src/agy/tools/flash.ts), and [index.ts](src/agy/index.ts) to fold in `attachSerialMonitorTask` (from `git stash` entry `pr14-fold-serial-has-logs`), expose `autoReconnect`, release active/reconnecting monitor sessions before USB flashing, and verify behavior in [usb-cdc-soak-reconnect.test.ts](tests/agy/usb-cdc-soak-reconnect.test.ts), [pr03-serial-diag-tools.test.ts](tests/agy/pr03-serial-diag-tools.test.ts), and [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts).
+2. **`WO-14.2` (Serial & Cockpit `"reconnecting"` State UX, Stashed Cockpit Test Fold-In & Plugin Documentation)**:
+   - Update [types.ts](apps/src/serial/types.ts), [SerialApp.tsx](apps/src/serial/SerialApp.tsx), [types.ts](apps/src/cockpit/types.ts), and [CockpitApp.tsx](apps/src/cockpit/CockpitApp.tsx) to surface `state === "reconnecting"` (`agy-badge--warning`), keep **Stop** / **Stop Serial** enabled while `"open"` or `"reconnecting"`, gate **TX Console** writes strictly on `"open"`, and reflect updated `session.path` across macOS suffix drift.
+   - Update [AGENTS.md](plugins/pio-antigravity/rules/AGENTS.md) (`< 4 KB`, zero YAML frontmatter) and [SKILL.md](plugins/pio-antigravity/skills/pio-antigravity/SKILL.md), and expand UI tests in [serial.test.tsx](apps/src/__tests__/serial.test.tsx) and [cockpit.test.tsx](apps/src/__tests__/cockpit.test.tsx) (folding in the stashed **Has logs** `pio_serial_monitor` test).
+
+### User Review Required
+> [!IMPORTANT]
+> - **Zero-Core-Mutation Invariant**: All POSIX `EOF` transport hardening and mid-soak USB-CDC reconnect supervision live strictly under `src/agy/state/`, preserving the 4-file Option-2 `src/core/` boundary verified by `tests/agy/minimal-core-mutation.test.ts`.
+> - **Strict USB Identity Matching Across Port Drift**: Re-opening across macOS `/dev/cu.usbmodem*` suffix changes is authorized only when a single unambiguous `VID:PID + serialNumber` descriptor matches; `endpoint-only` ports without a verified `serialNumber` retry strictly on their original canonical path and never hop endpoints.
+
+### Proposed Changes & Work Order Breakdown
+
+| WO ID | Slug | Complexity | Scope Summary | Required Skills |
+| :--- | :--- | :--- | :--- | :--- |
+| `WO-14.1` | `wo1-usb-cdc-safe-transport-and-soak-reconnect` | `architect` | `[NEW]` [serial-transport.ts](src/agy/state/serial-transport.ts), `[NEW]` [usb-cdc-soak-reconnect.test.ts](tests/agy/usb-cdc-soak-reconnect.test.ts), `[MODIFY]` [serial-service.ts](src/agy/state/serial-service.ts), `[MODIFY]` [serial.ts](src/agy/tools/serial.ts), `[MODIFY]` [flash.ts](src/agy/tools/flash.ts), `[MODIFY]` [index.ts](src/agy/index.ts), `[MODIFY]` [pr03-serial-diag-tools.test.ts](tests/agy/pr03-serial-diag-tools.test.ts), `[MODIFY]` [mvp-tools.test.ts](tests/agy/mvp-tools.test.ts) | `house-style-docs`, `embedded-systems`, `mcp-app-development` |
+| `WO-14.2` | `wo2-ui-reconnecting-state-and-docs` | `standard` | `[MODIFY]` [types.ts](apps/src/serial/types.ts), `[MODIFY]` [SerialApp.tsx](apps/src/serial/SerialApp.tsx), `[MODIFY]` [types.ts](apps/src/cockpit/types.ts), `[MODIFY]` [CockpitApp.tsx](apps/src/cockpit/CockpitApp.tsx), `[MODIFY]` [AGENTS.md](plugins/pio-antigravity/rules/AGENTS.md), `[MODIFY]` [SKILL.md](plugins/pio-antigravity/skills/pio-antigravity/SKILL.md), `[MODIFY]` [serial.test.tsx](apps/src/__tests__/serial.test.tsx), `[MODIFY]` [cockpit.test.tsx](apps/src/__tests__/cockpit.test.tsx) | `house-style-docs`, `mcp-app-development` |
+
+### Verification Plan
+1. Execute `WO-14.1` on stacked branch `pr-14-agy-usb-cdc-soak-reconnect/wo1-usb-cdc-safe-transport-and-soak-reconnect` and verify via `pa wo verify WO-14.1` (`npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/serial-transport.ts" "src/agy/state/serial-service.ts" "src/agy/tools/serial.ts" "src/agy/tools/flash.ts" "src/agy/index.ts" && npx vitest run tests/agy`).
+2. Execute `WO-14.2` on stacked branch `pr-14-agy-usb-cdc-soak-reconnect/wo2-ui-reconnecting-state-and-docs` and verify via `pa wo verify WO-14.2` (`npm run agy:build && npx tsc --noEmit && npm run agy:test`).
+3. Fast-forward `feat/pr-14-agy-usb-cdc-soak-reconnect`, run Cold-Firewall Audit (`Step 6A`) across the full `verification_floor`, bundle size ceilings, `< 4 KB` `AGENTS.md` budget, and `tests/agy/minimal-core-mutation.test.ts`, and graduate `PR-14` (`Step 6B`).
+
 ## 4. Outcome & Session Log
+
+_(To be updated upon audit and graduation.)_
