@@ -1,7 +1,8 @@
 /**
  * Antigravity MCP Server Entrypoint & Bootstrap
  * Initializes standalone Option-2 policy bypass mode, constructs the isolated
- * McpServer, wires UI resources, EventTracker, PrefsStore, unified AgySerialService,
+ * McpServer, wires UI resources, EventTracker, PrefsStore, unified AgySerialService
+ * (with mid-soak USB-CDC autoReconnect and pio_flash session handoff),
  * stdio transport, optional advanced tools gate, and graceful shutdown cleanup
  * across 29 standard tools (22 model + 7 app-only).
  *

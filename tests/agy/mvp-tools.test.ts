@@ -1995,6 +1995,7 @@ describe("Antigravity 22 model-facing tools", () => {
         cleanupPending: false,
         spoolLogPath: sessionId === "ser-boot-1" ? spoolPath1 : spoolPath2,
       })),
+      stopSessionsForUpload: vi.fn(async () => []),
     } as unknown as AgySerialService;
 
     const customPrefs = new PrefsStore(path.join(tempRoot, "flash-prefs"));
@@ -2053,18 +2054,75 @@ describe("Antigravity 22 model-facing tools", () => {
       expect(
         (bootRes.structuredContent as { bootLog?: string }).bootLog,
       ).not.toContain("supersecret123");
+      expect(
+        mockSerialService.stopSessionsForUpload,
+      ).toHaveBeenCalledWith({
+        projectDir,
+        port: "/dev/cu.usbmodem101",
+      });
       expect(mockSerialService.startSession).toHaveBeenCalledWith({
         projectDir,
         path: "/dev/cu.usbmodem101",
         baudRate: 921600,
+        autoReconnect: false,
       });
       expect(mockSerialService.stopSession).toHaveBeenCalledWith("ser-boot-1");
       expect(mockSerialService.stopSession).toHaveBeenCalledWith("ser-boot-2");
 
-      // 2. startMonitorAfter: true keeps session open and omits stopSession.
+      // 2. startMonitorAfter: true passes autoReconnect: true, keeps polling across 'reconnecting', and omits stopSession.
       vi.clearAllMocks();
       startAttempt = 2; // Open ser-boot-2 directly on next call.
       readCallForSession2 = 0;
+      (
+        mockSerialService.readSession as ReturnType<typeof vi.fn>
+      ).mockImplementationOnce(async () => ({
+        lines: ["--- [pio-serial] USB-CDC disconnected ---"],
+        cursor: 1,
+        firstAvailableCursor: 0,
+        latestCursor: 1,
+        cursorStatus: "current",
+        droppedLines: 0,
+        moreAvailable: false,
+        partial: "",
+        partialCursor: 1,
+        partialTruncatedBytes: 0,
+        state: "reconnecting",
+        readStatus: "ready",
+        matched: false,
+        redactionApplied: true,
+        redactionOutputMayBeTruncated: false,
+        lineTruncatedBytes: [0],
+        receivedBytes: 41,
+        totalDroppedLines: 0,
+        totalDroppedBytes: 0,
+        totalTruncatedBytes: 0,
+        spoolLogPath: spoolPath2,
+      }));
+      (
+        mockSerialService.readSession as ReturnType<typeof vi.fn>
+      ).mockImplementationOnce(async () => ({
+        lines: ["BOOT_AFTER_RECONNECT"],
+        cursor: 2,
+        firstAvailableCursor: 0,
+        latestCursor: 2,
+        cursorStatus: "current",
+        droppedLines: 0,
+        moreAvailable: false,
+        partial: "",
+        partialCursor: 2,
+        partialTruncatedBytes: 0,
+        state: "open",
+        readStatus: "ready",
+        matched: false,
+        redactionApplied: true,
+        redactionOutputMayBeTruncated: false,
+        lineTruncatedBytes: [0],
+        receivedBytes: 62,
+        totalDroppedLines: 0,
+        totalDroppedBytes: 0,
+        totalTruncatedBytes: 0,
+        spoolLogPath: spoolPath2,
+      }));
       hoistedMocks.uploadFirmwareCore.mockResolvedValueOnce({
         success: true,
         port: "/dev/cu.usbmodem101",
@@ -2082,15 +2140,23 @@ describe("Antigravity 22 model-facing tools", () => {
       });
       expect(keepOpenRes.isError).toBeUndefined();
       const keepOpenText = getText(keepOpenRes);
+      expect(keepOpenText).toContain("BOOT_AFTER_RECONNECT");
       expect(keepOpenText).toContain("Serial session left open: ser-boot-2");
       expect(keepOpenRes.structuredContent).toMatchObject({
         serialSessionId: "ser-boot-2",
         monitorLeftOpen: true,
         bootCaptureSeconds: 0.2,
       });
+      expect(mockSerialService.startSession).toHaveBeenCalledWith({
+        projectDir,
+        path: "/dev/cu.usbmodem101",
+        baudRate: 921600,
+        autoReconnect: true,
+      });
       expect(mockSerialService.stopSession).not.toHaveBeenCalled();
 
-      // 3. bootCaptureSeconds: 0 skips AgySerialService completely; filesystem skips by default.
+      // 3. bootCaptureSeconds: 0 skips startSession while still releasing existing sessions via stopSessionsForUpload;
+      //    filesystem and verify call stopSessionsForUpload; OTA does NOT call stopSessionsForUpload.
       vi.clearAllMocks();
       hoistedMocks.uploadFirmwareCore.mockResolvedValueOnce({
         success: true,
@@ -2106,8 +2172,12 @@ describe("Antigravity 22 model-facing tools", () => {
         },
       });
       expect(skipRes.isError).toBeUndefined();
+      expect(
+        mockSerialService.stopSessionsForUpload,
+      ).toHaveBeenCalledTimes(1);
       expect(mockSerialService.startSession).not.toHaveBeenCalled();
 
+      vi.clearAllMocks();
       hoistedMocks.uploadFilesystem.mockResolvedValueOnce({
         success: true,
         port: "/dev/cu.usbmodem101",
@@ -2122,7 +2192,63 @@ describe("Antigravity 22 model-facing tools", () => {
         },
       });
       expect(fsDefaultRes.isError).toBeUndefined();
+      expect(
+        mockSerialService.stopSessionsForUpload,
+      ).toHaveBeenCalledWith({
+        projectDir,
+        port: "/dev/cu.usbmodem101",
+      });
       expect(mockSerialService.startSession).not.toHaveBeenCalled();
+
+      vi.clearAllMocks();
+      hoistedMocks.agentFlashMonitorVerify.mockResolvedValueOnce({
+        success: true,
+        projectDir,
+        environment: "esp32s3",
+        flashSuccess: true,
+        monitorSuccess: true,
+        verificationStatus: "passed",
+        matchedExpectations: ["BOOT OK"],
+        unmatchedExpectations: [],
+        rejectedPatterns: [],
+        detectedRuntimeErrors: [],
+        recommendedNextAction: "Verified",
+      });
+      const verifyHandoffRes = await flashHarness.client.callTool({
+        name: "pio_flash",
+        arguments: {
+          projectDir,
+          environment: "esp32s3",
+          port: "/dev/cu.usbmodem101",
+          verify: { expect: ["BOOT OK"] },
+        },
+      });
+      expect(verifyHandoffRes.isError).toBeUndefined();
+      expect(
+        mockSerialService.stopSessionsForUpload,
+      ).toHaveBeenCalledWith({
+        projectDir,
+        port: "/dev/cu.usbmodem101",
+      });
+
+      vi.clearAllMocks();
+      hoistedMocks.executeOtaUpload.mockResolvedValueOnce({
+        ok: true,
+        target: { address: "192.168.1.99", port: 3232 },
+      });
+      const otaNoStopRes = await flashHarness.client.callTool({
+        name: "pio_flash",
+        arguments: {
+          projectDir,
+          target: "ota",
+          host: "192.168.1.99",
+          noBuild: true,
+        },
+      });
+      expect(otaNoStopRes.isError).toBeUndefined();
+      expect(
+        mockSerialService.stopSessionsForUpload,
+      ).not.toHaveBeenCalled();
 
       // 4. Non-fatal serial attach failure keeps pio_flash success: true with bootCaptureNote.
       vi.clearAllMocks();

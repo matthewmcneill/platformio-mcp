@@ -48,9 +48,9 @@ work_orders:
   title: Implement POSIX EOF safe serial transport, AgySerialService mid-soak autoReconnect,
     and pio_flash session handoff
   complexity: architect
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 5
+  commit_sha: b75f835e66009a8697da0f6e4bfe40156ce1b727
 - id: WO-14.2
   slug: wo2-ui-reconnecting-state-and-docs
   title: Add SerialApp & CockpitApp reconnecting state UX, fold Has logs serial task

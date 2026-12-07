@@ -5,7 +5,7 @@ pr_id: PR-14
 title: Implement POSIX EOF safe serial transport, AgySerialService mid-soak autoReconnect,
   and pio_flash session handoff
 complexity: architect
-status: PENDING
+status: COMPLETED
 allowed_files:
 - src/agy/state/serial-transport.ts
 - src/agy/state/serial-service.ts
@@ -38,7 +38,28 @@ verification_command: npm run agy:build && npx tsc --noEmit && npx eslint "src/a
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 30ef4bcb665b5a2339c6670db775b790964e7acfd6c0cdede296ae8746230482
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 5
+  receipt_id: rcpt_f76143eaf926
+  commit_sha: b75f835e66009a8697da0f6e4bfe40156ce1b727
+  files_modified:
+  - src/agy/index.ts
+  - src/agy/state/serial-service.ts
+  - src/agy/state/serial-transport.ts
+  - src/agy/tools/flash.ts
+  - src/agy/tools/serial.ts
+  - tests/agy/mvp-tools.test.ts
+  - tests/agy/pr03-serial-diag-tools.test.ts
+  - tests/agy/usb-cdc-soak-reconnect.test.ts
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npx eslint "src/agy/state/serial-transport.ts"
+    "src/agy/state/serial-service.ts" "src/agy/tools/serial.ts" "src/agy/tools/flash.ts"
+    "src/agy/index.ts" && npx vitest run tests/agy: Duration  5.29s (transform 539ms,
+    setup 44ms, import 1.70s,'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-14.1 — Safe POSIX 0-Byte `EOF` Serial Transport, `AgySerialService` Mid-Soak `autoReconnect`, `pio_flash` Session Handoff & Task Log Fold-In

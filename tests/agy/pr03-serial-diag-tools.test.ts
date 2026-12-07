@@ -201,6 +201,7 @@ vi.mock("../../src/core/debug/debug-operator-binding.js", () => ({
 import { createAgyServer, type AgyServerContext } from "../../src/agy/index.js";
 import { UI_URIS } from "../../src/agy/resources.js";
 import { AgySerialService } from "../../src/agy/state/serial-service.js";
+import { PioSerialMonitorInputSchema } from "../../src/agy/tools/serial.js";
 import { esp32BoardProfile } from "../../src/boards/esp32-profile.js";
 import { resolveSerialEndpoint } from "../../src/core/devices/serial-endpoint.js";
 import { disablePolicyBypassMode } from "../../src/core/policy/bypass.js";
@@ -253,6 +254,11 @@ class FakeSerialPortHandle extends EventEmitter implements SerialPortHandle {
 
   emitIncoming(text: string): void {
     this.emit("data", Buffer.from(text, "utf8"));
+  }
+
+  simulateUnexpectedDisconnect(): void {
+    this.isOpen = false;
+    this.emit("close");
   }
 }
 
@@ -508,6 +514,10 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       globalHistoryAfterEmptyStatus[globalHistoryAfterEmptyStatus.length - 1]
         ?.mcpToolName,
     ).toBe("pio_serial_monitor");
+    expect(
+      globalHistoryAfterEmptyStatus[globalHistoryAfterEmptyStatus.length - 1]
+        ?.tasks,
+    ).toEqual([]);
 
     // 2. Start session -> records command history and bumps revision.
     const revBeforeStart = ctx.tracker.getRevision();
@@ -523,16 +533,32 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       sessionId: string;
       spoolLogPath: string;
       port: string;
+      autoReconnect: boolean;
+      reconnectCount: number;
     };
     expect(startSc.widget).toBe("serial");
     expect(startSc.action).toBe("start");
     expect(startSc.port).toBe("/dev/cu.usbmodem101");
+    expect(startSc.autoReconnect).toBe(true);
+    expect(startSc.reconnectCount).toBe(0);
     expect(fs.existsSync(startSc.spoolLogPath)).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 15));
     expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeStart);
-    expect(getCommandHistory(projectDir).length).toBeGreaterThan(
+    const historyAfterStart = getCommandHistory(projectDir);
+    expect(historyAfterStart.length).toBeGreaterThan(
       historyBeforeStart.length,
     );
+    const startHistoryEntry = historyAfterStart[historyAfterStart.length - 1];
+    expect(startHistoryEntry?.mcpToolName).toBe("pio_serial_monitor");
+    expect(startHistoryEntry?.tasks).toEqual([
+      expect.objectContaining({
+        taskId: `${startHistoryEntry?.id}:monitor`,
+        type: "monitor",
+        status: "success",
+        port: "/dev/cu.usbmodem101",
+        logPaths: [startSc.spoolLogPath],
+      }),
+    ]);
 
     // 2b. Status while session is active -> activeSession is cloned (not "[Circular]") and records command history + revision.
     const revBeforeActiveStatus = ctx.tracker.getRevision();
@@ -558,9 +584,13 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
     expect(activeStatusSc.sessionId).toBe(startSc.sessionId);
     await new Promise((resolve) => setTimeout(resolve, 15));
     expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeActiveStatus);
-    expect(getCommandHistory(projectDir).length).toBeGreaterThan(
+    const historyAfterActiveStatus = getCommandHistory(projectDir);
+    expect(historyAfterActiveStatus.length).toBeGreaterThan(
       historyBeforeActiveStatus.length,
     );
+    expect(
+      historyAfterActiveStatus[historyAfterActiveStatus.length - 1]?.tasks,
+    ).toEqual([]);
 
     // Emit device boot output and flush spool tee before verifying read.
     const handle = harness.latestHandle()!;
@@ -589,13 +619,49 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       droppedLines: 0,
       truncated: false,
       state: "open",
+      autoReconnect: true,
+      reconnectCount: 0,
       spoolLogPath: startSc.spoolLogPath,
     });
     await new Promise((resolve) => setTimeout(resolve, 15));
     expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeRead);
-    expect(getCommandHistory().length).toBeGreaterThan(
+    const globalHistoryAfterRead = getCommandHistory();
+    expect(globalHistoryAfterRead.length).toBeGreaterThan(
       globalHistoryBeforeRead.length,
     );
+    const readHistoryEntry =
+      globalHistoryAfterRead[globalHistoryAfterRead.length - 1];
+    expect(readHistoryEntry?.mcpToolName).toBe("pio_serial_monitor");
+    expect(readHistoryEntry?.tasks).toEqual([
+      expect.objectContaining({
+        taskId: `${readHistoryEntry?.id}:monitor`,
+        type: "monitor",
+        status: "success",
+        port: "/dev/cu.usbmodem101",
+        logPaths: [startSc.spoolLogPath],
+      }),
+    ]);
+
+    // 3b. pio_app_read_log_tail can read the serial spool log via taskId and logPath.
+    const startTaskId = `${startHistoryEntry?.id}:monitor`;
+    const tailByTaskRes = await client.callTool({
+      name: "pio_app_read_log_tail",
+      arguments: { projectDir, taskId: startTaskId },
+    });
+    expect(tailByTaskRes.isError).toBeUndefined();
+    expect(tailByTaskRes.structuredContent).toMatchObject({
+      logPath: startSc.spoolLogPath,
+      text: expect.stringContaining("WIFI_READY"),
+    });
+    const tailByPathRes = await client.callTool({
+      name: "pio_app_read_log_tail",
+      arguments: { projectDir, logPath: startSc.spoolLogPath },
+    });
+    expect(tailByPathRes.isError).toBeUndefined();
+    expect(tailByPathRes.structuredContent).toMatchObject({
+      logPath: startSc.spoolLogPath,
+      text: expect.stringContaining("ESP-ROM:esp32s3"),
+    });
 
     // 4. Write over UART with embedded secret -> redacts in command_history.json and bumps revision.
     const revBeforeWrite = ctx.tracker.getRevision();
@@ -646,11 +712,25 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
       widget: "serial",
       action: "health",
       success: true,
+      reconnectCount: 0,
       health: {
         status: "healthy",
         matchedExpectations: ["WIFI_READY"],
       },
     });
+    const globalHistoryAfterHealth = getCommandHistory();
+    const healthHistoryEntry =
+      globalHistoryAfterHealth[globalHistoryAfterHealth.length - 1];
+    expect(healthHistoryEntry?.mcpToolName).toBe("pio_serial_monitor");
+    expect(healthHistoryEntry?.tasks).toEqual([
+      expect.objectContaining({
+        taskId: `${healthHistoryEntry?.id}:monitor`,
+        type: "monitor",
+        status: "success",
+        port: "/dev/cu.usbmodem101",
+        logPaths: [startSc.spoolLogPath],
+      }),
+    ]);
 
     // 6. Stop session -> records command history and bumps revision.
     const revBeforeStop = ctx.tracker.getRevision();
@@ -669,9 +749,22 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
     });
     await new Promise((resolve) => setTimeout(resolve, 15));
     expect(ctx.tracker.getRevision()).toBeGreaterThan(revBeforeStop);
-    expect(getCommandHistory().length).toBeGreaterThan(
+    const globalHistoryAfterStop = getCommandHistory();
+    expect(globalHistoryAfterStop.length).toBeGreaterThan(
       globalHistoryBeforeStop.length,
     );
+    const stopHistoryEntry =
+      globalHistoryAfterStop[globalHistoryAfterStop.length - 1];
+    expect(stopHistoryEntry?.mcpToolName).toBe("pio_serial_monitor");
+    expect(stopHistoryEntry?.tasks).toEqual([
+      expect.objectContaining({
+        taskId: `${stopHistoryEntry?.id}:monitor`,
+        type: "monitor",
+        status: "success",
+        port: "/dev/cu.usbmodem101",
+        logPaths: [startSc.spoolLogPath],
+      }),
+    ]);
 
     // 7. One-shot capture after session closed.
     harness.queueOpenData("BOOT_LINE_1\nREADY_MARKER\n");
@@ -698,6 +791,31 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
     expect(capSc.matched).toBe(true);
     expect(capSc.lines).toContain("READY_MARKER");
     expect(fs.existsSync(capSc.spoolLogPath)).toBe(true);
+    const historyAfterCapture = getCommandHistory(projectDir);
+    const captureHistoryEntry =
+      historyAfterCapture[historyAfterCapture.length - 1];
+    expect(captureHistoryEntry?.mcpToolName).toBe("pio_serial_monitor");
+    expect(captureHistoryEntry?.tasks).toEqual([
+      expect.objectContaining({
+        taskId: `${captureHistoryEntry?.id}:monitor`,
+        type: "monitor",
+        status: "success",
+        port: "/dev/cu.usbmodem101",
+        logPaths: [capSc.spoolLogPath],
+      }),
+    ]);
+    const captureTailRes = await client.callTool({
+      name: "pio_app_read_log_tail",
+      arguments: {
+        projectDir,
+        taskId: `${captureHistoryEntry?.id}:monitor`,
+      },
+    });
+    expect(captureTailRes.isError).toBeUndefined();
+    expect(captureTailRes.structuredContent).toMatchObject({
+      logPath: capSc.spoolLogPath,
+      text: expect.stringContaining("READY_MARKER"),
+    });
 
     // 8. Health without sessionId -> delegates to agentMonitorHealth.
     hoistedMocks.agentMonitorHealth.mockResolvedValue({
@@ -1293,5 +1411,162 @@ describe("PR-03 unified serial service, serial/diagnostics/telemetry tools, and 
 
     expect(hoistedMocks.debugCacheClose).toHaveBeenCalledTimes(1);
     expect(hoistedMocks.debugSessionsClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("exposes autoReconnect schema/response fields and treats 'reconnecting' sessions as active and non-fatal in health", async () => {
+    expect(PioSerialMonitorInputSchema.autoReconnect.description).toContain(
+      "Automatically reconnect",
+    );
+
+    // Build an isolated service where discovery goes empty after disconnect so the session stays in 'reconnecting'.
+    let deviceAvailable = true;
+    const handles: FakeSerialPortHandle[] = [];
+    const customPolicyService = new PolicySerialSessionService({
+      discoveryLoad: async () => ({
+        list: async () =>
+          deviceAvailable
+            ? [
+                {
+                  path: "/dev/cu.usbmodem101",
+                  vendorId: "303A",
+                  productId: "1001",
+                  serialNumber: "SER101",
+                },
+              ]
+            : [],
+      }),
+      resolveEndpoint: (targetPort) =>
+        resolveSerialEndpoint(targetPort, {
+          platform: "darwin",
+          realpath: (p) => p,
+          stat: () => ({ characterDevice: true, deviceNumber: 42n }),
+        }),
+      transport: async (options, onData) => {
+        const handle = new FakeSerialPortHandle();
+        handles.push(handle);
+        return new DirectSerialTransport(handle, options, onData);
+      },
+    });
+    const customAgySerial = new AgySerialService({
+      service: customPolicyService,
+      spoolIntervalMs: 25,
+      reconnectFastPollMs: 40,
+      reconnectTimeoutMs: 5000,
+    });
+
+    const localCtx = createAgyServer({
+      pluginDataDir: path.join(tempRoot, "plugin-data-reconn"),
+      serialService: customAgySerial,
+      deviceLister: hoistedMocks.listDevices,
+    });
+    const [cTrans, sTrans] = InMemoryTransport.createLinkedPair();
+    const localClient = new Client({ name: "reconn-tool-test", version: "1.0.0" });
+    await localCtx.server.connect(sTrans);
+    await localClient.connect(cTrans);
+
+    try {
+      // 1. Start and stop an initial session (autoReconnect: false) so a historical stopped session exists.
+      const firstStart = await localClient.callTool({
+        name: "pio_serial_monitor",
+        arguments: {
+          action: "start",
+          projectDir,
+          baudRate: 115200,
+          autoReconnect: false,
+        },
+      });
+      expect(firstStart.structuredContent).toMatchObject({
+        autoReconnect: false,
+        reconnectCount: 0,
+      });
+      const firstId = (firstStart.structuredContent as { sessionId: string })
+        .sessionId;
+      await localClient.callTool({
+        name: "pio_serial_monitor",
+        arguments: { action: "stop", sessionId: firstId },
+      });
+
+      // 2. Start a second session (default autoReconnect: true), emit healthy marker, then disconnect while device vanishes.
+      const secondStart = await localClient.callTool({
+        name: "pio_serial_monitor",
+        arguments: { action: "start", projectDir, baudRate: 115200 },
+      });
+      const secondId = (secondStart.structuredContent as { sessionId: string })
+        .sessionId;
+      expect(secondStart.structuredContent).toMatchObject({
+        autoReconnect: true,
+        reconnectCount: 0,
+      });
+
+      handles[handles.length - 1]!.emitIncoming("SOAK_HEARTBEAT_OK\n");
+      await customAgySerial.syncSpoolLog(secondId);
+
+      deviceAvailable = false;
+      handles[handles.length - 1]!.simulateUnexpectedDisconnect();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      // 3. Status picks the 'reconnecting' session over the older stopped session.
+      const statusRes = await localClient.callTool({
+        name: "pio_serial_monitor",
+        arguments: { action: "status", projectDir },
+      });
+      expect(statusRes.structuredContent).toMatchObject({
+        sessionId: secondId,
+        activeSession: expect.objectContaining({
+          sessionId: secondId,
+          state: "reconnecting",
+          autoReconnect: true,
+          reconnectCount: 0,
+        }),
+      });
+
+      // 4. Read WITHOUT sessionId disambiguates the 'reconnecting' session cleanly against the stopped session.
+      const readRes = await localClient.callTool({
+        name: "pio_serial_monitor",
+        arguments: { action: "read", cursor: 0 },
+      });
+      expect(readRes.isError).toBeUndefined();
+      expect(readRes.structuredContent).toMatchObject({
+        sessionId: secondId,
+        state: "reconnecting",
+        autoReconnect: true,
+        reconnectCount: 0,
+      });
+
+      // 5. Health while 'reconnecting' evaluates as non-fatal (not disconnected) when expected marker is present.
+      const healthRes = await localClient.callTool({
+        name: "pio_serial_monitor",
+        arguments: {
+          action: "health",
+          sessionId: secondId,
+          expect: ["SOAK_HEARTBEAT_OK"],
+        },
+      });
+      expect(healthRes.isError).toBeUndefined();
+      expect(healthRes.structuredContent).toMatchObject({
+        sessionId: secondId,
+        state: "reconnecting",
+        success: true,
+        reconnectCount: 0,
+        health: {
+          status: "healthy",
+          matchedExpectations: ["SOAK_HEARTBEAT_OK"],
+        },
+      });
+
+      // 6. Stop WITHOUT sessionId resolves and aborts the 'reconnecting' session cleanly.
+      const stopRes = await localClient.callTool({
+        name: "pio_serial_monitor",
+        arguments: { action: "stop" },
+      });
+      expect(stopRes.isError).toBeUndefined();
+      expect(stopRes.structuredContent).toMatchObject({
+        sessionId: secondId,
+        state: "stopped",
+      });
+    } finally {
+      await localClient.close().catch(() => {});
+      await localCtx.dispose().catch(() => {});
+    }
   });
 });
