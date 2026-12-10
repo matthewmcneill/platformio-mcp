@@ -46,7 +46,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 3
-  commit_sha: 8b687687bdfb055d69efbe9b13b988506d9d3ae3
+  commit_sha: 56941d179883dfb822705c2b779459b36ac0a364
 - id: WO-13.2
   slug: wo2-workbench-boot-capture-setting-and-docs
   title: Add Global Workbench boot capture default setting, update plugin docs for
@@ -54,7 +54,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 3
-  commit_sha: 56941d179883dfb822705c2b779459b36ac0a364
+  commit_sha: f7bfa104dfdb7c8ff9d0189d0223d1cc22fd5814
 ---
 
 # PR-13 — Add unified AgySerialService post-flash boot capture, global default setting, and pio_flash schema/docs polish

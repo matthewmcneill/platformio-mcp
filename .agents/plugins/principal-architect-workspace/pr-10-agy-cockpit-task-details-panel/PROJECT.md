@@ -40,7 +40,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: ce96b2e8159b97b4fe782c5ea395c176b59b0886
+  commit_sha: a60000696d2aa7cfa10248ffc02fdc5b6ea24b37
 - id: WO-10.2
   slug: wo2-cockpit-task-details-inspector
   title: Render collapsible Task Details inspector and clickable Log Files chips in
@@ -48,7 +48,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 2
-  commit_sha: a60000696d2aa7cfa10248ffc02fdc5b6ea24b37
+  commit_sha: 47dd631e7284b78d3d4d8996f1f2b25c8ca433d8
 ---
 
 # PR-10 — Surface full task details (MCP request/response, CLI command, PID, clickable log files) in Cockpit inspector

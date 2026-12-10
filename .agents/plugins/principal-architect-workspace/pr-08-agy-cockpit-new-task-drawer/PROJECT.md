@@ -39,7 +39,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 2
-  commit_sha: fc25a565f4e631872afb9d36bc1a5a290f0be14a
+  commit_sha: f3d359df8cfbfc4a67d102fbe781acb69d12a031
 - id: WO-08.2
   slug: wo2-new-task-drawer-and-filter-bar
   title: Redesign Cockpit Command Launcher as collapsible New Task drawer and move
@@ -47,7 +47,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 3
-  commit_sha: f3d359df8cfbfc4a67d102fbe781acb69d12a031
+  commit_sha: 14794789a09912b0c1595939408135429b97a912
 ---
 
 # PR-08 — Redesign Cockpit Command Launcher as collapsible New Task drawer and move filters into Task Stream
