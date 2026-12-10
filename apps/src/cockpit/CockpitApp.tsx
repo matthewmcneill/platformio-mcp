@@ -4404,8 +4404,10 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
             ) : (
               <ul className="agy-rack-list">
                 {serialSessions.map((session) => {
-                  const isOpen =
-                    session.state === "open" || session.state === "authorizing";
+                  const isActive =
+                    session.state === "open" ||
+                    session.state === "authorizing" ||
+                    session.state === "reconnecting";
                   return (
                     <li key={session.sessionId} className="agy-rack-item">
                       <div className="agy-rack-item-top">
@@ -4414,7 +4416,11 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                         </span>
                         <span
                           className={`agy-badge ${
-                            isOpen ? "agy-badge--success" : ""
+                            session.state === "reconnecting"
+                              ? "agy-badge--warning"
+                              : isActive
+                                ? "agy-badge--success"
+                                : ""
                           }`}
                         >
                           {session.state}
@@ -4423,7 +4429,7 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                           {session.baudRate} baud
                         </span>
                         <div className="agy-rack-actions">
-                          {isOpen ? (
+                          {isActive ? (
                             <button
                               type="button"
                               className="agy-btn agy-btn--xs"
@@ -4482,7 +4488,9 @@ export function CockpitApp(props: CockpitAppProps = {}): JSX.Element {
                     serialSessions.find(
                       (s) =>
                         s.path === port &&
-                        (s.state === "open" || s.state === "authorizing"),
+                        (s.state === "open" ||
+                          s.state === "authorizing" ||
+                          s.state === "reconnecting"),
                     ) ?? serialSessions.find((s) => s.path === port);
                   const spoolerSessionId =
                     typeof spooler.sessionId === "string" &&

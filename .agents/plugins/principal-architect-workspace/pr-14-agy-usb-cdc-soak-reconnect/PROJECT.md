@@ -56,9 +56,9 @@ work_orders:
   title: Add SerialApp & CockpitApp reconnecting state UX, fold Has logs serial task
     test, and update plugin docs
   complexity: standard
-  status: PENDING
-  attempts: 0
-  commit_sha: null
+  status: COMPLETED
+  attempts: 1
+  commit_sha: 0f2a749f65b333ca51777c700d1e8bb79ab8fa75
 ---
 
 # PR-14 — Add USB-CDC mid-soak auto-reconnect, POSIX 0-byte EOF disconnect transport, non-resetting DTR/RTS re-open, and pio_flash session handoff

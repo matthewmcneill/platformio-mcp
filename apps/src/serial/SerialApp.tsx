@@ -91,9 +91,14 @@ function isAbsoluteFilePath(filePath: string | null | undefined): boolean {
   );
 }
 
+function isActiveSessionState(state: string): boolean {
+  return state === "open" || state === "reconnecting";
+}
+
 function upsertSessionList(
   existing: readonly SerialSessionDescriptor[],
   incoming: SerialSessionDescriptor,
+  options: { preserveBaudRate?: boolean } = {},
 ): SerialSessionDescriptor[] {
   const index = existing.findIndex(
     (session) => session.sessionId === incoming.sessionId,
@@ -101,8 +106,15 @@ function upsertSessionList(
   if (index === -1) {
     return [incoming, ...existing];
   }
+  const prev = existing[index];
   const next = [...existing];
-  next[index] = { ...existing[index], ...incoming };
+  next[index] = {
+    ...prev,
+    ...incoming,
+    projectDir: incoming.projectDir || prev.projectDir,
+    startedAt: incoming.startedAt || prev.startedAt,
+    baudRate: options.preserveBaudRate ? prev.baudRate : incoming.baudRate,
+  };
   return next;
 }
 
@@ -113,14 +125,16 @@ function pickPreferredSessionId(
   if (preferredId && sessions.some((s) => s.sessionId === preferredId)) {
     return preferredId;
   }
-  const openSession = sessions.find((s) => s.state === "open");
-  return openSession?.sessionId ?? sessions[0]?.sessionId ?? null;
+  const activeSession = sessions.find((s) => isActiveSessionState(s.state));
+  return activeSession?.sessionId ?? sessions[0]?.sessionId ?? null;
 }
 
 function getSessionBadgeClass(state: string): string {
   switch (state) {
     case "open":
       return "agy-badge--success";
+    case "reconnecting":
+      return "agy-badge--warning";
     case "error":
     case "disconnected":
       return "agy-badge--danger";
@@ -246,6 +260,8 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
   const activePort =
     activeSession?.path || selectedPort || devices[0]?.port || "";
   const isSessionOpen = activeSession?.state === "open";
+  const isSessionReconnecting = activeSession?.state === "reconnecting";
+  const isSessionActive = isSessionOpen || isSessionReconnecting;
   const activeBuffer = useMemo(
     () =>
       selectedSessionId
@@ -400,7 +416,10 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
         nextSessions = payload.sessions;
       }
       if (payload.session) {
-        nextSessions = upsertSessionList(nextSessions, payload.session);
+        nextSessions = upsertSessionList(nextSessions, payload.session, {
+          preserveBaudRate:
+            payload.action === "read" && payload.baudRate === undefined,
+        });
       } else if (payload.sessionId) {
         const existing = nextSessions.find(
           (s) => s.sessionId === payload.sessionId,
@@ -409,6 +428,15 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
           nextSessions = upsertSessionList(nextSessions, {
             ...existing,
             ...(payload.state ? { state: payload.state } : {}),
+            ...(payload.autoReconnect !== undefined
+              ? { autoReconnect: payload.autoReconnect }
+              : {}),
+            ...(payload.reconnectCount !== undefined
+              ? { reconnectCount: payload.reconnectCount }
+              : {}),
+            ...(payload.lastDisconnectedAt !== undefined
+              ? { lastDisconnectedAt: payload.lastDisconnectedAt }
+              : {}),
             ...(payload.spoolLogPath
               ? { spoolLogPath: payload.spoolLogPath }
               : {}),
@@ -425,6 +453,15 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
             baudRate: payload.baudRate ?? DEFAULT_BAUD_RATE,
             startedAt: "",
             state: payload.state ?? "open",
+            ...(payload.autoReconnect !== undefined
+              ? { autoReconnect: payload.autoReconnect }
+              : {}),
+            ...(payload.reconnectCount !== undefined
+              ? { reconnectCount: payload.reconnectCount }
+              : {}),
+            ...(payload.lastDisconnectedAt !== undefined
+              ? { lastDisconnectedAt: payload.lastDisconnectedAt }
+              : {}),
             ...(payload.spoolLogPath
               ? { spoolLogPath: payload.spoolLogPath }
               : {}),
@@ -459,7 +496,9 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
         "";
       if (resolvedPort) {
         setSelectedPort((prev) =>
-          options.preferIncomingSession || !prev ? resolvedPort : prev,
+          options.preferIncomingSession || !prev || Boolean(resolvedSession?.path)
+            ? resolvedPort
+            : prev,
         );
       }
 
@@ -637,7 +676,7 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
         const currentSession = sessionsRef.current.find(
           (s) => s.sessionId === activeSid,
         );
-        if (currentSession?.state === "open") {
+        if (currentSession && isActiveSessionState(currentSession.state)) {
           void pullSessionLines(activeSid, { interactive: false });
         }
       }
@@ -1005,7 +1044,9 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
     const nextPort = event.target.value;
     setSelectedPort(nextPort);
     const matching =
-      sessions.find((s) => s.path === nextPort && s.state === "open") ??
+      sessions.find(
+        (s) => s.path === nextPort && isActiveSessionState(s.state),
+      ) ??
       sessions.find((s) => s.path === nextPort) ??
       null;
     if (matching) {
@@ -1621,7 +1662,7 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
               className="agy-select agy-mono"
               value={String(selectedBaudRate)}
               onChange={(e) => setSelectedBaudRate(Number(e.target.value))}
-              disabled={!isConnected || busyAction !== null || isSessionOpen}
+              disabled={!isConnected || busyAction !== null || isSessionActive}
             >
               {BAUD_RATE_OPTIONS.map((rate) => (
                 <option key={rate} value={String(rate)}>
@@ -1639,7 +1680,7 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
               disabled={
                 !isConnected ||
                 busyAction !== null ||
-                isSessionOpen ||
+                isSessionActive ||
                 (!activePort && !effectiveProjectDir)
               }
             >
@@ -1649,7 +1690,7 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
               type="button"
               className="agy-btn agy-btn--danger"
               onClick={() => void handleStop()}
-              disabled={!isConnected || busyAction !== null || !isSessionOpen}
+              disabled={!isConnected || busyAction !== null || !isSessionActive}
             >
               {busyAction === "stop" ? "Stopping..." : "Stop"}
             </button>
@@ -2067,10 +2108,18 @@ export function SerialApp(props: SerialAppProps = {}): JSX.Element {
             </button>
             <span
               className={`agy-badge ${
-                isSessionOpen ? "agy-badge--success" : ""
+                isSessionOpen
+                  ? "agy-badge--success"
+                  : isSessionReconnecting
+                    ? "agy-badge--warning"
+                    : ""
               }`}
             >
-              {isSessionOpen ? "Session Open" : "No Open Session"}
+              {isSessionOpen
+                ? "Session Open"
+                : isSessionReconnecting
+                  ? "Reconnecting..."
+                  : "No Open Session"}
             </span>
           </div>
         </div>

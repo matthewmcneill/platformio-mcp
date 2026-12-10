@@ -5,7 +5,7 @@ pr_id: PR-14
 title: Add SerialApp & CockpitApp reconnecting state UX, fold Has logs serial task
   test, and update plugin docs
 complexity: standard
-status: PENDING
+status: COMPLETED
 allowed_files:
 - apps/src/serial/types.ts
 - apps/src/serial/SerialApp.tsx
@@ -29,7 +29,27 @@ verification_command: npm run agy:build && npx tsc --noEmit && npm run agy:test
 max_attempts: 5
 max_structural_failures: 2
 spec_hash: 1c6cf176b11a818a01dfe2b7d7d5c13a0b41670472a586d7f39293c6a3b770a1
-completion: null
+completion:
+  status: COMPLETED
+  attempt_num: 1
+  receipt_id: rcpt_e949f2b7a373
+  commit_sha: 0f2a749f65b333ca51777c700d1e8bb79ab8fa75
+  files_modified:
+  - apps/src/__tests__/cockpit.test.tsx
+  - apps/src/__tests__/serial.test.tsx
+  - apps/src/cockpit/CockpitApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/serial/SerialApp.tsx
+  - apps/src/serial/types.ts
+  - plugins/pio-antigravity/rules/AGENTS.md
+  - plugins/pio-antigravity/skills/pio-antigravity/SKILL.md
+  verification_summary: 'npm run agy:build && npx tsc --noEmit && npm run agy:test:
+    Duration  1.86s (transform 854ms, setup 0ms, import 1.69s, tests 2.60s, environment
+    1.54s)'
+  out_of_scope_findings: []
+  escalation_request: null
+  decisions_made: []
+  dead_ends: []
 ---
 
 # WO-14.2 — Serial & Cockpit `"reconnecting"` State UX, Stashed Cockpit Test Fold-In & Plugin Documentation

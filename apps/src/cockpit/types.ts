@@ -152,7 +152,10 @@ export interface CockpitSerialSession {
   path: string; // OS serial port path
   baudRate: number; // Configured UART baud rate
   startedAt: string; // ISO-8601 session start timestamp
-  state: string; // Transport state (open, closed, disconnected, error, authorizing)
+  state: string; // Transport state (open, reconnecting, closed, disconnected, error, authorizing)
+  autoReconnect?: boolean; // Whether mid-soak automatic reconnect is enabled for this session
+  reconnectCount?: number; // Number of completed mid-soak USB-CDC reconnects
+  lastDisconnectedAt?: string; // ISO-8601 timestamp of most recent unexpected disconnect
   cleanupPending?: boolean; // True while session teardown is finishing
   cleanupError?: string; // Optional cleanup failure message
   spoolLogPath?: string; // Redacted workspace spool log path
@@ -891,6 +894,16 @@ function normalizeSerialSession(raw: unknown): CockpitSerialSession | null {
     baudRate: typeof raw.baudRate === "number" ? raw.baudRate : 115200,
     startedAt: typeof raw.startedAt === "string" ? raw.startedAt : "",
     state: typeof raw.state === "string" ? raw.state : "open",
+    ...(typeof raw.autoReconnect === "boolean"
+      ? { autoReconnect: raw.autoReconnect }
+      : {}),
+    ...(typeof raw.reconnectCount === "number" &&
+    Number.isFinite(raw.reconnectCount)
+      ? { reconnectCount: raw.reconnectCount }
+      : {}),
+    ...(typeof raw.lastDisconnectedAt === "string"
+      ? { lastDisconnectedAt: raw.lastDisconnectedAt }
+      : {}),
     ...(typeof raw.cleanupPending === "boolean"
       ? { cleanupPending: raw.cleanupPending }
       : {}),
