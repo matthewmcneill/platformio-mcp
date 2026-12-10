@@ -50,7 +50,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 5
-  commit_sha: b75f835e66009a8697da0f6e4bfe40156ce1b727
+  commit_sha: 0f2a749f65b333ca51777c700d1e8bb79ab8fa75
 - id: WO-14.2
   slug: wo2-ui-reconnecting-state-and-docs
   title: Add SerialApp & CockpitApp reconnecting state UX, fold Has logs serial task
@@ -58,7 +58,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 1
-  commit_sha: 0f2a749f65b333ca51777c700d1e8bb79ab8fa75
+  commit_sha: cac01750e91cb4e360df862acdf09affe5e4aae3
 ---
 
 # PR-14 — Add USB-CDC mid-soak auto-reconnect, POSIX 0-byte EOF disconnect transport, non-resetting DTR/RTS re-open, and pio_flash session handoff
