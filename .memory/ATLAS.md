@@ -13,7 +13,7 @@
 | plugins/platformio-mcp/runtime | module | 2 | 2026-11-26 |
 | plugins/platformio-mcp/skills | module | 2 | 2026-11-26 |
 | plugins/platformio-mcp/skills/platformio-monitoring-automation | module | 2 | 2026-10-03 |
-| root | module | 29 | 2026-11-26 |
+| root | module | 29 | 2026-12-01 |
 | scripts | module | 6 | 2026-11-26 |
 | scripts/installers | module | 1 | 2026-10-03 |
 | src | module | 17 | 2026-11-26 |

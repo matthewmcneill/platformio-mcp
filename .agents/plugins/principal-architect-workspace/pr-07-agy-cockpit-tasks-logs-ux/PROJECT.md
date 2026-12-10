@@ -39,7 +39,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 3
-  commit_sha: 1185d1db8314f6a50b12e3e59f162f666d460e62
+  commit_sha: 797b7d97688780599c682b912222af0ddb0e3839
 - id: WO-07.2
   slug: wo2-cockpit-tasks-logs-flow
   title: Overhaul Cockpit Tasks & Logs UX with attached logs, Has logs filter, smart
@@ -47,7 +47,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 3
-  commit_sha: 797b7d97688780599c682b912222af0ddb0e3839
+  commit_sha: ec4dc41208edacd16bc1130fee93926f17a0b9a0
 ---
 
 # PR-07 — Overhaul Cockpit Tasks & Logs UX: attach logs to tasks, hide logless Log buttons, add Has logs filter & saved log browser

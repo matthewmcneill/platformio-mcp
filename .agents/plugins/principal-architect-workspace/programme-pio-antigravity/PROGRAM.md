@@ -299,6 +299,37 @@ prs:
   - mcp-app-development
   status: GRADUATED
   github_pr: null
+- id: PR-14
+  slug: pr-14-agy-usb-cdc-soak-reconnect
+  title: Add USB-CDC mid-soak auto-reconnect, POSIX 0-byte EOF disconnect transport,
+    non-resetting DTR/RTS re-open, and pio_flash session handoff
+  branch: feat/pr-14-agy-usb-cdc-soak-reconnect
+  base_branch: feat/pr-13-agy-post-flash-boot-capture
+  depends_on:
+  - PR-13
+  allowed_modules:
+  - src/agy/state/serial-transport.ts
+  - src/agy/state/serial-service.ts
+  - src/agy/tools/serial.ts
+  - src/agy/tools/flash.ts
+  - src/agy/index.ts
+  - apps/src/serial/types.ts
+  - apps/src/serial/SerialApp.tsx
+  - apps/src/cockpit/types.ts
+  - apps/src/cockpit/CockpitApp.tsx
+  - plugins/pio-antigravity/rules/AGENTS.md
+  - plugins/pio-antigravity/skills/pio-antigravity/SKILL.md
+  - tests/agy/usb-cdc-soak-reconnect.test.ts
+  - tests/agy/pr03-serial-diag-tools.test.ts
+  - tests/agy/mvp-tools.test.ts
+  - apps/src/__tests__/serial.test.tsx
+  - apps/src/__tests__/cockpit.test.tsx
+  required_skills:
+  - house-style-docs
+  - mcp-app-development
+  - embedded-systems
+  status: GRADUATED
+  github_pr: null
 ---
 
 # PIO Antigravity: Native MCP Apps Workbench & Curated Server
@@ -385,6 +416,8 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
    - Adds cross-process `fs.statSync` disk change detection (`EventTracker.syncDiskState`), mtime-cached command reads, and live disk log tail refresh in `pio_app_poll_delta` / `CockpitApp.tsx`, while separating Global Workbench (`All Workspaces` default, Workspace switcher, `Auto-track`, multi-project Task Stream cards + New Task selector) from fixed Conversation Side Pane scoping (`"No activity available"` when unbound, no Workspace dropdown or `Auto-track`, zero Global prefs clobbering).
 13. **`PR-13` (`feat/pr-13-agy-post-flash-boot-capture`, stacked on `PR-12`)**:
    - Replaces `pio_flash`'s disconnected legacy `startMonitor()` handoff with fast in-process `AgySerialService` post-flash boot capture (25 ms `/dev` USB-CDC re-enumeration retry + `monitor_speed` lookup from `platformio.ini`, separated `.pio-mcp-workspace/logs/serial/<sessionId>.log` vs. clean upload logs), 4-tier `bootCaptureSeconds` default precedence (call param -> `ui-prefs.json` `defaultBootCaptureSeconds` -> `PIO_AGY_BOOT_CAPTURE_SECONDS` -> `5`s), Zod `.describe(...)` annotations, Global Workbench Config setting, and updated plugin docs (`29` tools).
+14. **`PR-14` (`feat/pr-14-agy-usb-cdc-soak-reconnect`, stacked on `PR-13`)**:
+   - Adds `src/agy/state/serial-transport.ts` (`createAgySerialTransport` + `wrapSafeSerialBinding` injected into `PolicySerialSessionService` with zero `src/core/` edits: fixes `@serialport/bindings-cpp` 0-byte POSIX `EOF` spin-loop and `EIO` disconnect handling, sets `hupcl: false` on POSIX while keeping `hupcl: true` on `win32` for TinyUSB `DTR=1`, and never toggles `port.set()` DTR/RTS on open/re-open), upgrades `AgySerialService` with virtualized logical session continuity + monotonic line cursor + single `<sessionId>.log` spool file across mid-soak USB-CDC WDT/brownout resets & macOS `/dev/cu.usbmodem*` suffix drift (verified by exact `VID:PID + serialNumber`, yielding cleanly during `hardwareLockManager`/upload locks), releases open/reconnecting `AgySerialService` sessions before USB `pio_flash`, attaches serial spool `logPaths` to `pio_serial_monitor` tasks (`Has logs`), and renders `"reconnecting"` state cleanly in SerialApp & CockpitApp.
 
 ---
 
@@ -414,3 +447,5 @@ Programme `prog-pio-antigravity` delivers **Option A (`pio-antigravity`)** with 
 | 2026-11-28T11:56Z | `PR-12` Graduated & Programme `COMPLETED` | `feat/pr-12-agy-live-sync-and-surface-scoping` (`984509ac`) | Audit Round 1 `APPROVED` (`c5b73f63` / audited `05bd493d`); `WO-12.1` (`1f4a6574`: `EventTracker.syncDiskState`, mtime-cached command reads, `All Workspaces` aggregation, strict `aux_pane` isolation) + `WO-12.2` (`89090d68`: Global `All Workspaces` UI + `Auto-track`, Side Pane fixed/unbound `"No activity available"`, live cross-process disk log tail + `savedLogs` refresh); `cockpit.html` `710,492 bytes` (`181,734 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 82/82 & `apps` 81/81 passed; strictly 4-file `src/core/` Option-2 diff intact. |
 | 2026-11-28T23:27Z | `PR-13` Chartered | `feat/pr-13-agy-post-flash-boot-capture` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to replace legacy `startMonitor()` handoff in `pio_flash` with in-process `AgySerialService` post-flash boot capture (4-tier default `5s`, `0` = clean upload), add full Zod `.describe(...)` metadata, Global Workbench default setting, and update plugin docs (`29` tools). Locking Charter & dispatching Tier 2 PA. |
 | 2026-11-28T23:43Z | `PR-13` Graduated & Programme `COMPLETED` | `feat/pr-13-agy-post-flash-boot-capture` (`a356e5c0`) | Audit Round 1 `APPROVED` (`edccdb0a` / audited `706a072b`); `WO-13.1` (`56941d17`: unified `AgySerialService` post-flash boot capture, 4-tier `bootCaptureSeconds` default `5s`/`0`=off, `monitor_speed` lookup, Zod `.describe(...)`, `verify` `monitorSnippet` in text) + `WO-13.2` (`f7bfa104`: Global Workbench Config `Default post-flash boot capture` selector, `AGENTS.md`/`SKILL.md` updated for `29` tools); `cockpit.html` `712,964 bytes` (`182,339 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 87/87 & `apps` 83/83 passed; strictly 4-file `src/core/` Option-2 diff intact. |
+| 2026-12-07T13:36Z | `PR-14` Chartered | `feat/pr-14-agy-usb-cdc-soak-reconnect` | Reopened `prog-pio-antigravity` (`status: ACTIVE`) to deliver safe POSIX 0-byte EOF / non-resetting DTR/RTS serial transport (`src/agy/state/serial-transport.ts`), supervisor-level `AgySerialService` `autoReconnect` across ESP32-S3/C3 USB-CDC resets & macOS port drift (`VID:PID + SER`) into a single spool log, pre-upload `pio_flash` session release, `pio_serial_monitor` task `logPaths` (`Has logs`), and `"reconnecting"` UI state. Locking Charter & dispatching Tier 2 PA. |
+| 2026-12-10T15:39Z | `PR-14` Graduated & Programme `COMPLETED` | `feat/pr-14-agy-usb-cdc-soak-reconnect` (`88703f88`) | Audit Round 1 `APPROVED` (`063c3f70` / audited `d92b4898`); `WO-14.1` (`0f2a749f`: POSIX 0-byte `EOF` / `EIO` `serial-transport.ts`, non-resetting `hupcl: false` & zero `port.set()` DTR/RTS, `AgySerialService` mid-soak `autoReconnect` + `VID:PID + SER` macOS port-drift tracking into single `<sessionId>.log`, upload-lock yielding, `pio_flash` `stopSessionsForUpload`, `attachSerialMonitorTask`) + `WO-14.2` (`cac01750`: `SerialApp` & `CockpitApp` `"reconnecting"` UX, folded `Has logs` test, `AGENTS.md` `3,949 bytes` & `SKILL.md`); `cockpit.html` `713,330 bytes` (`182,411 bytes` `gzip -c`), `serial.html` `673,858 bytes` (`173,229 bytes` `gzip -c`), `diagnostics.html` `760,229 bytes` (`189,738 bytes` `gzip -c`), `0` runtime `dangerouslySetInnerHTML` in `apps/src/`, `npx tsc --noEmit` & ESLint 0 errors, `tests/agy` 98/98 & `apps` 87/87 passed; strictly 4-file `src/core/` Option-2 diff intact. |

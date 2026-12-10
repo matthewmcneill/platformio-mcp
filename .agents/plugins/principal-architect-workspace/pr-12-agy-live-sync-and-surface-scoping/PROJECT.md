@@ -46,7 +46,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 2
-  commit_sha: 5fa5c057f7d57540c33320019ca98d8a65ed5cc0
+  commit_sha: 1f4a6574bdbc303b3532be8ecccc29e638fb9dd1
 - id: WO-12.2
   slug: wo2-cockpit-surface-scoping-and-live-logs
   title: Implement Global vs Side Pane Cockpit surface scoping and live cross-process
@@ -54,7 +54,7 @@ work_orders:
   complexity: architect
   status: COMPLETED
   attempts: 4
-  commit_sha: 1f4a6574bdbc303b3532be8ecccc29e638fb9dd1
+  commit_sha: 89090d6840bb3303516559154bf15ad0f0998310
 ---
 
 # PR-12 — Add cross-process statSync live sync, live log tail refresh, and Global vs Side Pane surface scoping

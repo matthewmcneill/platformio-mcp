@@ -30,6 +30,7 @@ import { agentMonitorHealth } from "../../tools/agent.js";
 import { listDevices } from "../../tools/devices.js";
 import { getSpoolerStates } from "../../tools/monitor.js";
 import type { SerialDevice } from "../../types.js";
+import { registerCommand } from "../../utils/command-registry.js";
 import { PlatformIOError } from "../../utils/errors.js";
 import { hardwareLockManager } from "../../utils/lock-manager.js";
 import { normalizeSerialPort } from "../../utils/serial-port.js";
@@ -78,6 +79,12 @@ export const PioSerialMonitorInputSchema = {
   expect: z.array(z.string()).optional(),
   failOn: z.array(z.string()).optional(),
   maxLines: z.number().int().min(1).max(5000).optional(),
+  autoReconnect: z
+    .boolean()
+    .optional()
+    .describe(
+      "Automatically reconnect across mid-soak USB-CDC resets and macOS port re-enumeration when USB VID:PID+SER identity is available (default true on start).",
+    ),
 };
 
 /**
@@ -194,6 +201,12 @@ async function resolveSerialPort(
   );
 }
 
+function isActiveSerialSessionState(
+  state: AgySerialSessionInfo["state"],
+): boolean {
+  return state === "open" || state === "reconnecting";
+}
+
 async function resolveReadSessionId(
   explicitSessionId: string | undefined,
   explicitPort: string | undefined,
@@ -217,21 +230,23 @@ async function resolveReadSessionId(
       )
     : sessions;
 
-  const openMatches = filtered.filter((session) => session.state === "open");
-  if (openMatches.length === 1) {
-    return openMatches[0].sessionId;
+  const activeMatches = filtered.filter((session) =>
+    isActiveSerialSessionState(session.state),
+  );
+  if (activeMatches.length === 1) {
+    return activeMatches[0].sessionId;
   }
   if (filtered.length === 1 && !explicitPort) {
     return filtered[0].sessionId;
   }
-  if (openMatches.length === 0 && filtered.length === 1) {
+  if (activeMatches.length === 0 && filtered.length === 1) {
     return filtered[0].sessionId;
   }
 
   throw new PlatformIOError(
     "Provide 'sessionId' (no single unambiguous serial session is active).",
     "SERIAL_SESSION_REQUIRED",
-    { activeSessionCount: openMatches.length, totalSessions: filtered.length },
+    { activeSessionCount: activeMatches.length, totalSessions: filtered.length },
   );
 }
 
@@ -297,7 +312,60 @@ function pickActiveStatusSession(
     const exact = sessions.find((session) => session.sessionId === trimmed);
     if (exact) return exact;
   }
-  return sessions.find((session) => session.state === "open") ?? sessions[0];
+  return (
+    sessions.find((session) => isActiveSerialSessionState(session.state)) ??
+    sessions[0]
+  );
+}
+
+async function attachSerialMonitorTask(params: {
+  activityId: string;
+  ledgerDir: string | undefined;
+  action: "start" | "stop" | "read" | "capture" | "health";
+  port?: string;
+  spoolLogPath?: string | null;
+  status?: "success" | "error";
+  commandDesc?: string;
+}): Promise<void> {
+  const trimmedSpoolLogPath = params.spoolLogPath?.trim();
+  if (!trimmedSpoolLogPath) {
+    return;
+  }
+
+  const effectiveLedgerDir =
+    params.ledgerDir && fs.existsSync(params.ledgerDir)
+      ? params.ledgerDir
+      : undefined;
+  const resolvedCommandDesc =
+    params.commandDesc ??
+    `PIO Serial Monitor (${params.action})${params.port ? `: ${params.port}` : ""}`;
+  const resolvedTaskDesc =
+    params.commandDesc ??
+    `pio_serial_monitor ${params.action}${params.port ? ` ${params.port}` : ""}`;
+
+  try {
+    await registerCommand(
+      {
+        id: params.activityId,
+        commandDesc: resolvedCommandDesc,
+        timestamp: Date.now(),
+        status: "running",
+        tasks: [
+          {
+            taskId: `${params.activityId}:monitor`,
+            type: "monitor",
+            status: params.status ?? "success",
+            ...(params.port ? { port: params.port } : {}),
+            logPaths: [trimmedSpoolLogPath],
+            commandDesc: resolvedTaskDesc,
+          },
+        ],
+      },
+      effectiveLedgerDir,
+    );
+  } catch {
+    // Best-effort ledger attachment must not fail tool execution.
+  }
 }
 
 /**
@@ -421,6 +489,11 @@ export async function executeSerialRead(
       state: read.state,
       readStatus: read.readStatus,
       error: read.error ?? null,
+      autoReconnect: read.autoReconnect,
+      reconnectCount: read.reconnectCount ?? 0,
+      ...(read.lastDisconnectedAt
+        ? { lastDisconnectedAt: read.lastDisconnectedAt }
+        : {}),
       spoolLogPath: read.spoolLogPath ?? null,
     },
   });
@@ -489,6 +562,17 @@ export function registerSerialTools(
               projectDir,
               path: port,
               baudRate,
+              ...(args?.autoReconnect !== undefined
+                ? { autoReconnect: args.autoReconnect }
+                : {}),
+            });
+            await attachSerialMonitorTask({
+              activityId: ctx.activityId,
+              ledgerDir: ctx.projectDir,
+              action: "start",
+              port: session.path,
+              spoolLogPath: session.spoolLogPath,
+              commandDesc: `pio_serial_monitor start ${session.path}`,
             });
 
             return buildAgyToolResult({
@@ -502,6 +586,8 @@ export function registerSerialTools(
                 port: session.path,
                 baudRate: session.baudRate,
                 state: session.state,
+                autoReconnect: session.autoReconnect ?? true,
+                reconnectCount: session.reconnectCount ?? 0,
                 spoolLogPath: session.spoolLogPath ?? null,
                 session: structuredClone(session),
               },
@@ -509,7 +595,31 @@ export function registerSerialTools(
           }
 
           if (action === "read") {
-            return executeSerialRead(args, deps);
+            const readResult = await executeSerialRead(args, deps);
+            const readSc = readResult.structuredContent as
+              | { sessionId?: unknown; spoolLogPath?: unknown }
+              | undefined;
+            const readSessionId =
+              typeof readSc?.sessionId === "string"
+                ? readSc.sessionId
+                : undefined;
+            const readSpoolLogPath =
+              typeof readSc?.spoolLogPath === "string"
+                ? readSc.spoolLogPath
+                : undefined;
+            const port =
+              args?.port?.trim() ||
+              (readSessionId
+                ? deps.serialService.getSessionPort?.(readSessionId)
+                : undefined);
+            await attachSerialMonitorTask({
+              activityId: ctx.activityId,
+              ledgerDir: ctx.projectDir,
+              action: "read",
+              port,
+              spoolLogPath: readSpoolLogPath,
+            });
+            return readResult;
           }
 
           if (action === "stop") {
@@ -519,6 +629,14 @@ export function registerSerialTools(
               deps,
             );
             const stopped = await deps.serialService.stopSession(sessionId);
+            await attachSerialMonitorTask({
+              activityId: ctx.activityId,
+              ledgerDir: ctx.projectDir,
+              action: "stop",
+              port: stopped.path,
+              spoolLogPath: stopped.spoolLogPath,
+              commandDesc: `pio_serial_monitor stop ${stopped.path}`,
+            });
 
             return buildAgyToolResult({
               widget: "serial",
@@ -570,6 +688,16 @@ export function registerSerialTools(
                 args?.failOn,
                 read.matched,
               );
+              const port =
+                args?.port?.trim() ||
+                deps.serialService.getSessionPort?.(explicitSessionId);
+              await attachSerialMonitorTask({
+                activityId: ctx.activityId,
+                ledgerDir: ctx.projectDir,
+                action: "capture",
+                port,
+                spoolLogPath: read.spoolLogPath,
+              });
 
               return buildAgyToolResult({
                 widget: "serial",
@@ -614,6 +742,13 @@ export function registerSerialTools(
               args?.failOn,
               capture.result.matched,
             );
+            await attachSerialMonitorTask({
+              activityId: ctx.activityId,
+              ledgerDir: ctx.projectDir,
+              action: "capture",
+              port: capture.session.path,
+              spoolLogPath: capture.spoolLogPath,
+            });
 
             return buildAgyToolResult({
               widget: "serial",
@@ -661,6 +796,16 @@ export function registerSerialTools(
                 read.state === "disconnected" || read.state === "error",
               cursor: String(read.cursor),
             });
+            const port =
+              args?.port?.trim() ||
+              deps.serialService.getSessionPort?.(explicitSessionId);
+            await attachSerialMonitorTask({
+              activityId: ctx.activityId,
+              ledgerDir: ctx.projectDir,
+              action: "health",
+              port,
+              spoolLogPath: read.spoolLogPath,
+            });
 
             return buildAgyToolResult({
               widget: "serial",
@@ -673,6 +818,13 @@ export function registerSerialTools(
                 state: read.state,
                 cursor: read.cursor,
                 nextCursor: read.cursor,
+                reconnectCount: read.reconnectCount ?? 0,
+                ...(read.autoReconnect !== undefined
+                  ? { autoReconnect: read.autoReconnect }
+                  : {}),
+                ...(read.lastDisconnectedAt
+                  ? { lastDisconnectedAt: read.lastDisconnectedAt }
+                  : {}),
                 spoolLogPath: read.spoolLogPath ?? null,
                 health,
               },
@@ -718,6 +870,9 @@ export function registerSerialTools(
               ? { durationSeconds: args.durationSeconds }
               : {}),
             ...(args?.maxLines !== undefined ? { maxLines: args.maxLines } : {}),
+            ...(args?.autoReconnect !== undefined
+              ? { autoReconnect: args.autoReconnect }
+              : {}),
           },
         },
       );

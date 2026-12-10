@@ -83,7 +83,10 @@ export interface SerialSessionDescriptor {
   path: string; // OS serial port path
   baudRate: number; // Configured UART baud rate
   startedAt: string; // ISO-8601 session start timestamp
-  state: string; // Session transport state (open, stopped, closed, disconnected, error)
+  state: string; // Session transport state (open, reconnecting, stopped, closed, disconnected, error)
+  autoReconnect?: boolean; // Whether mid-soak automatic reconnect is enabled for this session
+  reconnectCount?: number; // Number of completed mid-soak USB-CDC reconnects
+  lastDisconnectedAt?: string; // ISO-8601 timestamp of most recent unexpected disconnect
   cleanupPending?: boolean; // True while session teardown is in progress
   cleanupError?: string; // Optional cleanup failure note
   spoolLogPath?: string; // Redacted workspace spool file path
@@ -158,6 +161,9 @@ export interface SerialMonitorPayload {
   port?: string | null; // Target or active serial port path
   baudRate?: number; // Session baud rate when present
   state?: string; // Session state string when present
+  autoReconnect?: boolean; // Session mid-soak autoReconnect flag when present
+  reconnectCount?: number; // Completed mid-soak reconnect count when present
+  lastDisconnectedAt?: string; // ISO-8601 timestamp of most recent unexpected disconnect when present
   spoolLogPath?: string | null; // Redacted workspace spool file path
   lines?: string[]; // Incremental or captured lines
   cursor?: number; // Reported line cursor
@@ -339,6 +345,16 @@ function normalizeSessionDescriptor(
     baudRate: typeof raw.baudRate === "number" ? raw.baudRate : DEFAULT_BAUD_RATE,
     startedAt: typeof raw.startedAt === "string" ? raw.startedAt : "",
     state: typeof raw.state === "string" ? raw.state : "open",
+    ...(typeof raw.autoReconnect === "boolean"
+      ? { autoReconnect: raw.autoReconnect }
+      : {}),
+    ...(typeof raw.reconnectCount === "number" &&
+    Number.isFinite(raw.reconnectCount)
+      ? { reconnectCount: raw.reconnectCount }
+      : {}),
+    ...(typeof raw.lastDisconnectedAt === "string"
+      ? { lastDisconnectedAt: raw.lastDisconnectedAt }
+      : {}),
     ...(typeof raw.cleanupPending === "boolean"
       ? { cleanupPending: raw.cleanupPending }
       : {}),
@@ -419,6 +435,16 @@ export function parseSerialMonitorPayload(
     port,
     ...(typeof raw.baudRate === "number" ? { baudRate: raw.baudRate } : {}),
     ...(typeof raw.state === "string" ? { state: raw.state } : {}),
+    ...(typeof raw.autoReconnect === "boolean"
+      ? { autoReconnect: raw.autoReconnect }
+      : {}),
+    ...(typeof raw.reconnectCount === "number" &&
+    Number.isFinite(raw.reconnectCount)
+      ? { reconnectCount: raw.reconnectCount }
+      : {}),
+    ...(typeof raw.lastDisconnectedAt === "string"
+      ? { lastDisconnectedAt: raw.lastDisconnectedAt }
+      : {}),
     spoolLogPath,
     ...(lines !== undefined ? { lines } : {}),
     ...(typeof raw.cursor === "number" ? { cursor: raw.cursor } : {}),

@@ -24,7 +24,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CockpitApp, resolveDefaultEnv } from "../cockpit/CockpitApp";
-import { parseCockpitPrefs } from "../cockpit/types";
+import {
+  parseCockpitPrefs,
+  parseSerialStatusSessions,
+} from "../cockpit/types";
 
 interface RecordedToolCall {
   name: string;
@@ -1878,6 +1881,107 @@ describe("CockpitApp", () => {
       ).not.toBeInTheDocument();
       expect(within(tasksPanel).getByText("pio run -e esp32s3")).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: "Tasks (1)" })).toBeInTheDocument();
+    });
+  });
+
+  it("keeps pio_serial_monitor session commands with spool logPaths visible under Has logs and loads their log tail", async () => {
+    const serialSpoolPath =
+      "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/serial/sess-1.log";
+    const commands = [
+      {
+        id: "cmd-serial-status",
+        commandDesc: "MCP Tool: pio_serial_monitor",
+        timestamp: 1700000003000,
+        status: "success",
+        mcpToolName: "pio_serial_monitor",
+        source: "agent",
+        tasks: [],
+      },
+      {
+        id: "cmd-serial-start",
+        commandDesc: "pio_serial_monitor start /dev/cu.usbmodem101",
+        timestamp: 1700000002000,
+        status: "success",
+        mcpToolName: "pio_serial_monitor",
+        source: "agent",
+        tasks: [
+          {
+            taskId: "cmd-serial-start:monitor",
+            type: "monitor",
+            status: "success",
+            port: "/dev/cu.usbmodem101",
+            logPaths: [serialSpoolPath],
+          },
+        ],
+      },
+    ];
+
+    const host = createMockHostTransport({
+      onToolCall: (name) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              commands,
+              prefs: {
+                activeWorkspace: "/Users/dev/esp32-sensor",
+                autoTrack: true,
+                hasLogsOnly: true,
+                sourceFilter: "all",
+              },
+            }),
+          };
+        }
+        if (name === "pio_app_read_log_tail") {
+          return {
+            content: [{ type: "text", text: "Tail" }],
+            structuredContent: {
+              logPath: serialSpoolPath,
+              text: "ESP-ROM:esp32s3\nWIFI_READY",
+              bytesReturned: 26,
+              truncated: false,
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    await waitFor(() => {
+      const hasLogsCheckbox = screen.getByLabelText("Only show tasks with logs");
+      expect(hasLogsCheckbox).toBeChecked();
+
+      const tasksPanel = document.getElementById("cockpit-panel-tasks")!;
+      expect(
+        within(tasksPanel).queryByText("MCP Tool: pio_serial_monitor"),
+      ).not.toBeInTheDocument();
+      expect(
+        within(tasksPanel).getByText(
+          "pio_serial_monitor start /dev/cu.usbmodem101",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(tasksPanel).getByRole("button", {
+          name: "Inspect log for cmd-serial-start:monitor",
+        }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Tasks (1)" })).toBeInTheDocument();
+    });
+
+    await waitFor(() => {
+      const logsPanel = document.getElementById("cockpit-panel-logs")!;
+      expect(within(logsPanel).getByText(/WIFI_READY/)).toBeInTheDocument();
     });
   });
 
@@ -4128,5 +4232,117 @@ describe("CockpitApp", () => {
     expect(
       within(configPanel).queryByLabelText("Default post-flash boot capture"),
     ).toBeNull();
+  });
+
+  it("renders agy-badge--warning for reconnecting serial sessions in Hardware Rack and keeps Stop Serial enabled", async () => {
+    const spoolPath =
+      "/Users/dev/esp32-sensor/.pio-mcp-workspace/logs/serial/ser-soak-1.log";
+    let sessions: Array<Record<string, unknown>> = [
+      {
+        sessionId: "ser-soak-1",
+        projectDir: "/Users/dev/esp32-sensor",
+        path: "/dev/cu.usbmodem1101",
+        baudRate: 115200,
+        startedAt: "2026-12-07T14:00:00.000Z",
+        state: "reconnecting",
+        autoReconnect: true,
+        reconnectCount: 2,
+        lastDisconnectedAt: "2026-12-07T14:05:00.000Z",
+        spoolLogPath: spoolPath,
+      },
+    ];
+
+    expect(parseSerialStatusSessions({ sessions })).toEqual([
+      expect.objectContaining({
+        sessionId: "ser-soak-1",
+        state: "reconnecting",
+        autoReconnect: true,
+        reconnectCount: 2,
+        lastDisconnectedAt: "2026-12-07T14:05:00.000Z",
+      }),
+    ]);
+
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              spoolers: {
+                "/dev/cu.usbmodem1101": {
+                  baudRate: 115200,
+                  environment: "esp32s3",
+                  spoolLogPath: spoolPath,
+                },
+              },
+            }),
+          };
+        }
+        if (name === "pio_app_serial_poll" && args.action === "status") {
+          return {
+            content: [{ type: "text", text: "Status ok" }],
+            structuredContent: {
+              widget: "serial",
+              action: "status",
+              sessions,
+            },
+          };
+        }
+        if (name === "pio_serial_monitor" && args.action === "stop") {
+          sessions = sessions.map((s) =>
+            s.sessionId === args.sessionId ? { ...s, state: "stopped" } : s,
+          );
+          return {
+            content: [{ type: "text", text: "Stopped" }],
+            structuredContent: {
+              widget: "serial",
+              action: "stop",
+              session: sessions[0],
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 3 },
+        };
+      },
+    });
+
+    render(
+      <CockpitApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    const devicesPanel = document.getElementById("cockpit-panel-devices")!;
+    await waitFor(() => {
+      const stateBadge = within(devicesPanel).getByText("reconnecting");
+      expect(stateBadge).toHaveClass("agy-badge--warning");
+    });
+
+    // Matched spooler recognizes reconnecting session so only one Stop Serial button renders.
+    const stopButtons = within(devicesPanel).getAllByRole("button", {
+      name: "Stop Serial",
+    });
+    expect(stopButtons).toHaveLength(1);
+    expect(stopButtons[0]).toBeEnabled();
+
+    fireEvent.click(stopButtons[0]);
+
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_serial_monitor",
+        arguments: {
+          action: "stop",
+          sessionId: "ser-soak-1",
+        },
+      });
+      expect(within(devicesPanel).getByText("stopped")).toBeInTheDocument();
+      expect(
+        within(devicesPanel).queryByRole("button", { name: "Stop Serial" }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

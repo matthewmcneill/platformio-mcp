@@ -545,6 +545,7 @@ async function capturePostFlashBoot(params: {
             projectDir,
             path: port,
             baudRate,
+            autoReconnect: keepOpen,
           });
           return { session };
         } catch (error) {
@@ -650,6 +651,10 @@ async function capturePostFlashBoot(params: {
         maxLines: 500,
       });
       consumeRead(read);
+
+      if (read.state === "reconnecting") {
+        continue;
+      }
 
       if (read.state === "disconnected" || read.state === "error") {
         const elapsedSinceOpen = Math.max(
@@ -849,6 +854,12 @@ export function registerFlashTool(server: McpServer, deps?: PioFlashDeps): void 
               },
             });
           }
+
+          // Release OS flock and DeviceLease custody from any open or reconnecting
+          // AgySerialService session prior to USB esptool/uploadfs execution.
+          await (deps?.serialService ?? getAgySerialService())
+            .stopSessionsForUpload?.({ projectDir, port: args.port })
+            ?.catch(() => {});
 
           if (target === "filesystem") {
             const result = await hardwareLockManager.withImplicitLock(() =>

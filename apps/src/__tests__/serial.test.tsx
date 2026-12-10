@@ -30,6 +30,7 @@ import {
   MAX_SERIAL_LINES,
   createEmptySerialBuffer,
   mergeSerialStreamBuffer,
+  parseSerialMonitorPayload,
 } from "../serial/types";
 
 interface RecordedToolCall {
@@ -1214,6 +1215,355 @@ describe("SerialApp", () => {
         host.messageRequests[0].content as Array<{ text: string }>
       )[0].text;
       expect(sentText).toContain("Backtrace: 0x400d1234:0x3ffb2200");
+    });
+  });
+
+  it("renders warning badges for state: reconnecting, keeps Stop enabled while gating Start/Baud/TX Console until open resumes", async () => {
+    const parsedRead = parseSerialMonitorPayload({
+      widget: "serial",
+      action: "read",
+      sessionId: "ser-1",
+      state: "reconnecting",
+      autoReconnect: true,
+      reconnectCount: 2,
+      lastDisconnectedAt: "2026-12-07T14:00:00.000Z",
+      lines: ["--- [pio-serial] USB-CDC disconnected ---"],
+      cursor: 1,
+      nextCursor: 1,
+    });
+    expect(parsedRead).toMatchObject({
+      action: "read",
+      sessionId: "ser-1",
+      state: "reconnecting",
+      autoReconnect: true,
+      reconnectCount: 2,
+      lastDisconnectedAt: "2026-12-07T14:00:00.000Z",
+    });
+
+    let currentSessionState = "reconnecting";
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              prefs: { serialFilters: {} },
+            }),
+          };
+        }
+        if (name === "pio_app_serial_poll") {
+          if (args.action === "status") {
+            return {
+              content: [{ type: "text", text: "Status ready" }],
+              structuredContent: makeBaseStatus({
+                sessions: [
+                  {
+                    sessionId: "ser-old",
+                    projectDir: "/Users/dev/esp32-sensor",
+                    path: "/dev/cu.usbserial-202",
+                    baudRate: 9600,
+                    startedAt: "2026-12-07T13:50:00.000Z",
+                    state: "stopped",
+                  },
+                  {
+                    sessionId: "ser-1",
+                    projectDir: "/Users/dev/esp32-sensor",
+                    path: "/dev/cu.usbmodem101",
+                    baudRate: 115200,
+                    startedAt: "2026-12-07T14:00:00.000Z",
+                    state: currentSessionState,
+                    autoReconnect: true,
+                    reconnectCount: 1,
+                    lastDisconnectedAt: "2026-12-07T14:01:00.000Z",
+                    spoolLogPath: SPOOL_PATH,
+                  },
+                ],
+                activeSession: null,
+                sessionId: null,
+                prefs: { serialFilters: {} },
+              }),
+            };
+          }
+          if (args.action === "read") {
+            return {
+              content: [{ type: "text", text: "Read 1" }],
+              structuredContent: {
+                widget: "serial",
+                action: "read",
+                sessionId: "ser-1",
+                lines: ["--- [pio-serial] USB-CDC disconnected ---"],
+                cursor: 1,
+                nextCursor: 1,
+                state: currentSessionState,
+                autoReconnect: true,
+                reconnectCount: 1,
+              },
+            };
+          }
+        }
+        if (name === "pio_serial_monitor" && args.action === "stop") {
+          currentSessionState = "stopped";
+          return {
+            content: [{ type: "text", text: "Stopped" }],
+            structuredContent: {
+              widget: "serial",
+              action: "stop",
+              sessionId: "ser-1",
+              port: "/dev/cu.usbmodem101",
+              state: "stopped",
+              session: {
+                sessionId: "ser-1",
+                projectDir: "/Users/dev/esp32-sensor",
+                path: "/dev/cu.usbmodem101",
+                baudRate: 115200,
+                startedAt: "2026-12-07T14:00:00.000Z",
+                state: "stopped",
+                spoolLogPath: SPOOL_PATH,
+              },
+            },
+          };
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 5 },
+        };
+      },
+    });
+
+    render(
+      <SerialApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    // Prefers reconnecting session over stopped session and renders warning badges.
+    await waitFor(() => {
+      const sessionBadge = screen.getByText("ser-1 (reconnecting)");
+      expect(sessionBadge).toHaveClass("agy-badge--warning");
+    });
+
+    const txBadge = screen.getByText("Reconnecting...");
+    expect(txBadge).toHaveClass("agy-badge--warning");
+
+    // Stop stays enabled while Start and Baud stay disabled during reconnecting.
+    expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+    expect(screen.getByLabelText("Baud rate")).toBeDisabled();
+
+    // Expand TX Console -> TX input, newline checkbox, and Send remain disabled until open resumes.
+    fireEvent.click(screen.getByRole("button", { name: "TX Console" }));
+    expect(screen.getByLabelText("TX command input")).toBeDisabled();
+    expect(screen.getByLabelText("Append newline")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+
+    // Resume state: "open" -> TX controls unlock, badges turn success.
+    currentSessionState = "open";
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Reconnected" }],
+        structuredContent: {
+          widget: "serial",
+          action: "read",
+          sessionId: "ser-1",
+          lines: ["--- [pio-serial] Reconnected on /dev/cu.usbmodem101 (+85ms, attempt #1) ---"],
+          cursor: 2,
+          nextCursor: 2,
+          state: "open",
+          autoReconnect: true,
+          reconnectCount: 1,
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("ser-1 (open)")).toHaveClass("agy-badge--success");
+      expect(screen.getByText("Session Open")).toHaveClass("agy-badge--success");
+      expect(screen.getByLabelText("TX command input")).toBeEnabled();
+      expect(screen.getByLabelText("Append newline")).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    });
+
+    // Transition back to reconnecting and cancel via Stop.
+    currentSessionState = "reconnecting";
+    act(() => {
+      host.emitToolResult({
+        content: [{ type: "text", text: "Reconnecting again" }],
+        structuredContent: {
+          widget: "serial",
+          action: "read",
+          sessionId: "ser-1",
+          lines: [],
+          cursor: 2,
+          nextCursor: 2,
+          state: "reconnecting",
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("ser-1 (reconnecting)")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => {
+      expect(host.toolCalls).toContainEqual({
+        name: "pio_serial_monitor",
+        arguments: { action: "stop", sessionId: "ser-1" },
+      });
+      expect(screen.getByText("ser-1 (stopped)")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
+      expect(screen.getByLabelText("Baud rate")).toBeEnabled();
+    });
+  });
+
+  it("updates displayed active port path seamlessly across macOS suffix drift (/dev/cu.usbmodem101 -> /dev/cu.usbmodem102) while preserving buffered lines and monotonic cursor", async () => {
+    let activePath = "/dev/cu.usbmodem101";
+    let sessionState = "open";
+    let readStage = 0;
+
+    const host = createMockHostTransport({
+      onToolCall: (name, args) => {
+        if (name === "pio_app_snapshot") {
+          return {
+            content: [{ type: "text", text: "Snapshot ready" }],
+            structuredContent: makeBaseSnapshot({
+              prefs: { serialFilters: {} },
+            }),
+          };
+        }
+        if (name === "pio_app_serial_poll") {
+          if (args.action === "status") {
+            return {
+              content: [{ type: "text", text: "Status ready" }],
+              structuredContent: makeBaseStatus({
+                sessions: [
+                  {
+                    sessionId: "ser-1",
+                    projectDir: "/Users/dev/esp32-sensor",
+                    path: activePath,
+                    baudRate: 921600,
+                    startedAt: "2026-12-07T14:00:00.000Z",
+                    state: sessionState,
+                    autoReconnect: true,
+                    reconnectCount: activePath.endsWith("102") ? 1 : 0,
+                    spoolLogPath: SPOOL_PATH,
+                  },
+                ],
+                activeSession: {
+                  sessionId: "ser-1",
+                  projectDir: "/Users/dev/esp32-sensor",
+                  path: activePath,
+                  baudRate: 921600,
+                  startedAt: "2026-12-07T14:00:00.000Z",
+                  state: sessionState,
+                  autoReconnect: true,
+                  reconnectCount: activePath.endsWith("102") ? 1 : 0,
+                  spoolLogPath: SPOOL_PATH,
+                },
+                devices: [
+                  {
+                    port: activePath,
+                    description: "ESP32-S3 USB JTAG",
+                    hwid: "USB VID:PID=303A:1001 SER=A1B2C3",
+                    detectedBoard: "esp32-s3-devkitc-1",
+                  },
+                ],
+                prefs: { serialFilters: {} },
+              }),
+            };
+          }
+          if (args.action === "read") {
+            readStage += 1;
+            if (readStage === 1) {
+              return {
+                content: [{ type: "text", text: "Initial lines" }],
+                structuredContent: {
+                  widget: "serial",
+                  action: "read",
+                  sessionId: "ser-1",
+                  lines: ["BOOT_1", "SOAK_TICK_1"],
+                  cursor: 2,
+                  nextCursor: 2,
+                  state: "open",
+                },
+              };
+            }
+            return {
+              content: [{ type: "text", text: "Drifted read" }],
+              structuredContent: {
+                widget: "serial",
+                action: "read",
+                sessionId: "ser-1",
+                port: activePath,
+                lines: [
+                  "--- [pio-serial] USB-CDC disconnected ---",
+                  "--- [pio-serial] Reconnected on /dev/cu.usbmodem102 (+110ms, attempt #1) ---",
+                  "SOAK_TICK_2",
+                ],
+                cursor: 5,
+                nextCursor: 5,
+                state: "open",
+                autoReconnect: true,
+                reconnectCount: 1,
+              },
+            };
+          }
+        }
+        return {
+          content: [{ type: "text", text: "unchanged" }],
+          structuredContent: { unchanged: true, revision: 5 },
+        };
+      },
+    });
+
+    render(
+      <SerialApp
+        transport={host.transport}
+        autoResize={false}
+        pollActiveIntervalMs={60_000}
+      />,
+    );
+
+    const portSelect = screen.getByLabelText("Serial port") as HTMLSelectElement;
+    await waitFor(() => {
+      expect(portSelect.value).toBe("/dev/cu.usbmodem101");
+      expect(screen.getByText("BOOT_1")).toBeInTheDocument();
+      expect(screen.getByText("SOAK_TICK_1")).toBeInTheDocument();
+      expect(screen.getByText(/cursor 2/i)).toBeInTheDocument();
+    });
+
+    // Simulate macOS /dev/cu.usbmodem101 -> /dev/cu.usbmodem102 re-enumeration on Refresh + Read.
+    activePath = "/dev/cu.usbmodem102";
+    sessionState = "open";
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+
+    await waitFor(() => {
+      expect(portSelect.value).toBe("/dev/cu.usbmodem102");
+      expect(
+        screen.queryByRole("option", { name: /\/dev\/cu\.usbmodem101/ }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText("/dev/cu.usbmodem102")).toBeInTheDocument();
+      expect(screen.getByText("921600 baud")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Read" }));
+
+    await waitFor(() => {
+      // Pre-disconnect lines and post-reconnect lines coexist with monotonic cursor 5.
+      expect(screen.getByText("BOOT_1")).toBeInTheDocument();
+      expect(screen.getByText("SOAK_TICK_1")).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "--- [pio-serial] Reconnected on /dev/cu.usbmodem102 (+110ms, attempt #1) ---",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByText("SOAK_TICK_2")).toBeInTheDocument();
+      expect(screen.getByText(/Showing 5 of 5 line\(s\) · cursor 5/i)).toBeInTheDocument();
+      expect(portSelect.value).toBe("/dev/cu.usbmodem102");
     });
   });
 });

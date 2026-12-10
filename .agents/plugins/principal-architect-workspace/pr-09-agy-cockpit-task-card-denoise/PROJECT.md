@@ -35,7 +35,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 3
-  commit_sha: 27603e355ac2161efd9d77bfd305606c1f57c780
+  commit_sha: 89f44c6336032b77554551c4cdc6a2e1355a82eb
 ---
 
 # PR-09 — De-noise Cockpit Task Stream cards: flatten 0/1-task items, single-signal status, and Copy Task ID button

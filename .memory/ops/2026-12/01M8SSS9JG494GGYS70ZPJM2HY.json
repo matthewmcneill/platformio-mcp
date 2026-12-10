@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "ops": [
+    {
+      "type": "amend",
+      "entry_id": "docseed-e7afdd83",
+      "dossier_scope": "root",
+      "timestamp": "2026-12-01T21:57:13.284674Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".github/workflows/ci.yml"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:README.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "1f18e2cfdb77fc1e07595d9c110034e7eeaa51ea",
+        "source_doc_path": "README.md",
+        "text": "`.github/workflows/ci.yml` runs typecheck, tests, and package smoke checks on pull requests/pushes."
+      }
+    },
+    {
+      "type": "amend",
+      "entry_id": "docseed-2afdf285",
+      "dossier_scope": "root",
+      "timestamp": "2026-12-01T21:57:13.284674Z",
+      "source": "doc-seed",
+      "fields": {
+        "anchors": [
+          ".github/workflows/hardware-e2e.yml"
+        ],
+        "entry_type": "recipe",
+        "evidence": [
+          "doc:README.md"
+        ],
+        "kind": "procedural",
+        "source_doc_blob_sha": "1f18e2cfdb77fc1e07595d9c110034e7eeaa51ea",
+        "source_doc_path": "README.md",
+        "text": "`.github/workflows/hardware-e2e.yml` is a manual self-hosted-runner workflow for one explicitly confirmed physical-board write, bundled-plugin protocol checks, post-flash identity/serial assertions, cleanup proof, and sanitized evidence."
+      }
+    }
+  ],
+  "created_at": "2026-12-01T21:57:13.936074Z",
+  "batch_id": "01M8SSS9JG494GGYS70ZPJM2HY"
+}

@@ -35,7 +35,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 3
-  commit_sha: 69e61845713f111888e3f6e6b899260c15b90028
+  commit_sha: 5bc4f3ae89950606085b38cca084cb224ab47e67
 - id: WO-06.2
   slug: wo2-build-task-model-text
   title: Enrich pio_build and pio_task_status model-facing text with log paths, actions,
@@ -43,7 +43,7 @@ work_orders:
   complexity: standard
   status: COMPLETED
   attempts: 2
-  commit_sha: 5bc4f3ae89950606085b38cca084cb224ab47e67
+  commit_sha: 7ff5c2722e1425e7a52e4c210fa35b4c466400cc
 ---
 
 # PR-06 — Fix launcher PATH precedence and enrich pio_build / pio_task_status model text
