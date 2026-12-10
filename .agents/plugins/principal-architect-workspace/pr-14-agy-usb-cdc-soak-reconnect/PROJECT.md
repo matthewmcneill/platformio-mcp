@@ -39,7 +39,7 @@ charter:
   - npm run agy:test
   charter_locked: true
   charter_hash: 334e2635e0de9e1d15f4478b1cd7114b018d0411be03fab394614d7628ebf003
-status: AUDIT_APPROVED
+status: GRADUATED
 approved_at: '2026-12-07T14:07:22.160497Z'
 github_pr: null
 work_orders:
@@ -139,3 +139,16 @@ Deliver `PR-14` (`feat/pr-14-agy-usb-cdc-soak-reconnect`) stacked on `feat/pr-13
 ## 4. Outcome & Session Log
 
 _(To be updated upon audit and graduation.)_
+
+<!-- pa:graduation-summary start -->
+### Graduation Summary (`PR-14` / `pr-14-agy-usb-cdc-soak-reconnect` — `GRADUATED`)
+
+- **Completed Date:** 2026-12-07
+- **Graduation Mode:** `external`
+- **Latest Audit:** Round 1 — `APPROVED` (`d92b48985f70`)
+
+| WO-ID | Status | Attempts | Commit SHA |
+|---|---|---|---|
+| WO-14.1 | COMPLETED | 5 | `0f2a749f65b3` |
+| WO-14.2 | COMPLETED | 1 | `cac01750e91c` |
+<!-- pa:graduation-summary end -->
